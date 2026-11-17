@@ -57,6 +57,9 @@ for (const file of nativeFiles) {
 if (existsSync(join(sherpaDir, 'model.int8.onnx'))) {
   warn.push('检测到语音模型被误打包（model.int8.onnx 不应随安装包分发，见 D-076）')
 }
+if (existsSync(join(resourcesDir, 'sherpa')) && !existsSync(join(resourcesDir, 'sherpa', 'THIRD-PARTY-NOTICES.md'))) {
+  warn.push('缺少第三方许可通知：resources/sherpa/THIRD-PARTY-NOTICES.md（sherpa-onnx/ONNX Runtime）')
+}
 if (existsSync(join(resourcesDir, 'sherpa'))) {
   const nativeBytes = nativeFiles.reduce((sum, file) => sum + (existsSync(file) ? statSync(file).size : 0), 0)
   process.stdout.write('[verify] 原生转写运行时资源存在（关键文件 ' + (nativeBytes / 1024 / 1024).toFixed(1) + 'MB）；未内置语音模型\\n')
