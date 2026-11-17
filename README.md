@@ -11,9 +11,9 @@
 | 版本 | v0.1.0（核心闭环 MVP，首批 38 项需求中的已实现子集） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
 | 质量门禁 | `pnpm run check` 全绿：typecheck + 155 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 |
-| UI 验证 | `pnpm run screenshot` 自动截取 14 张界面截图（9 个视图 + 浅色主题 + 英文界面 + 迷你播放器 + 手动排序 + 手动播放列表，见 `screenshots/`） |
+| UI 验证 | `pnpm run screenshot` 自动截取 14 张界面截图；另有 3 张打包/安装/便携版验证截图（共 17 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 387ms（`pnpm perf`，本机 SSD） |
-| 发布形态 | 源码 + 可运行构建；安装包/签名未开始（发布阶段 G8） |
+| 发布形态 | Windows 免签名内测包（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`）；签名待确认（Q-019） |
 
 ## 已实现能力（v0.1.0）
 
@@ -81,9 +81,21 @@ pnpm test         # 仅跑测试（155 个用例；网络冒烟默认跳过）
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
 pnpm screenshot   # 用隔离数据目录启动并截取 14 张界面截图
 pnpm perf         # 实测冷启动耗时（3 次采样取中位数）
+pnpm dist         # 打包 Windows 安装包 + 便携版到 release/
+pnpm verify:dist  # 校验制品大小与 SHA256
 ```
 
 演示数据：设置 `SHIYIN_SEED=1` 后启动，会在空库时注入 6 个示例节目（仅开发用途）。
+
+## 打包（Windows）
+
+```powershell
+$env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-builder-binaries/'
+pnpm dist        # release/ShiYin-0.1.0-setup.exe + ShiYin-0.1.0-portable.exe + win-unpacked/
+pnpm verify:dist # 输出大小与 SHA256
+```
+
+v0.1.0 为**免签名内测包**：SmartScreen 会提示未知发布者（选择「更多信息 → 仍要运行」）。安装/卸载、便携版与解包运行均已实测；签名与分发渠道等待确认（见 `docs/14-发布说明-v0.1.0.md`）。
 
 ## 项目结构
 

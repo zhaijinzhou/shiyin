@@ -1,0 +1,46 @@
+# 拾音（ShiYin）Windows 打包配置（G8）
+# 说明：签名尚未启用（等待产品负责人确认证书预算），因此产物为「免签名内测包」，
+# 安装时 Windows SmartScreen 会提示未知发布者，这属于预期现象，已记录在 docs/12。
+appId: com.shiyin.podcast
+productName: 拾音
+copyright: Copyright © 2026 ShiYin Project
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+  - from: resources/tray.png
+    to: tray.png
+  - from: resources/icon.ico
+    to: icon.ico
+asar: true
+compression: normal
+win:
+  icon: resources/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: ShiYin-${version}-${arch}.${ext}
+  executableName: ShiYin
+  requestedExecutionLevel: asInvoker
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 拾音
+  uninstallDisplayName: 拾音
+  deleteAppDataOnUninstall: false
+  artifactName: ShiYin-${version}-setup.${ext}
+portable:
+  artifactName: ShiYin-${version}-portable.${ext}

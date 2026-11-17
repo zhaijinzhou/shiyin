@@ -7,6 +7,10 @@
   "author": "ShiYin Project",
   "license": "MIT",
   "private": true,
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
@@ -17,7 +21,10 @@
     "test:network": "node scripts/network-smoke.mjs",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "screenshot": "node scripts/screenshot.mjs",
-    "perf": "node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs",
+    "dist": "electron-vite build && electron-builder --win --x64",
+    "dist:dir": "electron-vite build && electron-builder --win --x64 --dir",
+    "verify:dist": "node scripts/verify-dist.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
@@ -28,6 +35,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^2.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
