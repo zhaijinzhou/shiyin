@@ -37,7 +37,8 @@
     "probe:webaudio": "electron scripts/webaudio-probe.cjs",
     "test:e2e:local": "node scripts/e2e-playback.mjs --local",
     "asr:poc3": "node scripts/asr-poc3.mjs",
-    "test:e2e:asr": "node scripts/e2e-playback.mjs --asr"
+    "test:e2e:asr": "node scripts/e2e-playback.mjs --asr",
+    "asr:model:verify": "node scripts/asr-model-verify.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"

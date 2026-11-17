@@ -436,6 +436,26 @@ export interface AsrStatus {
   message?: string
 }
 
+export interface AsrModelStatus {
+  state: 'absent' | 'partial' | 'ready'
+  modelDir: string
+  version: string
+  totalBytes: number
+  presentBytes: number
+  files: Array<{ name: string; present: boolean; size: number }>
+}
+
+export interface AsrModelProgress {
+  phase: 'download' | 'verify' | 'done' | 'error'
+  fileIndex: number
+  fileCount: number
+  fileName: string
+  downloadedBytes: number
+  totalBytes: number
+  overall: number
+  speedBytesPerSec?: number
+}
+
 /* ------------------------------------------------------------------ */
 /* 第三方笔记同步（REQ-07-005 / Q-007：接口预留）                       */
 /* ------------------------------------------------------------------ */
@@ -769,6 +789,12 @@ export interface ShiYinApi {
     /** 结束并写入字幕缓存。 */
     finish(input: { sessionId: string }): Promise<{ cues: number; segments: number; durationSec: number; saved: boolean }>
     cancel(input: { sessionId: string }): Promise<void>
+    /** 首次使用下载语音模型（Q-018/D-076）：约 240MB，SHA256 校验。 */
+    modelStatus(): Promise<AsrModelStatus>
+    downloadModel(): Promise<{ ok: boolean; reason?: string; message?: string }>
+    cancelModelDownload(): Promise<void>
+    /** 订阅模型下载进度（返回取消订阅函数）。 */
+    onModelProgress(listener: (event: AsrModelProgress) => void): () => void
   }
   /** 第三方笔记同步（REQ-07-005，接口预留）：当前不联网、不存凭据。 */
   noteSync: {
@@ -943,6 +969,10 @@ export const IPC = {
   asrPush: 'shiyin:asr:push',
   asrFinish: 'shiyin:asr:finish',
   asrCancel: 'shiyin:asr:cancel',
+  asrModelStatus: 'shiyin:asr:model-status',
+  asrModelDownload: 'shiyin:asr:model-download',
+  asrModelCancel: 'shiyin:asr:model-cancel',
+  asrModelProgress: 'shiyin:asr:model-progress',
   noteSyncExport: 'shiyin:note-sync:export',
   tracesScan: 'shiyin:traces:scan',
   tracesClear: 'shiyin:traces:clear',

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { MigrationImportResult, Density, Locale, ThemeMode } from '@shared/contracts'
+import type { AsrModelProgress, AsrModelStatus, MigrationImportResult, Density, Locale, ThemeMode } from '@shared/contracts'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api } from '../lib/api'
@@ -32,6 +32,44 @@ export function SettingsView(): JSX.Element {
   }, [])
   const [confirmReset, setConfirmReset] = useState(false)
   const [migrationResult, setMigrationResult] = useState<MigrationImportResult | null>(null)
+  const [asrModel, setAsrModel] = useState<AsrModelStatus | null>(null)
+  const [modelProgress, setModelProgress] = useState<AsrModelProgress | null>(null)
+  const [modelDownloading, setModelDownloading] = useState(false)
+  const [modelError, setModelError] = useState<string | null>(null)
+
+  const refreshAsrModel = (): void => {
+    void api.asr
+      .modelStatus()
+      .then(setAsrModel)
+      .catch(() => setAsrModel(null))
+  }
+
+  useEffect(() => {
+    refreshAsrModel()
+    const unsubscribe = api.asr.onModelProgress((event) => {
+      setModelProgress(event)
+      if (event.phase === 'done' || event.phase === 'error') {
+        setModelDownloading(false)
+        refreshAsrModel()
+      }
+    })
+    return unsubscribe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const downloadAsrModel = async (): Promise<void> => {
+    setModelDownloading(true)
+    setModelError(null)
+    try {
+      const result = await api.asr.downloadModel()
+      if (!result.ok) setModelError(result.message ?? t('settings.asrModelError'))
+      refreshAsrModel()
+    } catch (error) {
+      setModelError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setModelDownloading(false)
+    }
+  }
 
   const update = async (patch: Record<string, unknown>): Promise<void> => {
     await app.runTask(() => api.settings.update(patch as never), { silentError: true })
@@ -392,6 +430,41 @@ export function SettingsView(): JSX.Element {
             <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
               <Toggle checked={settings.globalShortcuts} onChange={(value) => void update({ globalShortcuts: value })} ariaLabel={t('settings.globalShortcuts')} />
             </Row>
+          </Section>
+
+          <Section title={t('settings.asrModelTitle')}>
+            <p className="settings-note">{t('settings.asrModelHint')}</p>
+            <Row label={t('settings.asrModelState')}>
+              <div className="button-row">
+                <span className="muted small">
+                  {asrModel?.state === 'ready'
+                    ? t('settings.asrModelReady', { size: Math.round(asrModel.totalBytes / 1024 / 1024) })
+                    : t('settings.asrModelMissing', { size: 240 })}
+                </span>
+                {modelDownloading ? (
+                  <button className="ghost-button small" onClick={() => void api.asr.cancelModelDownload()}>
+                    {t('settings.asrModelCancel')}
+                  </button>
+                ) : asrModel?.state !== 'ready' ? (
+                  <button className="ghost-button small" onClick={() => void downloadAsrModel()}>
+                    {t('settings.asrModelDownload')}
+                  </button>
+                ) : null}
+              </div>
+            </Row>
+            {modelDownloading && modelProgress ? (
+              <Row label={t('settings.asrModelDownloading')}>
+                <div className="button-row">
+                  <progress max={100} value={Math.round(modelProgress.overall * 100)} aria-label={t('settings.asrModelDownloading')} />
+                  <span className="muted small">
+                    {Math.round(modelProgress.overall * 100)}% · {Math.round(modelProgress.downloadedBytes / 1024 / 1024)}MB
+                    {modelProgress.speedBytesPerSec ? ` · ${(modelProgress.speedBytesPerSec / 1024 / 1024).toFixed(1)}MB/s` : ''}
+                  </span>
+                </div>
+              </Row>
+            ) : null}
+            {modelError ? <p className="settings-note">{modelError}</p> : null}
+            {asrModel?.state === 'ready' ? <p className="settings-note"><code className="path-text">{asrModel.modelDir}</code></p> : null}
           </Section>
 
           <Section title={t('settings.data')}>

@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-046 语音模型分发：首次使用时下载 + SHA256 校验 + 原子落盘
+
+- **决策（产品负责人 2026-11-18，Q-018）**：模型约 240MB **不随安装包分发**；首次使用时由设置页「本地转写」下载到 `<userData>/models/sensevoice/`，安装包保持 ~84MB。
+- **实现**：`main/transcribe/model-download.ts` 清单含 3 个文件（`model.int8.onnx` / `tokens.txt` / `silero_vad.onnx`，官方 sherpa-onnx 模型源）及大小/SHA256；顺序下载到 `.part`，边下边算 SHA256，**校验通过才原子重命名**，失败/取消清理临时文件；已存在且大小一致的文件跳过（可重复点击/断点式恢复）；进度经 IPC 事件推送到设置页（百分比/速度/取消）。
+- **校验来源**：SHA256/大小由本机 DSH 内置模型文件计算，并用 `pnpm asr:model:verify <dir>` 复核通过（230.2MB，3/3 一致）。本环境无法访问 HuggingFace（网络超时），因此**「从官方源实际下载」未能在本轮端到端执行**；下载器行为由 6 个注入 fake fetch 的单元测试覆盖。联网机器首次下载时若哈希不符会明确失败（不会安装损坏文件）。
+- **镜像/自定义**：可用 `SHIYIN_ASR_MODEL_BASE_URL` 覆盖清单 URL（私有镜像/离线分发）。
+- **后果**：需要网络与存储提示；模型升级需更新清单版本/哈希；隐私说明补充「仅下载模型、不上传音频」。
+
 ### ADR-045 本地转写流水线：渲染层解码 → 分块 PCM → 主进程 VAD+识别 → 字幕缓存
 
 - **背景**：POC1/POC2/POC3 已验证 sherpa-onnx + SenseVoice + Silero VAD 的可行性与长音频性能（`docs/18`）；需要把 POC 变成应用内可用的转写能力。
@@ -580,6 +588,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.37 | 新增 ADR-046（语音模型首次使用下载 + SHA256 校验 + 原子落盘）与 `main/transcribe/model-download` |
 | 2026-11-18 | v1.36 | 新增 ADR-045（本地转写流水线：渲染层解码 → 分块 PCM → 主进程 VAD+识别 → 字幕缓存）与 `main/transcribe/service`、`shared/asr` |
 | 2026-11-18 | v1.35 | 新增 ADR-044（跳过静音：Analyser RMS + 阈值/最短静音 + 时间轴连续）与 `shared/silence`；设置白名单回归修复 |
 | 2026-11-18 | v1.34 | 新增 ADR-043（均衡器：本地音频图 5 段 peaking + 预设/自定义）与 `shared/equalizer` |

@@ -13,6 +13,7 @@ import { TraceService } from './traces'
 import { CoverCache } from './cover-cache'
 import { NoteSyncService } from './notes/sync'
 import { AsrManager } from './transcribe/manager'
+import { AsrModelDownloader } from './transcribe/model-download'
 import { SherpaStreamingRecognizer, SherpaStreamingVad, getAsrStatus, resolveAsrModelPaths } from './transcribe/sherpa'
 import { TranscriptionSession } from './transcribe/streaming'
 import { LocalImportService } from './local-import'
@@ -63,6 +64,7 @@ let traces: TraceService
 let coverCache: CoverCache
 let noteSync: NoteSyncService
 let asrManager: AsrManager
+let asrModelDownloader: AsrModelDownloader
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -208,6 +210,13 @@ async function bootstrap(): Promise<void> {
   noteSync = new NoteSyncService()
   const asrUserData = userData
   const asrStatus = (): ReturnType<typeof getAsrStatus> => getAsrStatus({ userData: asrUserData })
+  const asrModelDir = join(asrUserData, 'models', 'sensevoice')
+  asrModelDownloader = new AsrModelDownloader({
+    modelDir: asrModelDir,
+    onProgress: (event) => {
+      mainWindow?.webContents.send('shiyin:asr:model-progress', event)
+    }
+  })
   asrManager = new AsrManager({
     getEpisode: (episodeId) => store.getEpisode(episodeId) ?? null,
     status: asrStatus,
@@ -332,7 +341,7 @@ async function bootstrap(): Promise<void> {
     traces: () => traces,
     covers: coverCache,
     noteSync,
-    asr: asrManager
+    asr: { manager: asrManager, downloader: asrModelDownloader }
   })
 
   applyRetention()

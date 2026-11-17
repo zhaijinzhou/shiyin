@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import {
   IPC,
   type AppEvent,
+  type AsrModelProgress,
   type LibrarySnapshot,
   type PlayerBroadcast,
   type PlayerCommand,
@@ -93,7 +94,15 @@ const api: ShiYinApi = {
     start: (input) => invoke(IPC.asrStart, input),
     push: (input) => invoke(IPC.asrPush, input),
     finish: (input) => invoke(IPC.asrFinish, input),
-    cancel: (input) => invoke(IPC.asrCancel, input)
+    cancel: (input) => invoke(IPC.asrCancel, input),
+    modelStatus: () => invoke(IPC.asrModelStatus),
+    downloadModel: () => invoke(IPC.asrModelDownload),
+    cancelModelDownload: () => invoke(IPC.asrModelCancel),
+    onModelProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, data: AsrModelProgress): void => listener(data)
+      ipcRenderer.on(IPC.asrModelProgress, handler)
+      return () => ipcRenderer.removeListener(IPC.asrModelProgress, handler)
+    }
   },
   noteSync: {
     providers: () => invoke(IPC.noteSyncProviders),

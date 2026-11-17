@@ -598,6 +598,15 @@ const zhCN: Dict = {
   'transcript.localTranscribeEmpty': '未识别出语音，未生成字幕',
   'transcript.localTranscribeDownloadHint': '下载本集后可用本地转写',
   'transcript.localTranscribeUnavailable': '本地转写暂不可用（缺少语音模型/原生模块；安装后可用）',
+  'settings.asrModelTitle': '本地转写（实验）',
+  'settings.asrModelState': '语音模型',
+  'settings.asrModelHint': '本地转写需要 SenseVoice 模型（约 240MB）；首次使用可在线下载并做 SHA256 校验，仅保存在本机。',
+  'settings.asrModelReady': '已就绪（{size}MB）',
+  'settings.asrModelMissing': '未安装（约 {size}MB）',
+  'settings.asrModelDownload': '下载模型',
+  'settings.asrModelCancel': '取消下载',
+  'settings.asrModelDownloading': '模型下载中',
+  'settings.asrModelError': '模型下载失败',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1193,6 +1202,15 @@ const enUS: Dict = {
   'transcript.localTranscribeEmpty': 'No speech detected; no transcript written',
   'transcript.localTranscribeDownloadHint': 'Download this episode to enable local transcription',
   'transcript.localTranscribeUnavailable': 'Local transcription unavailable (missing speech model/native module)',
+  'settings.asrModelTitle': 'Local transcription (experimental)',
+  'settings.asrModelState': 'Speech model',
+  'settings.asrModelHint': 'Local transcription needs the SenseVoice model (~240MB). Download once, verified with SHA256, stored on this device only.',
+  'settings.asrModelReady': 'Ready ({size}MB)',
+  'settings.asrModelMissing': 'Not installed (~{size}MB)',
+  'settings.asrModelDownload': 'Download model',
+  'settings.asrModelCancel': 'Cancel download',
+  'settings.asrModelDownloading': 'Downloading model',
+  'settings.asrModelError': 'Model download failed',
   'starred.orphan': 'Show unsubscribed'
 }
 
