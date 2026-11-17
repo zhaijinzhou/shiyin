@@ -24,7 +24,7 @@ if (!existsSync(mainEntry)) {
 }
 
 /** 生成 3 秒 44.1kHz 16-bit 单声道正弦波 WAV。 */
-function makeWav(seconds = 3, frequency = 440) {
+function makeWav(seconds = 3, frequency = 440, silentFrom = -1, silentTo = -1) {
   const sampleRate = 44100
   const samples = sampleRate * seconds
   const dataSize = samples * 2
@@ -43,13 +43,15 @@ function makeWav(seconds = 3, frequency = 440) {
   buffer.write('data', 36)
   buffer.writeUInt32LE(dataSize, 40)
   for (let index = 0; index < samples; index += 1) {
-    const value = Math.round(Math.sin((2 * Math.PI * frequency * index) / sampleRate) * 0.3 * 32767)
+    const second = index / sampleRate
+    const silent = silentFrom >= 0 && second >= silentFrom && second < silentTo
+    const value = Math.round(Math.sin((2 * Math.PI * frequency * index) / sampleRate) * 0.3 * 32767 * (silent ? 0 : 1))
     buffer.writeInt16LE(value, 44 + index * 2)
   }
   return buffer
 }
 
-const wav = makeWav(localMode ? 20 : 3)
+const wav = localMode ? makeWav(20, 440, 1, 6) : makeWav(3)
 
 const server = createServer((req, res) => {
   const url = req.url ?? '/'

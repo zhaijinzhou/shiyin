@@ -60,3 +60,25 @@ describe('sanitizeSettingsPatch 白名单', () => {
     })
   })
 })
+
+describe('音频处理与智能续播设置白名单（回归）', () => {
+  it('均衡器：合法预设保留，非法预设丢弃，频段钳制到 ±12 且必须 5 段', () => {
+    expect(sanitizeSettingsPatch({ eqPreset: 'voice' }).eqPreset).toBe('voice')
+    expect(sanitizeSettingsPatch({ eqPreset: 'bass-boost' as never }).eqPreset).toBeUndefined()
+    expect(sanitizeSettingsPatch({ eqBands: [3, 99, -99, 0, 1] }).eqBands).toEqual([3, 12, -12, 0, 1])
+    expect(sanitizeSettingsPatch({ eqBands: [1, 2, 3] }).eqBands).toBeUndefined()
+  })
+
+  it('跳过静音：开关/阈值/最短静音在合法范围内生效', () => {
+    expect(sanitizeSettingsPatch({ skipSilence: true }).skipSilence).toBe(true)
+    expect(sanitizeSettingsPatch({ skipSilenceThresholdDb: -99 }).skipSilenceThresholdDb).toBe(-60)
+    expect(sanitizeSettingsPatch({ skipSilenceMinSec: 9 }).skipSilenceMinSec).toBe(3)
+    expect(sanitizeSettingsPatch({ skipSilenceMinSec: 0 }).skipSilenceMinSec).toBe(0.5)
+  })
+
+  it('淡入淡出与智能续播：范围钳制/布尔保留', () => {
+    expect(sanitizeSettingsPatch({ crossfadeSec: 9 }).crossfadeSec).toBe(2)
+    expect(sanitizeSettingsPatch({ crossfadeSec: -1 }).crossfadeSec).toBe(0)
+    expect(sanitizeSettingsPatch({ autoContinueNext: false }).autoContinueNext).toBe(false)
+  })
+})

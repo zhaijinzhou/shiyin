@@ -15,6 +15,7 @@ import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/me
 import { findAutoContinueEpisode } from '@shared/auto-continue'
 import { buildFadePlan, clampVolume } from '@shared/fade'
 import { EQ_FREQUENCIES, resolveEqBands } from '@shared/equalizer'
+import { INITIAL_SILENCE_STATE, detectSilenceSkip, rmsToDb } from '@shared/silence'
 import { translate } from '@shared/i18n'
 import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
 import { api } from '../lib/api'
@@ -112,6 +113,8 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const audioContextRef = useRef<AudioContext | null>(null)
   const audioGraphGainRef = useRef<GainNode | null>(null)
   const eqFiltersRef = useRef<BiquadFilterNode[]>([])
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const silenceStateRef = useRef(INITIAL_SILENCE_STATE)
   const attachAudioRef = useRef<(audio: HTMLAudioElement) => void>(() => {})
   const audioCleanupsRef = useRef<Array<() => void>>([])
   const statusRef = useRef(status)
@@ -221,6 +224,43 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     applyEqualizer()
   }, [applyEqualizer, settings.eqPreset, settings.eqBands])
 
+  // 跳过静音（REQ-04-001）：仅本地音频图存在且播放中生效
+  useEffect(() => {
+    if (!settings.skipSilence) return
+    if (status.sourceKind !== 'local' || !status.playing) return
+    const timer = window.setInterval(() => {
+      const analyser = analyserRef.current
+      const audio = audioRef.current
+      if (!analyser || !audio) return
+      const data = new Float32Array(analyser.fftSize)
+      analyser.getFloatTimeDomainData(data)
+      let sum = 0
+      for (const value of data) sum += value * value
+      const rmsDb = rmsToDb(Math.sqrt(sum / Math.max(1, data.length)))
+      const result = detectSilenceSkip({
+        rmsDb,
+        positionSec: audio.currentTime,
+        durationSec: Number.isFinite(audio.duration) ? audio.duration : 0,
+        state: silenceStateRef.current,
+        options: {
+          thresholdDb: settingsRef.current.skipSilenceThresholdDb,
+          minSilenceSec: settingsRef.current.skipSilenceMinSec
+        }
+      })
+      silenceStateRef.current = result.state
+      if (result.skipToSec !== null) {
+        try {
+          audio.currentTime = result.skipToSec
+        } catch {
+          return
+        }
+        lastPositionRef.current = result.skipToSec
+        setStatus((current) => ({ ...current, position: result.skipToSec as number }))
+      }
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [settings.skipSilence, settings.skipSilenceThresholdDb, settings.skipSilenceMinSec, status.sourceKind, status.playing, status.episodeId])
+
   /** 远程/默认元素：直连输出，不建 Web Audio 图。 */
   const ensurePlainAudio = useCallback((): HTMLAudioElement => {
     if (plainAudioRef.current) return plainAudioRef.current
@@ -251,11 +291,15 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       })
       source.connect(filters[0])
       for (let index = 0; index < filters.length - 1; index += 1) filters[index].connect(filters[index + 1])
-      filters[filters.length - 1].connect(gain)
+      const analyser = context.createAnalyser()
+      analyser.fftSize = 1024
+      filters[filters.length - 1].connect(analyser)
+      analyser.connect(gain)
       gain.connect(context.destination)
       audioContextRef.current = context
       audioGraphGainRef.current = gain
       eqFiltersRef.current = filters
+      analyserRef.current = analyser
       applyEqualizer()
     } catch (error) {
       console.error('[player] 本地音频 Web Audio 图创建失败，降级直连', error)
@@ -343,6 +387,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         }
       }
       audioRef.current = audio
+      silenceStateRef.current = INITIAL_SILENCE_STATE
       setStatus((current) => ({
         ...current,
         sourceKind: useProcessed ? 'local' : 'remote',

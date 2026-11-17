@@ -272,6 +272,12 @@ export interface Settings {
   eqPreset: EqPresetId
   /** 自定义 5 段增益 dB（preset=custom 时生效）。 */
   eqBands: number[]
+  /** 跳过静音（REQ-04-001，仅本地/已下载音频生效）。 */
+  skipSilence: boolean
+  /** 静音判定阈值（dBFS，例如 -38）。 */
+  skipSilenceThresholdDb: number
+  /** 触发快进的最短静音时长（秒）。 */
+  skipSilenceMinSec: number
   /** 全局默认刷新间隔（分钟），0 = 不自动刷新。 */
   refreshIntervalMin: number
   notifications: boolean

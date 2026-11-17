@@ -21,6 +21,9 @@ export function defaultSettings(downloadDir: string): Settings {
   crossfadeSec: 0,
   eqPreset: 'flat',
   eqBands: [0, 0, 0, 0, 0],
+  skipSilence: false,
+  skipSilenceThresholdDb: -38,
+  skipSilenceMinSec: 1,
     refreshIntervalMin: 0,
     notifications: true,
     closeToTray: true,
@@ -64,6 +67,23 @@ export function sanitizeSettingsPatch(patch: Partial<Settings>): Partial<Setting
   }
   if (typeof patch.autoDownloadNew === 'boolean') output.autoDownloadNew = patch.autoDownloadNew
   if (typeof patch.autoArchivePlayed === 'boolean') output.autoArchivePlayed = patch.autoArchivePlayed
+  if (typeof patch.autoContinueNext === 'boolean') output.autoContinueNext = patch.autoContinueNext
+  if (typeof patch.crossfadeSec === 'number' && Number.isFinite(patch.crossfadeSec)) {
+    output.crossfadeSec = clamp(patch.crossfadeSec, 0, 2)
+  }
+  if (patch.eqPreset && ['flat', 'voice', 'night', 'podcast', 'custom'].includes(patch.eqPreset)) {
+    output.eqPreset = patch.eqPreset
+  }
+  if (Array.isArray(patch.eqBands) && patch.eqBands.length === 5) {
+    output.eqBands = patch.eqBands.map((value: unknown) => clamp(Number(value), -12, 12))
+  }
+  if (typeof patch.skipSilence === 'boolean') output.skipSilence = patch.skipSilence
+  if (typeof patch.skipSilenceThresholdDb === 'number' && Number.isFinite(patch.skipSilenceThresholdDb)) {
+    output.skipSilenceThresholdDb = clamp(patch.skipSilenceThresholdDb, -60, -10)
+  }
+  if (typeof patch.skipSilenceMinSec === 'number' && Number.isFinite(patch.skipSilenceMinSec)) {
+    output.skipSilenceMinSec = clamp(patch.skipSilenceMinSec, 0.5, 3)
+  }
   if (typeof patch.refreshIntervalMin === 'number') {
     output.refreshIntervalMin = Math.round(clamp(patch.refreshIntervalMin, 0, 24 * 60))
   }

@@ -105,6 +105,28 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     if (afterEq.sourceKind !== 'local') return fail('切换均衡器预设后音频源类型变化')
     await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ eqPreset: 'flat' })", true)
     log('equalizer preset switch ok')
+
+    // 跳过静音（REQ-04-001）：本地 WAV 在 1-6s 为静音，开启后应快进
+    await window.webContents.executeJavaScript(
+      "window.__shiyinTest.seek(0); window.__shiyinTest.setSettings({ skipSilence: true, skipSilenceMinSec: 1 })",
+      true
+    )
+    await sleep(2600)
+    const afterSkip = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
+      playing: boolean
+      position: number
+    }
+    if (!afterSkip.playing) return fail('跳过静音期间播放中断')
+    if (afterSkip.position < 4) return fail(`跳过静音未生效（position=${afterSkip.position.toFixed(2)}）`)
+    log(`skip silence ok position=${afterSkip.position.toFixed(2)}s`)
+    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ skipSilence: false })", true)
+    await window.webContents.executeJavaScript('window.__shiyinTest.seek(0)', true)
+    await sleep(1500)
+    const afterNoSkip = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
+      position: number
+    }
+    if (afterNoSkip.position > 3.5) return fail(`关闭跳过静音后仍被快进（position=${afterNoSkip.position.toFixed(2)}）`)
+    log(`no-skip restored position=${afterNoSkip.position.toFixed(2)}s`)
   } else {
     if (sourceInfo.sourceKind !== 'remote') return fail(`远程模式应走直连音频（实际 ${sourceInfo.sourceKind}）`)
     if (sourceInfo.audioGraph) return fail('远程音频不应接入 Web Audio 图')

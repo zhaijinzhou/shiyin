@@ -171,6 +171,36 @@ export function SettingsView(): JSX.Element {
                 ))}
               </select>
             </Row>
+            <Row label={t('settings.skipSilence')} hint={t('settings.skipSilenceHint')}>
+              <Toggle ariaLabel={t('settings.skipSilence')} checked={settings.skipSilence} onChange={(value) => void update({ skipSilence: value })} />
+            </Row>
+            {settings.skipSilence ? (
+              <>
+                <Row label={t('settings.skipSilenceThreshold')}>
+                  <select
+                    aria-label={t('settings.skipSilenceThreshold')}
+                    value={String(settings.skipSilenceThresholdDb)}
+                    onChange={(event) => void update({ skipSilenceThresholdDb: Number(event.target.value) })}
+                  >
+                    <option value="-30">-30 dB</option>
+                    <option value="-38">-38 dB</option>
+                    <option value="-45">-45 dB</option>
+                  </select>
+                </Row>
+                <Row label={t('settings.skipSilenceMin')}>
+                  <select
+                    aria-label={t('settings.skipSilenceMin')}
+                    value={String(settings.skipSilenceMinSec)}
+                    onChange={(event) => void update({ skipSilenceMinSec: Number(event.target.value) })}
+                  >
+                    <option value="0.5">0.5s</option>
+                    <option value="1">1s</option>
+                    <option value="1.5">1.5s</option>
+                    <option value="2">2s</option>
+                  </select>
+                </Row>
+              </>
+            ) : null}
             <Row label={t('settings.eqPreset')} hint={t('settings.eqPresetHint')}>
               <select
                 aria-label={t('settings.eqPreset')}

@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-044 跳过静音：Analyser RMS 检测 + 阈值/最短静音 + 时间轴连续
+
+- **背景**：REQ-04-001 要求开启后压缩静音段、时间轴连续、无爆音/卡顿；关闭后恢复原时间轴。范围受 D-071 限制为本地/已下载音频。
+- **决策**：在本地音频图 `…→ filters → AnalyserNode(fftSize=1024) → masterGain → destination` 上每 100ms 读取时域数据算 RMS(dBFS)；`shared/silence.ts#detectSilenceSkip` 纯函数负责累计/阈值/接近结尾不跳/用户 seek 重置；达到最短静音后向前快进（步长=min(累计静音, maxSkip=2s)），**静音持续时保留「仍静音」状态以连续压缩**（否则每跳一次要重新累计 1s，压缩率仅 1:1）；快进只改 `currentTime`，不改语速、不重载音频，进度照常落盘。
+- **后果**：远程流无分析器、自动忽略（UI 提示）；设置项 `skipSilence`（默认关）、`skipSilenceThresholdDb`（-30/-38/-45）、`skipSilenceMinSec`（0.5/1/1.5/2s）。
+- **验证**：`tests/silence.test.ts`（6 用例：dB 换算、累计触发、阈值边界、结尾不跳、seek 重置、默认参数）；`pnpm test:e2e:local` 用含 5s 静音的 WAV：开启后 2.6s 内位置 >4s（实际 ~4.8s），关闭并 seek 归零后 1.5s 内位置 <3.5s。
+- **附带修复**：`sanitizeSettingsPatch` 白名单此前未包含 `eqPreset/eqBands/crossfadeSec/skipSilence/autoContinueNext`，导致这些 UI 修改被静默丢弃；已补齐并加回归测试。
+
 ### ADR-043 均衡器：本地音频图上的 5 段 peaking 均衡 + 预设/自定义
 
 - **背景**：REQ-04-002 要求预设（人声增强/夜间/播客等）与自定义频段，切换立即生效、播放不中断、进度不重置；范围受 D-071 限制为本地/已下载音频。
@@ -560,6 +568,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.35 | 新增 ADR-044（跳过静音：Analyser RMS + 阈值/最短静音 + 时间轴连续）与 `shared/silence`；设置白名单回归修复 |
 | 2026-11-18 | v1.34 | 新增 ADR-043（均衡器：本地音频图 5 段 peaking + 预设/自定义）与 `shared/equalizer` |
 | 2026-11-18 | v1.33 | 新增 ADR-042（跳过静音/均衡器：仅本地/已下载音频启用 Web Audio）与 `scripts/webaudio-probe.cjs`、`docs/19` |
 | 2026-11-18 | v1.32 | 新增 ADR-041（淡入淡出：基于 volume 渐变，不做音频重叠交叉渐变）与 `shared/fade` |

@@ -589,6 +589,10 @@ const zhCN: Dict = {
   'settings.eqBands': '自定义频段',
   'settings.eqBandsHint': '5 段增益（-12 ~ +12 dB），仅本地音频生效',
   'settings.eqBandGain': '增益',
+  'settings.skipSilence': '跳过静音',
+  'settings.skipSilenceHint': '仅对本地/已下载音频生效；静音段自动快进（不改语速，远程流自动忽略）',
+  'settings.skipSilenceThreshold': '静音阈值',
+  'settings.skipSilenceMin': '最短静音',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1175,6 +1179,10 @@ const enUS: Dict = {
   'settings.eqBands': 'Custom bands',
   'settings.eqBandsHint': '5-band gain (-12 to +12 dB), local audio only',
   'settings.eqBandGain': 'gain',
+  'settings.skipSilence': 'Skip silence',
+  'settings.skipSilenceHint': 'Local/downloaded audio only; fast-forwards silent parts without changing speed (remote streams ignored)',
+  'settings.skipSilenceThreshold': 'Silence threshold',
+  'settings.skipSilenceMin': 'Min silence',
   'starred.orphan': 'Show unsubscribed'
 }
 
