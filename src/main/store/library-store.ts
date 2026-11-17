@@ -44,6 +44,9 @@ const FLUSH_DEBOUNCE_MS = 400
 const MAX_HISTORY = 2000
 const MAX_EPISODES_PER_PODCAST = 1500
 const BACKUP_KEEP = 5
+/** 剩余 ≤5 秒视为听完（与 95% 进度任一满足，见 docs/11 D-003）。 */
+const COMPLETED_MARGIN_SEC = 5
+const COMPLETED_RATIO = 0.95
 
 export class LibraryStore {
   readonly libraryFile: string
@@ -88,11 +91,13 @@ export class LibraryStore {
     const loaded = this.readLibraryFile()
     if (loaded) {
       this.data = loaded
+      this.pruneOrphanEpisodes()
       return
     }
     const fromBackup = this.tryRestoreFromBackup()
     if (fromBackup) {
       this.data = fromBackup
+      this.pruneOrphanEpisodes()
       this.dirty = true
       this.flushNow()
       return
@@ -100,6 +105,18 @@ export class LibraryStore {
     this.data = this.empty()
     this.dirty = true
     this.flushNow()
+  }
+
+  /**
+   * 取消订阅后保留的单集（有收藏/进度/归档/下载状态）可能成为孤儿记录，
+   * 用来在重新订阅时恢复用户状态；没有任何用户状态的孤儿记录没有价值，启动时清掉。
+   */
+  private pruneOrphanEpisodes(): void {
+    const subscribed = new Set(this.data.podcasts.map((podcast) => podcast.id))
+    this.data.episodes = this.data.episodes.filter(
+      (episode) => subscribed.has(episode.podcastId) || hasUserState(episode)
+    )
+    this.data.queue = this.data.queue.filter((ref) => subscribed.has(ref.podcastId))
   }
 
   private readLibraryFile(): LibraryData | null {
@@ -229,7 +246,10 @@ export class LibraryStore {
   /* -------------------------------------------------------------- */
 
   snapshot(extra?: { storageBytes?: number }): LibrarySnapshot {
-    const episodes = [...this.data.episodes].sort((a, b) => b.pubDate - a.pubDate)
+    const subscribed = new Set(this.data.podcasts.map((podcast) => podcast.id))
+    const episodes = this.data.episodes
+      .filter((episode) => subscribed.has(episode.podcastId) || hasUserState(episode))
+      .sort((a, b) => b.pubDate - a.pubDate)
     return {
       schemaVersion: this.data.schemaVersion,
       podcasts: [...this.data.podcasts].sort((a, b) => a.sortIndex - b.sortIndex),
@@ -278,18 +298,39 @@ export class LibraryStore {
     return podcast
   }
 
-  /** 删除订阅，返回需要清理的下载文件路径。 */
-  removePodcast(podcastId: string): string[] {
+  /**
+   * 删除订阅（REQ-02-001 / 02-009 AC-2）。
+   *
+   * 关键规则：单集记录**不全部删除**——带收藏/进度/归档/下载状态的记录会保留为
+   * 「孤儿单集」（不出现在订阅库，但出现在收藏列表，重新订阅同 feed 时恢复状态）。
+   * 返回需要删除的文件路径，以及被保留的单集 ID。
+   */
+  removePodcast(podcastId: string, options: { clearDownloads?: boolean } = {}): {
+    filePaths: string[]
+    keptEpisodes: string[]
+  } {
     const filePaths: string[] = []
-    this.data.episodes = this.data.episodes.filter((episode) => {
-      if (episode.podcastId !== podcastId) return true
+    const keptEpisodes: string[] = []
+    const kept: Episode[] = []
+    for (const episode of this.data.episodes) {
+      if (episode.podcastId !== podcastId) {
+        kept.push(episode)
+        continue
+      }
       if (episode.download.filePath) filePaths.push(episode.download.filePath)
-      return false
-    })
+      if (hasUserState(episode)) {
+        if (options.clearDownloads) {
+          episode.download = { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null }
+        }
+        kept.push(episode)
+        keptEpisodes.push(episode.id)
+      }
+    }
+    this.data.episodes = kept
     this.data.podcasts = this.data.podcasts.filter((podcast) => podcast.id !== podcastId)
     this.data.queue = this.data.queue.filter((ref) => ref.podcastId !== podcastId)
     this.markDirty()
-    return filePaths
+    return { filePaths, keptEpisodes }
   }
 
   reorderPodcasts(podcastIds: string[]): void {
@@ -429,7 +470,8 @@ export class LibraryStore {
     const duration = input.durationSec > 0 ? input.durationSec : episode.progress?.durationSec ?? episode.durationSec
     const position = Math.max(0, Math.min(input.positionSec, duration > 0 ? duration : input.positionSec))
     const previous: Progress | null = episode.progress
-    const completed = duration > 0 && position >= duration - 5
+    // 「听完」判定（docs/11 D-003）：剩余 ≤5 秒 或 进度 ≥95%，任一满足
+    const completed = duration > 0 && (position >= duration - COMPLETED_MARGIN_SEC || position / duration >= COMPLETED_RATIO)
     episode.progress = {
       positionSec: completed ? duration : position,
       durationSec: duration,
@@ -651,6 +693,11 @@ function normalizeEpisode(input: unknown): Episode {
 
 function isQueueRef(value: unknown): value is QueueRef {
   return typeof value === 'object' && value !== null && typeof (value as QueueRef).episodeId === 'string'
+}
+
+/** 单集是否带「需要跨取消订阅保留」的用户状态（收藏/进度/归档/下载）。 */
+function hasUserState(episode: Episode): boolean {
+  return Boolean(episode.starred || episode.archived || episode.progress) || episode.download.state !== 'none'
 }
 
 function isHistoryEntry(value: unknown): value is HistoryEntry {

@@ -12,6 +12,7 @@ const zhCN: Dict = {
   'app.tagline': '本地优先的播客客户端',
   'nav.discover': '发现',
   'nav.library': '订阅库',
+  'nav.starred': '收藏',
   'nav.queue': '播放队列',
   'nav.history': '播放历史',
   'nav.settings': '设置',
@@ -278,7 +279,11 @@ const zhCN: Dict = {
   'settings.schemaVersion': '数据版本',
   'settings.license': '许可',
   'settings.licenseValue': 'MIT · 本地优先，无遥测',
-  'settings.includeHistory': '包含播放历史'
+  'settings.includeHistory': '包含播放历史',
+  'starred.title': '收藏的单集',
+  'starred.empty': '还没有收藏任何单集。在单集上点星标即可收藏。',
+  'starred.count': '{n} 个已收藏单集',
+  'starred.orphan': '来源节目已取消订阅'
 }
 
 const enUS: Dict = {
@@ -286,6 +291,7 @@ const enUS: Dict = {
   'app.tagline': 'A local-first podcast client',
   'nav.discover': 'Discover',
   'nav.library': 'Library',
+  'nav.starred': 'Starred',
   'nav.queue': 'Queue',
   'nav.history': 'History',
   'nav.settings': 'Settings',
@@ -552,7 +558,11 @@ const enUS: Dict = {
   'settings.schemaVersion': 'Data schema',
   'settings.license': 'License',
   'settings.licenseValue': 'MIT · local-first, no telemetry',
-  'settings.includeHistory': 'Include play history'
+  'settings.includeHistory': 'Include play history',
+  'starred.title': 'Starred episodes',
+  'starred.empty': 'No starred episodes yet. Tap the star on any episode to save it here.',
+  'starred.count': '{n} starred episodes',
+  'starred.orphan': 'Show unsubscribed'
 }
 
 export const DICTS: Record<Locale, Dict> = { 'zh-CN': zhCN, 'en-US': enUS }

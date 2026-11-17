@@ -133,18 +133,61 @@ describe('LibraryStore 订阅与单集合并', () => {
     expect(store.getEpisode('ep1')?.progress?.positionSec).toBe(600)
   })
 
-  it('删除订阅同时清除单集与队列引用', () => {
+  it('删除订阅时清理无状态单集、保留有用户状态的单集（REQ-02-009 AC-2）', () => {
     const store = makeStore()
     store.addPodcast(makePodcast())
     store.mergeEpisodes('pod_1', [makeEpisode('ep1', 'pod_1'), makeEpisode('ep2', 'pod_1')])
     store.addToQueue(['ep1', 'ep2'])
     store.setDownload('ep1', { state: 'done', filePath: '/downloads/ep1.mp3', bytes: 10 })
+    store.setStarred('ep2', true)
 
-    const files = store.removePodcast('pod_1')
-    expect(files).toEqual(['/downloads/ep1.mp3'])
+    const result = store.removePodcast('pod_1')
+    expect(result.filePaths).toEqual(['/downloads/ep1.mp3'])
     expect(store.getPodcasts()).toHaveLength(0)
-    expect(store.getEpisode('ep1')).toBeUndefined()
     expect(store.getQueue()).toHaveLength(0)
+    // ep1 有下载状态、ep2 有收藏，均保留为孤儿记录；快照里仍可见（用于收藏列表/下载管理）
+    expect(store.getEpisode('ep1')).toBeTruthy()
+    expect(store.getEpisode('ep2')?.starred).toBe(true)
+    const snapshot = store.snapshot()
+    expect(snapshot.podcasts).toHaveLength(0)
+    expect(snapshot.episodes.map((episode) => episode.id).sort()).toEqual(['ep1', 'ep2'])
+  })
+
+  it('取消订阅后可重新订阅并恢复收藏与播放进度', () => {
+    const store = makeStore()
+    store.addPodcast(makePodcast())
+    store.mergeEpisodes('pod_1', [makeEpisode('ep1', 'pod_1'), makeEpisode('ep2', 'pod_1')])
+    store.setStarred('ep1', true)
+    store.saveProgress({ episodeId: 'ep2', positionSec: 321, durationSec: 1800 })
+    store.removePodcast('pod_1')
+
+    // 模拟重新订阅：同一 feed 重新加入并合并抓取结果（ID 稳定，记录仍在库中）
+    store.addPodcast(makePodcast())
+    store.mergeEpisodes('pod_1', [makeEpisode('ep1', 'pod_1'), makeEpisode('ep2', 'pod_1'), makeEpisode('ep3', 'pod_1')])
+    expect(store.getEpisode('ep1')?.starred).toBe(true)
+    expect(store.getEpisode('ep2')?.progress?.positionSec).toBe(321)
+    expect(store.snapshot().episodes).toHaveLength(3)
+  })
+
+  it('没有用户状态的孤儿单集在下次加载时被清理', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shiyin-store-'))
+    tempDirs.push(dir)
+    const first = new LibraryStore({ dataDir: dir, downloadDir: join(dir, 'dl'), appVersion: '0.1.0', now: () => 1000 })
+    first.load()
+    first.addPodcast(makePodcast())
+    first.mergeEpisodes('pod_1', [makeEpisode('ep1', 'pod_1'), makeEpisode('ep2', 'pod_1')])
+    first.setStarred('ep2', true)
+    // 直接构造没有状态的孤儿记录，验证加载时清理
+    first.raw().episodes.push({ ...makeEpisode('orphan', 'pod_missing'), download: { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null } })
+    first.removePodcast('pod_1')
+    first.flushNow()
+
+    const second = new LibraryStore({ dataDir: dir, downloadDir: join(dir, 'dl'), appVersion: '0.1.0', now: () => 2000 })
+    second.load()
+    // ep2（带收藏）保留，orphan（无状态）被清理
+    expect(second.getEpisode('ep2')?.starred).toBe(true)
+    expect(second.getEpisode('orphan')).toBeUndefined()
+    expect(second.getEpisode('ep1')).toBeUndefined()
   })
 
   it('手动排序按给定顺序写入 sortIndex', () => {
@@ -172,6 +215,21 @@ describe('LibraryStore 进度 / 历史 / 队列', () => {
     store.saveProgress({ episodeId: 'ep1', positionSec: 400, durationSec: 1800, listenedSec: 100 })
     expect(store.raw().history).toHaveLength(1)
     expect(store.raw().history[0].listenedSec).toBe(400)
+  })
+
+  it('保存进度：剩余 ≤5 秒或进度 ≥95% 任一满足即算听完（D-003）', () => {
+    const store = makeStore()
+    store.addPodcast(makePodcast())
+    store.mergeEpisodes('pod_1', [makeEpisode('ep1', 'pod_1'), makeEpisode('ep2', 'pod_1'), makeEpisode('ep3', 'pod_1')])
+    // 95% 分支
+    store.saveProgress({ episodeId: 'ep2', positionSec: 1710, durationSec: 1800 })
+    expect(store.getEpisode('ep2')?.progress?.completed).toBe(true)
+    // 剩余 5 秒分支
+    store.saveProgress({ episodeId: 'ep3', positionSec: 1795, durationSec: 1800 })
+    expect(store.getEpisode('ep3')?.progress?.completed).toBe(true)
+    // 未达阈值
+    store.saveProgress({ episodeId: 'ep1', positionSec: 1600, durationSec: 1800 })
+    expect(store.getEpisode('ep1')?.progress?.completed).toBe(false)
   })
 
   it('播放完成会标记 completed 并按设置自动归档', () => {

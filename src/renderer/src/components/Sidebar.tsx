@@ -12,6 +12,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { key: 'library', view: { name: 'library' }, icon: 'library', labelKey: 'nav.library' },
   { key: 'discover', view: { name: 'discover' }, icon: 'discover', labelKey: 'nav.discover' },
+  { key: 'starred', view: { name: 'starred' }, icon: 'star-filled', labelKey: 'nav.starred' },
   { key: 'queue', view: { name: 'queue' }, icon: 'queue', labelKey: 'nav.queue' },
   { key: 'downloads', view: { name: 'downloads' }, icon: 'downloads', labelKey: 'nav.downloads' },
   { key: 'history', view: { name: 'history' }, icon: 'history', labelKey: 'nav.history' },
@@ -24,6 +25,7 @@ export function Sidebar(): JSX.Element {
 
   const activeKey: View['name'] = view.name === 'podcast' ? 'library' : view.name
   const queueCount = snapshot?.queue.length ?? 0
+  const starredCount = snapshot?.episodes.filter((episode) => episode.starred).length ?? 0
   const downloadingCount =
     snapshot?.episodes.filter((episode) => episode.download.state === 'downloading' || episode.download.state === 'queued').length ?? 0
 
@@ -31,7 +33,8 @@ export function Sidebar(): JSX.Element {
     <nav className="sidebar" aria-label={t('sidebar.nav')}>
       <ul className="nav-list">
         {NAV_ITEMS.map((item) => {
-          const badge = item.key === 'queue' ? queueCount : item.key === 'downloads' ? downloadingCount : 0
+          const badge =
+            item.key === 'queue' ? queueCount : item.key === 'downloads' ? downloadingCount : item.key === 'starred' ? starredCount : 0
           return (
             <li key={item.key}>
               <button

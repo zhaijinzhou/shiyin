@@ -9,6 +9,7 @@ import { Icon } from './components/Icons'
 import { DiscoverView } from './views/DiscoverView'
 import { LibraryView } from './views/LibraryView'
 import { PodcastView } from './views/PodcastView'
+import { StarredView } from './views/StarredView'
 import { QueueView } from './views/QueueView'
 import { HistoryView } from './views/HistoryView'
 import { DownloadsView } from './views/DownloadsView'
@@ -68,6 +69,8 @@ function ViewRouter(): JSX.Element {
       return <LibraryView />
     case 'podcast':
       return <PodcastView podcastId={view.podcastId} />
+    case 'starred':
+      return <StarredView />
     case 'queue':
       return <QueueView />
     case 'history':

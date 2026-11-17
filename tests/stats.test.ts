@@ -65,14 +65,19 @@ describe('computeStats', () => {
     expect(computeStats(data, now).streakDays).toBe(0)
   })
 
-  it('统计所有单集的累计位置', () => {
+  it('只统计订阅库中节目的累计位置，孤儿单集不计入', () => {
     const data = emptyData()
+    data.podcasts.push({ id: 'p' } as Podcast)
     data.episodes = [
       { id: 'ep1', podcastId: 'p', progress: { positionSec: 120 }, download: { state: 'none' } },
       { id: 'ep2', podcastId: 'p', progress: { positionSec: 60 }, download: { state: 'none' } },
-      { id: 'ep3', podcastId: 'p', progress: null, download: { state: 'none' } }
+      { id: 'ep3', podcastId: 'p', progress: null, download: { state: 'none' } },
+      // 已取消订阅的孤儿单集：保留记录但不计入库内统计
+      { id: 'ep4', podcastId: 'gone', progress: { positionSec: 999 }, download: { state: 'none' } }
     ] as unknown as Episode[]
-    expect(computeStats(data, Date.now()).listenedSec).toBe(180)
+    const stats = computeStats(data, Date.now())
+    expect(stats.listenedSec).toBe(180)
+    expect(stats.episodeCount).toBe(3)
   })
 
   it('可覆盖磁盘扫描得到的占用空间', () => {

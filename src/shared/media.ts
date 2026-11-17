@@ -1,4 +1,5 @@
 import type { Episode } from './contracts'
+import { translate } from './i18n'
 
 /**
  * 本地音频播放地址（ADR-004）。
@@ -25,14 +26,14 @@ export function formatDuration(seconds: number, _locale: 'zh-CN' | 'en-US' = 'zh
   return `${minutes}:${pad(secs)}`
 }
 
-/** 收听时长的人话格式：1 小时 12 分 / 3 分。 */
-export function formatListened(seconds: number): string {
+/** 收听时长的人话格式：1 小时 12 分 / 3 分钟（按语言本地化）。 */
+export function formatListened(seconds: number, locale: 'zh-CN' | 'en-US' = 'zh-CN'): string {
   const total = Math.max(0, Math.round(seconds))
-  if (total < 60) return `${total} 秒`
+  if (total < 60) return translate(locale, 'time.seconds', { n: total })
   const hours = Math.floor(total / 3600)
   const minutes = Math.round((total % 3600) / 60)
-  if (hours > 0) return minutes > 0 ? `${hours} 小时 ${minutes} 分` : `${hours} 小时`
-  return `${minutes} 分钟`
+  if (hours > 0) return translate(locale, 'time.hoursMinutes', { h: hours, m: minutes })
+  return translate(locale, 'time.minutes', { n: minutes })
 }
 
 export function formatBytes(bytes: number): string {

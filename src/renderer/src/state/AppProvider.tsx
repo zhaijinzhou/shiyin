@@ -14,6 +14,7 @@ export type View =
   | { name: 'discover' }
   | { name: 'library' }
   | { name: 'podcast'; podcastId: string }
+  | { name: 'starred' }
   | { name: 'queue' }
   | { name: 'history' }
   | { name: 'downloads' }
@@ -78,6 +79,8 @@ function initialView(): View {
     switch (name) {
       case 'discover':
         return { name: 'discover' }
+      case 'starred':
+        return { name: 'starred' }
       case 'queue':
         return { name: 'queue' }
       case 'history':

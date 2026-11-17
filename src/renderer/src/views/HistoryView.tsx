@@ -52,7 +52,7 @@ export function HistoryView(): JSX.Element {
           <p className="view-subtitle">
             {app.snapshot
               ? t('history.summary', {
-                  time: formatListened(app.snapshot.stats.listenedSec),
+                  time: formatListened(app.snapshot.stats.listenedSec, locale),
                   days: app.snapshot.stats.streakDays
                 })
               : ''}
@@ -88,7 +88,7 @@ export function HistoryView(): JSX.Element {
                     </button>
                     <div className="muted small">
                       {podcastTitle}
-                      {entry.listenedSec > 0 ? ` · ${t('history.listened', { t: formatListened(entry.listenedSec) })}` : ''}
+                      {entry.listenedSec > 0 ? ` · ${t('history.listened', { t: formatListened(entry.listenedSec, locale) })}` : ''}
                       {durationSec > 0 ? ` · ${t('history.totalDuration', { t: formatDuration(durationSec) })}` : ''}
                     </div>
                   </div>

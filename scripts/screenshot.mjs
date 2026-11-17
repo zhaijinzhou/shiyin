@@ -32,7 +32,8 @@ const views = [
   { view: 'settings', file: '03-settings.png' },
   { view: 'queue', file: '04-queue.png' },
   { view: 'library', file: '05-library-light.png', theme: 'light' },
-  { view: 'settings', file: '06-settings-en.png', locale: 'en-US' }
+  { view: 'settings', file: '06-settings-en.png', locale: 'en-US' },
+  { view: 'starred', file: '07-starred.png' }
 ]
 
 const baseEnv = { ...process.env }

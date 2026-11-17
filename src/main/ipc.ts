@@ -1,8 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { join } from 'node:path'
 import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast } from '@shared/contracts'
 import { localizeError } from './lib/errors'
+import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
 import type { FeedService } from './feed/service'
@@ -87,13 +88,13 @@ export function registerIpcHandlers(context: IpcContext): void {
   handle(IPC.unsubscribe, async (input: { podcastId: string; keepFiles: boolean }) => {
     const podcast = store.getPodcast(String(input?.podcastId ?? ''))
     if (!podcast) return
-    const filePaths = store.removePodcast(podcast.id)
-    if (!input?.keepFiles) {
+    const keepFiles = Boolean(input?.keepFiles)
+    // 保留带收藏/进度/归档/下载状态的单集记录（REQ-02-009 AC-2），其余删除
+    const { filePaths } = store.removePodcast(podcast.id, { clearDownloads: !keepFiles })
+    if (!keepFiles) {
       for (const filePath of filePaths) {
         try {
-          if (isInsideRoot(filePath, [store.getSettings().downloadDir]) && existsSync(filePath)) {
-            unlinkSync(filePath)
-          }
+          if (existsSync(filePath)) unlinkSync(filePath)
         } catch (error) {
           console.error('[ipc] 删除下载文件失败', filePath, error)
         }
@@ -199,7 +200,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   handle(IPC.downloadReveal, async (input: { episodeId: string }) => {
     const episode = store.getEpisode(String(input?.episodeId ?? ''))
     if (!episode?.download.filePath) return
-    if (!isInsideRoot(episode.download.filePath, [store.getSettings().downloadDir])) return
+    if (!isAllowedLocalFile(store, episode.download.filePath, [app.getPath('userData')])) return
     shell.showItemInFolder(episode.download.filePath)
   })
   handle<undefined, string | null>(IPC.downloadPickDir, async () => {
@@ -301,8 +302,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
   handle(IPC.revealPath, async (input: { path: string }) => {
     const target = String(input?.path ?? '')
-    const roots = [app.getPath('userData'), store.getSettings().downloadDir]
-    if (!isInsideRoot(target, roots)) return
+    if (!isAllowedLocalFile(store, target, [app.getPath('userData')])) return
     shell.showItemInFolder(target)
   })
 
@@ -353,14 +353,6 @@ async function saveAs(window: BrowserWindow | null, options: Electron.SaveDialog
   const result = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options)
   if (result.canceled || !result.filePath) return null
   return result.filePath
-}
-
-function isInsideRoot(filePath: string, roots: string[]): boolean {
-  const resolved = resolve(filePath)
-  return roots.some((root) => {
-    const base = resolve(root)
-    return resolved === base || resolved.startsWith(base + sep)
-  })
 }
 
 function dateStamp(): string {

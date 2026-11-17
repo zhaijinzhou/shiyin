@@ -3,16 +3,23 @@ import type { LibraryData } from './library-store'
 
 /**
  * 统计口径（REQ-14-001 基础版；时区按运行机器本地时区）：
- * - listenedSec：所有单集的累计收听位置之和（被清理掉的单集不计，口径写入文档）
- * - streakDays：历史记录里连续的自然日天数（允许「今天还没听」时从昨天起算）
- * - downloadedCount / storageBytes：以 download.state === 'done' 为准
+ * - episodeCount / listenedSec：只统计「仍处于订阅库中的节目」的单集；
+ * - downloadedCount / storageBytes：统计所有已下载记录（含取消订阅后保留下来的孤儿单集，
+ *   因为它们确实占磁盘，需要让用户能清理）；
+ * - streakDays：历史记录里连续的自然日天数（允许「今天还没听」时从昨天起算）。
  */
 export function computeStats(data: LibraryData, now: number, storageBytesOverride?: number): LibraryStats {
+  const subscribed = new Set(data.podcasts.map((podcast) => podcast.id))
   let listenedSec = 0
+  let episodeCount = 0
   let downloadedCount = 0
   let storageBytes = 0
   for (const episode of data.episodes) {
-    if (episode.progress) listenedSec += Math.max(0, Math.round(episode.progress.positionSec))
+    const visible = subscribed.has(episode.podcastId)
+    if (visible) {
+      episodeCount += 1
+      if (episode.progress) listenedSec += Math.max(0, Math.round(episode.progress.positionSec))
+    }
     if (episode.download.state === 'done') {
       downloadedCount += 1
       storageBytes += Math.max(0, episode.download.bytes)
@@ -25,7 +32,7 @@ export function computeStats(data: LibraryData, now: number, storageBytesOverrid
   }
   return {
     podcastCount: data.podcasts.length,
-    episodeCount: data.episodes.length,
+    episodeCount,
     downloadedCount,
     listenedSec,
     storageBytes: storageBytesOverride ?? storageBytes,

@@ -8,7 +8,7 @@ import { Icon } from '../components/Icons'
 
 const ACCENTS = ['#6c8cff', '#22c55e', '#f97316', '#ec4899', '#14b8a6', '#a855f7']
 const SKIP_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
-const RATES = [0.8, 1, 1.2, 1.5, 1.8, 2, 2.5, 3]
+const RATES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.8, 2, 2.5, 3]
 const THEMES: ThemeMode[] = ['system', 'light', 'dark', 'oled']
 
 /** 设置页（REQ-11-004 / 11-005 / 11-006 / 02-007 / 05-008 / 12-003 / 12-004）。 */

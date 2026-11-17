@@ -6,7 +6,7 @@ import { useI18n } from '../hooks/useI18n'
 import { CoverImage } from './CoverImage'
 import { Icon } from './Icons'
 
-const RATES = [0.8, 1, 1.2, 1.5, 1.8, 2, 2.5, 3]
+const RATES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.8, 2, 2.5, 3]
 
 /** 底部播放条（REQ-03-001 / 03-002 / 03-003 / 03-008 / 03-009）。 */
 export function PlayerBar(): JSX.Element {

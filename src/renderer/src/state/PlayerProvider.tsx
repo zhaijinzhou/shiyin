@@ -276,16 +276,17 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       loadEpisode(upcoming.episodeId, { autoplay: true })
       return
     }
-    // 队列空时尝试同节目更早一集（基础「连播」行为）
+    // 队列空时尝试同节目按发布时间倒序的「下一集」（较旧一集）；不循环回绕
     const current = statusRef.current.episodeId
     if (!current) return
     const episode = data.episodes.find((item) => item.id === current)
     if (!episode) return
-    const siblings = data.episodes
-      .filter((item) => item.podcastId === episode.podcastId && item.id !== episode.id && !item.archived)
+    const ordered = data.episodes
+      .filter((item) => item.podcastId === episode.podcastId && !item.archived)
       .sort((a, b) => b.pubDate - a.pubDate)
-    const index = siblings.findIndex((item) => item.id === episode.id)
-    const candidate = index >= 0 ? siblings[index + 1] ?? siblings[0] : siblings[0]
+    const index = ordered.findIndex((item) => item.id === episode.id)
+    if (index < 0) return
+    const candidate = ordered[index + 1]
     if (candidate) loadEpisode(candidate.id, { autoplay: true })
   }, [loadEpisode])
 

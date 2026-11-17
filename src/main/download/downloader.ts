@@ -80,15 +80,17 @@ export class DownloadManager {
     }
   }
 
-  /** 删除已下载文件（REQ-05-007）。 */
+  /** 删除已下载文件（REQ-05-007）。历史下载文件（换目录前）同样允许删除。 */
   remove(episodeId: string): void {
     this.cancel(episodeId)
     const episode = this.store.getEpisode(episodeId)
     if (!episode) return
-    const files = [episode.download.filePath, this.partPathFor(episode)].filter((path): path is string => Boolean(path))
+    const files: string[] = []
+    if (episode.download.filePath) files.push(episode.download.filePath)
+    if (this.isInsideDownloadDir(this.partPathFor(episode))) files.push(this.partPathFor(episode))
     for (const file of files) {
       try {
-        if (existsSync(file) && this.isInsideDownloadDir(file)) unlinkSync(file)
+        if (existsSync(file)) unlinkSync(file)
       } catch (error) {
         console.error('[download] 删除文件失败', file, error)
       }

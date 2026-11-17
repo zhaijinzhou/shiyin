@@ -15,11 +15,19 @@ export interface EpisodeRowProps {
   podcast?: Podcast
   /** 在跨节目列表（队列/历史/下载）中显示节目名。 */
   showPodcast?: boolean
+  /** 无法显示节目名时的来源标记（例如已取消订阅的孤儿单集）。 */
+  sourceLabel?: string
   onOpenPodcast?: () => void
 }
 
 /** 单集列表行：播放、进度、收藏、下载、归档、队列（REQ-03 / 05）。 */
-export function EpisodeRow({ episode, podcast, showPodcast = false, onOpenPodcast }: EpisodeRowProps): JSX.Element {
+export function EpisodeRow({
+  episode,
+  podcast,
+  showPodcast = false,
+  sourceLabel,
+  onOpenPodcast
+}: EpisodeRowProps): JSX.Element {
   const { t, locale } = useI18n()
   const player = usePlayer()
   const actions = useEpisodeActions(episode)
@@ -66,6 +74,7 @@ export function EpisodeRow({ episode, podcast, showPodcast = false, onOpenPodcas
               {podcast.title}
             </button>
           ) : null}
+          {!podcast && sourceLabel ? <span className="chip chip-static chip-warn">{sourceLabel}</span> : null}
           <span>{formatRelativeDate(episode.pubDate, Date.now(), locale)}</span>
           <span className="meta-sep">·</span>
           <span>{formatDuration(episode.durationSec)}</span>

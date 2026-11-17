@@ -1,12 +1,13 @@
 import { app, BrowserWindow, Menu, Notification, Tray, nativeImage, net, protocol, session, shell } from 'electron'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast } from '@shared/contracts'
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
+import { isAllowedLocalFile } from './lib/paths'
 import { seedDemoLibrary, shouldSeed } from './seed'
 import { LibraryStore } from './store/library-store'
 
@@ -239,11 +240,11 @@ function registerCustomProtocol(): void {
       const encodedPath = url.pathname.replace(/^\//, '')
       const filePath = decodeURIComponent(encodedPath)
       if (!filePath) return new Response('missing path', { status: 400 })
-      const downloadRoot = resolve(store.getSettings().downloadDir)
-      const resolved = resolve(filePath)
-      if (resolved !== downloadRoot && !resolved.startsWith(downloadRoot + sep)) {
+      // 下载目录内 + 库中记录过的历史下载文件（下载目录变更后仍可播放）
+      if (!isAllowedLocalFile(store, filePath, [app.getPath('userData')])) {
         return new Response('forbidden', { status: 403 })
       }
+      const resolved = resolve(filePath)
       if (!existsSync(resolved)) return new Response('not found', { status: 404 })
       return await net.fetch(pathToFileURL(resolved).toString())
     } catch (error) {
