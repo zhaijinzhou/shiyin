@@ -21,6 +21,7 @@ import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
 import type { FeedService } from './feed/service'
 import type { MiniPlayerWindow } from './mini-window'
+import { AUDIO_EXTENSIONS, type LocalImportService } from './local-import'
 import type { TranscriptService } from './transcript-service'
 import type { LibraryStore } from './store/library-store'
 import { sanitizeSettingsPatch, defaultSettings } from './store/defaults'
@@ -50,6 +51,8 @@ export interface IpcContext {
   miniWindow?: MiniPlayerWindow | null
   /** 字幕 / 逐字稿服务（REQ-06-004 / 06-006）。 */
   transcripts: TranscriptService
+  /** 本地音频导入服务（REQ-05-010）。 */
+  localImport: LocalImportService
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -272,6 +275,30 @@ export function registerIpcHandlers(context: IpcContext): void {
     const episodes = resolvePlaylistEpisodes(store, playlist)
     clipboard.writeText(buildShareText({ episodes, podcasts: store.getPodcasts(), title: playlist.name }))
     return episodes.length
+  })
+
+  /* ---------------- 本地音频导入（REQ-05-010） ---------------- */
+  handle(IPC.localImportPick, async () => {
+    const dialogWindow = context.getWindow()
+    const result = await (dialogWindow
+      ? dialog.showOpenDialog(dialogWindow, {
+          title: '导入本地音频',
+          properties: ['openFile', 'multiSelections'],
+          filters: [{ name: '音频文件', extensions: AUDIO_EXTENSIONS }]
+        })
+      : dialog.showOpenDialog({
+          title: '导入本地音频',
+          properties: ['openFile', 'multiSelections'],
+          filters: [{ name: '音频文件', extensions: AUDIO_EXTENSIONS }]
+        }))
+    if (result.canceled || result.filePaths.length === 0) return []
+    return context.localImport.describe(result.filePaths)
+  })
+  handle(IPC.localImportCommit, async (input: { entries: Array<{ path: string; title: string; coverUrl: string }> }) => {
+    const result = context.localImport.importFiles(Array.isArray(input?.entries) ? input.entries : [])
+    store.flushNow()
+    afterWrite()
+    return result
   })
 
   /* ---------------- 字幕 / 逐字稿（REQ-06-004 / 06-006） ---------------- */

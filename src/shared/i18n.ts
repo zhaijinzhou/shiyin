@@ -401,6 +401,17 @@ const zhCN: Dict = {
   'transcript.seekHint': '点击任意一句跳转到对应时间',
   'transcript.cuesCount': '{n} 条字幕',
   'transcript.loadFailed': '字幕加载失败',
+  'importLocal.button': '导入本地音频',
+  'importLocal.title': '导入本地音频',
+  'importLocal.hint': '支持 MP3 / M4A / AAC / WAV / OGG / FLAC / OPUS。文件会复制到下载目录，原文件可随时删除。',
+  'importLocal.titleLabel': '标题',
+  'importLocal.coverLabel': '封面图片地址（可选）',
+  'importLocal.confirm': '导入 {n} 个文件',
+  'importLocal.done': '已导入 {n} 个音频',
+  'importLocal.skipped': '（跳过 {n} 个不支持的文件）',
+  'importLocal.empty': '没有可导入的音频文件',
+  'podcast.localImportHint': '本地导入的音频；文件被外部删除时会标记「文件缺失」',
+  'podcast.localImportRemove': '文件缺失',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -799,6 +810,17 @@ const enUS: Dict = {
   'transcript.seekHint': 'Click any line to jump to that time',
   'transcript.cuesCount': '{n} cues',
   'transcript.loadFailed': 'Failed to load transcript',
+  'importLocal.button': 'Import audio',
+  'importLocal.title': 'Import local audio',
+  'importLocal.hint': 'Supports MP3 / M4A / AAC / WAV / OGG / FLAC / OPUS. Files are copied into the download folder; originals can be deleted.',
+  'importLocal.titleLabel': 'Title',
+  'importLocal.coverLabel': 'Cover image URL (optional)',
+  'importLocal.confirm': 'Import {n} files',
+  'importLocal.done': 'Imported {n} audio files',
+  'importLocal.skipped': ' (skipped {n} unsupported files)',
+  'importLocal.empty': 'No importable audio files',
+  'podcast.localImportHint': 'Local audio; marked "file missing" if removed externally',
+  'podcast.localImportRemove': 'File missing',
   'starred.orphan': 'Show unsubscribed'
 }
 

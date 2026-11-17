@@ -1886,6 +1886,46 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   color: var(--text);
 }
 
+/* 本地音频导入弹窗（REQ-05-010） --------------------------------------- */
+
+.import-modal {
+  width: min(620px, calc(100vw - 56px));
+  max-height: min(84vh, 760px);
+  overflow-y: auto;
+}
+
+.import-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.import-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.import-file {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.import-file-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 筛选 tabs ------------------------------------------------------------ */
 
 .filter-tabs {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Episode, Folder } from '@shared/contracts'
+import { LOCAL_IMPORT_PODCAST_ID } from '@shared/contracts'
 import { formatRelativeDate } from '@shared/media'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -145,39 +146,48 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
             {podcast.podcasting2.chapters ? <span className="chip chip-static">{t('common.chapters')}</span> : null}
             {podcast.podcasting2.transcripts ? <span className="chip chip-static">{t('common.transcripts')}</span> : null}
             {podcast.failureCount >= 3 ? <span className="chip chip-static chip-warn">{t('library.badFeed')}</span> : null}
+            {podcast.id === LOCAL_IMPORT_PODCAST_ID ? (
+              <span className="chip chip-static">{t('podcast.localImportHint')}</span>
+            ) : null}
           </div>
           <div className="podcast-hero-actions">
-            <button className="ghost-button" onClick={() => void refresh()} disabled={refreshing}>
-              <Icon name="refresh" size={16} className={refreshing ? 'spin' : ''} />
-              {refreshing ? t('library.refreshing') : t('common.refresh')}
-            </button>
-            <button className="ghost-button" onClick={() => setShowSettings((value) => !value)}>
-              <Icon name="settings" size={16} />
-              {t('podcast.settings')}
-            </button>
-            {podcast.siteUrl ? (
-              <button className="ghost-button" onClick={() => void api.app.openExternal(podcast.siteUrl)}>
-                <Icon name="external" size={15} />
-                {t('podcast.website')}
-              </button>
+            {podcast.id !== LOCAL_IMPORT_PODCAST_ID ? (
+              <>
+                <button className="ghost-button" onClick={() => void refresh()} disabled={refreshing}>
+                  <Icon name="refresh" size={16} className={refreshing ? 'spin' : ''} />
+                  {refreshing ? t('library.refreshing') : t('common.refresh')}
+                </button>
+                <button className="ghost-button" onClick={() => setShowSettings((value) => !value)}>
+                  <Icon name="settings" size={16} />
+                  {t('podcast.settings')}
+                </button>
+                {podcast.siteUrl ? (
+                  <button className="ghost-button" onClick={() => void api.app.openExternal(podcast.siteUrl)}>
+                    <Icon name="external" size={15} />
+                    {t('podcast.website')}
+                  </button>
+                ) : null}
+                {podcast.itunesId ? (
+                  <button
+                    className="ghost-button"
+                    onClick={() => void api.app.openExternal(`https://podcasts.apple.com/podcast/id${podcast.itunesId}`)}
+                  >
+                    <Icon name="external" size={15} />
+                    {t('podcast.itunes')}
+                  </button>
+                ) : null}
+                <button className="ghost-button danger-ghost" onClick={() => setConfirmRemove(true)}>
+                  {t('common.unsubscribe')}
+                </button>
+              </>
             ) : null}
-            {podcast.itunesId ? (
-              <button
-                className="ghost-button"
-                onClick={() => void api.app.openExternal(`https://podcasts.apple.com/podcast/id${podcast.itunesId}`)}
-              >
-                <Icon name="external" size={15} />
-                {t('podcast.itunes')}
-              </button>
-            ) : null}
-            <button className="ghost-button danger-ghost" onClick={() => setConfirmRemove(true)}>
-              {t('common.unsubscribe')}
-            </button>
           </div>
           <div className="podcast-meta-line">
-            {podcast.lastFetchedAt > 0
-              ? t('library.lastUpdated', { time: formatRelativeDate(podcast.lastFetchedAt, Date.now(), locale) })
-              : t('library.neverUpdated')}
+            {podcast.id === LOCAL_IMPORT_PODCAST_ID
+              ? t('podcast.localImportHint')
+              : podcast.lastFetchedAt > 0
+                ? t('library.lastUpdated', { time: formatRelativeDate(podcast.lastFetchedAt, Date.now(), locale) })
+                : t('library.neverUpdated')}
             {podcast.lastError ? <span className="muted small"> · {podcast.lastError}</span> : null}
           </div>
         </div>

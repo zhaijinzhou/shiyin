@@ -24,6 +24,9 @@ export const SCHEMA_VERSION = 4
 export const APP_ID = 'com.shiyin.podcast'
 export const APP_NAME = '拾音'
 
+/** 本地导入专用节目的固定 ID（REQ-05-010）。 */
+export const LOCAL_IMPORT_PODCAST_ID = 'pod_local_import'
+
 /* ------------------------------------------------------------------ */
 /* 领域对象                                                            */
 /* ------------------------------------------------------------------ */
@@ -201,6 +204,8 @@ export interface Episode {
   starred: boolean
   archived: boolean
   download: DownloadInfo
+  /** 本地导入的单集（REQ-05-010）：音频文件来自用户磁盘，不属于任何 RSS。 */
+  isLocalImport?: boolean
 }
 
 export interface HistoryEntry {
@@ -254,6 +259,27 @@ export interface Settings {
   keepLatestDownloads: number
   /** 下载目录总占用上限（MB），0 = 不限制（REQ-05-006）。 */
   maxDownloadStorageMB: number
+}
+
+/** 本地音频导入（REQ-05-010）。 */
+export interface LocalImportPick {
+  path: string
+  name: string
+  size: number
+  /** 默认标题（文件名去扩展名，可在导入弹窗中修改）。 */
+  title: string
+}
+
+export interface LocalImportEntry {
+  path: string
+  title: string
+  coverUrl: string
+}
+
+export interface LocalImportResult {
+  podcastId: string
+  imported: number
+  skipped: number
 }
 
 export interface LibraryStats {
@@ -495,6 +521,13 @@ export interface ShiYinApi {
     /** 复制分享文本（Markdown 列表）到剪贴板。 */
     copyShareText(input: { playlistId: string }): Promise<number>
   }
+  /** 本地音频导入（REQ-05-010）。 */
+  localImport: {
+    /** 选择本地音频文件（多选），返回待导入清单。 */
+    pick(): Promise<LocalImportPick[]>
+    /** 复制文件入库并创建单集。 */
+    commit(input: { entries: LocalImportEntry[] }): Promise<LocalImportResult>
+  }
   /** 字幕 / 逐字稿（REQ-06-004 / 06-006）。 */
   transcripts: {
     load(input: { episodeId: string }): Promise<TranscriptResult>
@@ -605,6 +638,8 @@ export const IPC = {
   playlistAddEpisodes: 'shiyin:playlist:add-episodes',
   playlistRemoveEpisode: 'shiyin:playlist:remove-episode',
   playlistReorder: 'shiyin:playlist:reorder',
+  localImportPick: 'shiyin:local-import:pick',
+  localImportCommit: 'shiyin:local-import:commit',
   playlistExportM3u: 'shiyin:playlist:export-m3u',
   playlistCopyText: 'shiyin:playlist:copy-text',
   transcriptLoad: 'shiyin:transcript:load',

@@ -110,3 +110,76 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   log(`PASS total=${Date.now() - startedAt}ms audio=${audioUrl}`)
   return true
 }
+
+/**
+ * 渲染进程崩溃恢复冒烟（REQ-15-006 / AC-3）。
+ *
+ * 强制结束渲染进程 → 主进程自动 reload → 页面恢复渲染且本地数据完整。
+ * 真实 Electron 行为验证，不依赖 mock。
+ */
+export async function runCrashRecoverySelfTest(deps: { window: BrowserWindow; store: LibraryStore; timeoutMs?: number }): Promise<boolean> {
+  const { window, store } = deps
+  const timeoutMs = deps.timeoutMs ?? 30_000
+  const startedAt = Date.now()
+  const fail = (message: string): false => {
+    log(`FAIL ${message}`)
+    return false
+  }
+  const pageOk = async (): Promise<boolean> => {
+    try {
+      return await window.webContents.executeJavaScript('Boolean(document.querySelector(".sidebar, .app-shell, #root"))', true)
+    } catch {
+      return false
+    }
+  }
+
+  // 1) 初始渲染正常
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (await pageOk()) break
+    await sleep(250)
+  }
+  if (!(await pageOk())) return fail('初始页面未完成渲染')
+  const episodesBefore = store.raw().episodes.length
+  log(`initial render ok, episodes=${episodesBefore}`)
+
+  // 2) 等待一次完整的 did-finish-load（reload 后触发）
+  const reloadDone = new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeoutMs)
+    window.webContents.once('did-finish-load', () => {
+      clearTimeout(timer)
+      resolve(true)
+    })
+  })
+
+  // 3) 强制崩溃渲染进程
+  window.webContents.forcefullyCrashRenderer()
+  log('renderer crashed, waiting for auto reload…')
+  const reloaded = await reloadDone
+  if (!reloaded) return fail('崩溃后未触发页面重载（REQ-15-006 未生效）')
+  log(`auto reload finished in ${Date.now() - startedAt}ms`)
+
+  // 4) 等待页面重新渲染
+  let rendered = false
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    await sleep(250)
+    if (await pageOk()) {
+      rendered = true
+      break
+    }
+  }
+  if (!rendered) return fail('重载后页面仍空白')
+  log('page rendered after crash recovery')
+
+  // 5) 数据完整（内存 + library.json）
+  const episodesAfter = store.raw().episodes.length
+  if (episodesAfter !== episodesBefore) return fail(`崩溃恢复后单集数量变化（${episodesBefore} → ${episodesAfter}）`)
+  store.flushNow()
+  const raw = JSON.parse(readFileSync(store.libraryFile, 'utf8')) as { episodes: unknown[] }
+  if (!Array.isArray(raw.episodes) || raw.episodes.length !== episodesBefore) {
+    return fail(`library.json 数据不完整（${raw.episodes?.length ?? 'null'}）`)
+  }
+  log(`data intact episodes=${episodesAfter}`)
+
+  log(`PASS crash-recovery total=${Date.now() - startedAt}ms`)
+  return true
+}

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, copyFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  LOCAL_IMPORT_PODCAST_ID,
   SCHEMA_VERSION,
   defaultPlaylistRules,
   type Episode,
@@ -580,6 +581,104 @@ export class LibraryStore {
     this.markDirty()
   }
 
+
+  /** 本地导入专用节目（REQ-05-010）：固定 ID，仅创建一次。 */
+  ensureLocalImportPodcast(): Podcast {
+    const existing = this.data.podcasts.find((podcast) => podcast.id === LOCAL_IMPORT_PODCAST_ID)
+    if (existing) return existing
+    const now = this.now()
+    const podcast: Podcast = {
+      id: LOCAL_IMPORT_PODCAST_ID,
+      title: '本地导入',
+      author: '',
+      description: '从本地磁盘导入的音频文件',
+      imageUrl: '',
+      feedUrl: 'local://import',
+      siteUrl: '',
+      language: 'zh-CN',
+      categories: [],
+      explicit: false,
+      itunesId: null,
+      subscribedAt: now,
+      lastFetchedAt: 0,
+      lastEpisodeAt: now,
+      sortIndex: this.data.podcasts.reduce((max, item) => Math.max(max, item.sortIndex), 0) + 1,
+      folderId: null,
+      tags: ['本地导入'],
+      podcasting2: { chapters: false, transcripts: false, funding: false },
+      fetchIntervalMin: 0,
+      autoDownload: false,
+      autoDownloadLimit: 0,
+      lastError: null,
+      failureCount: 0,
+      episodeCount: 0
+    }
+    this.data.podcasts.push(podcast)
+    this.markDirty()
+    return podcast
+  }
+
+  /** 新增本地导入单集（文件已由调用方复制到下载目录）。 */
+  addLocalImportedEpisodes(
+    podcastId: string,
+    entries: Array<{ id: string; title: string; filePath: string; bytes: number; coverUrl: string; pubDate: number }>
+  ): number {
+    const podcast = this.getPodcast(podcastId)
+    if (!podcast) throw new Error('本地导入节目不存在')
+    for (const entry of entries) {
+      const episode: Episode = {
+        id: entry.id,
+        podcastId,
+        title: entry.title,
+        description: '',
+        pubDate: entry.pubDate,
+        durationSec: 0,
+        audioUrl: '',
+        fileSize: entry.bytes,
+        imageUrl: entry.coverUrl,
+        episodeNumber: null,
+        seasonNumber: null,
+        link: '',
+        chaptersUrl: '',
+        transcriptUrl: '',
+        explicit: false,
+        guid: entry.id,
+        progress: null,
+        starred: false,
+        archived: false,
+        download: { state: 'done', filePath: entry.filePath, bytes: entry.bytes, totalBytes: entry.bytes, error: null },
+        isLocalImport: true
+      }
+      this.data.episodes.push(episode)
+    }
+    podcast.episodeCount = this.data.episodes.filter((episode) => episode.podcastId === podcastId).length
+    this.markDirty()
+    return entries.length
+  }
+
+  /** 本地导入单集文件缺失检测：返回需要标记的 episodeId 列表（纯查询，不改状态）。 */
+  findMissingLocalImports(): string[] {
+    const missing: string[] = []
+    for (const episode of this.data.episodes) {
+      if (!episode.isLocalImport || episode.download.state !== 'done') continue
+      if (!episode.download.filePath || !existsSync(episode.download.filePath)) missing.push(episode.id)
+    }
+    return missing
+  }
+
+  /** 标记文件缺失（不删除单集，REQ-05-010 AC）。 */
+  markLocalImportsMissing(episodeIds: string[]): number {
+    let changed = 0
+    for (const episodeId of episodeIds) {
+      const episode = this.getEpisode(episodeId)
+      if (!episode) continue
+      episode.download = { state: 'error', filePath: null, bytes: 0, totalBytes: 0, error: '文件缺失' }
+      changed += 1
+    }
+    if (changed > 0) this.markDirty()
+    return changed
+  }
+
   /** 手动播放列表：追加单集（去重、只接受库内存在的单集）。 */
   addEpisodesToPlaylist(playlistId: string, episodeIds: string[]): number {
     const playlist = this.getPlaylist(playlistId)
@@ -970,6 +1069,7 @@ function normalizeEpisode(input: unknown): Episode {
         : null,
     starred: Boolean(source.starred),
     archived: Boolean(source.archived),
+    isLocalImport: Boolean(source.isLocalImport),
     download: {
       state: source.download?.state ?? 'none',
       filePath: source.download?.filePath ?? null,

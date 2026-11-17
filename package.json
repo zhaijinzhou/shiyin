@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:network": "node scripts/network-smoke.mjs",
     "test:e2e": "node scripts/e2e-playback.mjs",
+    "test:crash": "node scripts/e2e-crash.mjs",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "screenshot": "node scripts/screenshot.mjs",
     "perf": "node scripts/perf.mjs",

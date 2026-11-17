@@ -6,7 +6,8 @@ import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Player
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
 import { retentionFromSettings, selectRetentionEvictions } from './download/retention'
-import { runPlaybackSelfTest } from './e2e'
+import { runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
+import { LocalImportService } from './local-import'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
 import { isAllowedLocalFile } from './lib/paths'
@@ -47,6 +48,7 @@ let catalog: ItunesCatalog
 let feeds: FeedService
 let downloads: DownloadManager
 let transcripts: TranscriptService
+let localImport: LocalImportService
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -182,8 +184,12 @@ async function bootstrap(): Promise<void> {
   store.load()
   if (shouldSeed()) seedDemoLibrary(store)
   seedDemoTranscript(store)
+  // 本地导入单集文件缺失检测（REQ-05-010）
+  const missingLocal = store.findMissingLocalImports()
+  if (missingLocal.length > 0) store.markLocalImportsMissing(missingLocal)
   applyUiOverrides(store)
   transcripts = new TranscriptService(store, join(userData, 'data', 'transcripts'))
+  localImport = new LocalImportService(store)
 
   catalog = new ItunesCatalog()
   feeds = new FeedService({
@@ -252,7 +258,8 @@ async function bootstrap(): Promise<void> {
       applyRetention()
     },
     miniWindow: miniPlayer,
-    transcripts
+    transcripts,
+    localImport
   })
 
   applyRetention()
@@ -389,6 +396,9 @@ function createWindow(): void {
     })
   }
 
+  // 渲染进程崩溃恢复（REQ-15-006）：自动重载窗口，最多 3 次
+  installCrashRecovery(mainWindow)
+
   if (process.env.SHIYIN_E2E === '1') {
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(() => {
@@ -398,18 +408,47 @@ function createWindow(): void {
   }
 }
 
-/** E2E 播放冒烟：驱动真实渲染进程播放测试音频并校验进度落盘。 */
+let crashReloads = 0
+
+/** 渲染进程崩溃 → 自动重载窗口（REQ-15-006）。 */
+function installCrashRecovery(window: BrowserWindow): void {
+  window.webContents.on('render-process-gone', (_event, details) => {
+    console.error(`[main] 渲染进程退出 reason=${details.reason} exitCode=${details.exitCode}`)
+    if (quitting || details.reason === 'clean-exit') return
+    crashReloads += 1
+    if (crashReloads > 3) {
+      console.error('[main] 渲染进程连续崩溃，停止自动恢复')
+      return
+    }
+    setTimeout(() => {
+      if (!window.isDestroyed()) {
+        console.log(`[main] 自动重载渲染窗口（第 ${crashReloads} 次）`)
+        window.reload()
+      }
+    }, 300)
+  })
+}
+
+/** E2E 冒烟：驱动真实渲染进程（播放 / 崩溃恢复）。 */
 async function runE2E(): Promise<void> {
-  const audioUrl = process.env.SHIYIN_TEST_AUDIO_URL
-  if (!mainWindow || !audioUrl) {
-    console.error('[e2e] FAIL 缺少窗口或 SHIYIN_TEST_AUDIO_URL')
+  if (!mainWindow) {
+    console.error('[e2e] FAIL 缺少主窗口')
     quitting = true
     app.exit(1)
     return
   }
   let passed = false
   try {
-    passed = await runPlaybackSelfTest({ window: mainWindow, store, audioUrl })
+    if (process.env.SHIYIN_CRASH_TEST === '1') {
+      passed = await runCrashRecoverySelfTest({ window: mainWindow, store })
+    } else {
+      const audioUrl = process.env.SHIYIN_TEST_AUDIO_URL
+      if (!audioUrl) {
+        console.error('[e2e] FAIL 缺少 SHIYIN_TEST_AUDIO_URL')
+      } else {
+        passed = await runPlaybackSelfTest({ window: mainWindow, store, audioUrl })
+      }
+    }
   } catch (error) {
     console.error('[e2e] FAIL 异常', error)
   } finally {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { Episode } from '@shared/contracts'
+import type { Episode, LocalImportPick } from '@shared/contracts'
+import { LOCAL_IMPORT_PODCAST_ID } from '@shared/contracts'
 import { formatBytes, formatDuration } from '@shared/media'
 import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
@@ -16,6 +17,9 @@ export function DownloadsView(): JSX.Element {
   const { t } = useI18n()
   const [confirmCleanup, setConfirmCleanup] = useState(false)
   const [cleanPodcast, setCleanPodcast] = useState<{ podcastId: string; name: string; count: number; bytes: number } | null>(
+    null
+  )
+  const [importEntries, setImportEntries] = useState<Array<{ pick: LocalImportPick; title: string; coverUrl: string }> | null>(
     null
   )
   const snapshot = app.snapshot
@@ -60,6 +64,32 @@ export function DownloadsView(): JSX.Element {
 
   const pickDirectory = async (): Promise<void> => {
     await app.runTask(() => api.download.pickDirectory(), { silentError: true })
+  }
+
+  const pickLocalAudio = async (): Promise<void> => {
+    const picks = await app.runTask(() => api.localImport.pick(), { silentError: true })
+    if (!picks || picks.length === 0) return
+    setImportEntries(picks.map((pick) => ({ pick, title: pick.title, coverUrl: '' })))
+  }
+
+  const commitLocalImport = async (): Promise<void> => {
+    const entries = importEntries
+    if (!entries || entries.length === 0) return
+    const result = await app.runTask(
+      () =>
+        api.localImport.commit({
+          entries: entries.map((entry) => ({ path: entry.pick.path, title: entry.title, coverUrl: entry.coverUrl }))
+        }),
+      { silentError: true }
+    )
+    if (!result) return
+    setImportEntries(null)
+    app.toast(
+      'success',
+      t('importLocal.done', { n: result.imported }) +
+        (result.skipped > 0 ? t('importLocal.skipped', { n: result.skipped }) : '')
+    )
+    app.navigate({ name: 'podcast', podcastId: LOCAL_IMPORT_PODCAST_ID })
   }
 
   const cleanup = async (): Promise<void> => {
@@ -134,6 +164,10 @@ export function DownloadsView(): JSX.Element {
           <p className="view-subtitle">{snapshot?.paths.downloadDir ?? ''}</p>
         </div>
         <div className="header-actions">
+          <button className="ghost-button" onClick={() => void pickLocalAudio()}>
+            <Icon name="plus" size={16} />
+            {t('importLocal.button')}
+          </button>
           <button className="ghost-button" onClick={() => void pickDirectory()}>
             <Icon name="folder" size={16} />
             {t('downloads.pickDir')}
@@ -260,6 +294,67 @@ export function DownloadsView(): JSX.Element {
         onConfirm={() => void cleanupPodcastDownloads(cleanPodcast?.podcastId ?? '')}
         onCancel={() => setCleanPodcast(null)}
       />
+
+      {importEntries ? (
+        <div className="modal-backdrop" onMouseDown={() => setImportEntries(null)} role="presentation">
+          <div className="modal import-modal" role="dialog" aria-modal="true" aria-label={t('importLocal.title')} onMouseDown={(event) => event.stopPropagation()}>
+            <h3 className="modal-title">{t('importLocal.title')}</h3>
+            <p className="muted small">{t('importLocal.hint')}</p>
+            <div className="import-list">
+              {importEntries.map((entry, index) => (
+                <div key={`${entry.pick.path}-${index}`} className="import-row">
+                  <div className="import-file">
+                    <span className="import-file-name">{entry.pick.name}</span>
+                    <span className="muted small">{formatBytes(entry.pick.size)}</span>
+                  </div>
+                  <label className="rule-name">
+                    <span>{t('importLocal.titleLabel')}</span>
+                    <input
+                      type="text"
+                      value={entry.title}
+                      onChange={(event) =>
+                        setImportEntries((current) =>
+                          current
+                            ? current.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, title: event.target.value } : item
+                              )
+                            : current
+                        )
+                      }
+                    />
+                  </label>
+                  <label className="rule-name">
+                    <span>{t('importLocal.coverLabel')}</span>
+                    <input
+                      type="text"
+                      value={entry.coverUrl}
+                      placeholder="https://…"
+                      onChange={(event) =>
+                        setImportEntries((current) =>
+                          current
+                            ? current.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, coverUrl: event.target.value } : item
+                              )
+                            : current
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
+            <div className="modal-actions">
+              <button className="ghost-button" onClick={() => setImportEntries(null)}>
+                {t('common.cancel')}
+              </button>
+              <button className="primary-button" onClick={() => void commitLocalImport()}>
+                <Icon name="check" size={15} />
+                {t('importLocal.confirm', { n: importEntries.length })}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
