@@ -100,6 +100,7 @@ pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，11 视图）
 pnpm manual:check # 生成 G7 手工验收记录模板（环境/制品 SHA256/填写表）
 pnpm asr:poc     # 本地转写 POC（sherpa-onnx + SenseVoice，需本地模型；见 docs/18）
 pnpm asr:poc2    # 长音频转写 POC（Silero VAD 切块 + 句子级时间戳）
+pnpm probe:webaudio # Web Audio 可行性探针（远程/本地音频 taint 验证）
 pnpm test:migration # 打包版升级路径（schema v4 数据 → v0.2.0 迁移/备份/幂等）
 pnpm screenshot   # 用隔离数据目录启动并截取 19 张界面截图
 pnpm perf         # 实测冷启动耗时（3 次采样取中位数）
