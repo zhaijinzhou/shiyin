@@ -544,6 +544,47 @@ function createWindow(): void {
     }
   })
 
+  // 高 DPI / 多显示器探针（G7 M-06 自动化辅助；仅设置 SHIYIN_WINDOW_PROBE 时启用）
+  const probePath = process.env.SHIYIN_WINDOW_PROBE
+  if (probePath) {
+    mainWindow.once('ready-to-show', () => {
+      setTimeout(() => {
+        void (async () => {
+          const win = mainWindow
+          if (!win || win.isDestroyed()) return
+          let devicePixelRatio: number | null = null
+          try {
+            devicePixelRatio = (await win.webContents.executeJavaScript('window.devicePixelRatio', true)) as number
+          } catch {
+            devicePixelRatio = null
+          }
+          const payload = {
+            version: app.getVersion(),
+            generatedAt: new Date().toISOString(),
+            platform: process.platform,
+            devicePixelRatio,
+            bounds: win.getBounds(),
+            normalBounds: win.getNormalBounds(),
+            maximized: win.isMaximized(),
+            displays: screen.getAllDisplays().map((display) => ({
+              id: display.id,
+              bounds: display.bounds,
+              workArea: display.workArea,
+              scaleFactor: display.scaleFactor,
+              primary: display.id === screen.getPrimaryDisplay().id
+            })),
+            saved: windowStateStore.read().main
+          }
+          try {
+            writeFileSync(probePath, JSON.stringify(payload, null, 2), 'utf8')
+          } finally {
+            app.quit()
+          }
+        })()
+      }, 600)
+    })
+  }
+
   mainWindow.on('closed', () => {
     mainWindow = null
     if (windowSaveTimer) clearTimeout(windowSaveTimer)
