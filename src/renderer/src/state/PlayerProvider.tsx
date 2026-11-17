@@ -16,6 +16,7 @@ import { findAutoContinueEpisode } from '@shared/auto-continue'
 import { buildFadePlan, clampVolume } from '@shared/fade'
 import { EQ_FREQUENCIES, resolveEqBands } from '@shared/equalizer'
 import { INITIAL_SILENCE_STATE, detectSilenceSkip, rmsToDb } from '@shared/silence'
+import { resolveVoiceEnhance } from '@shared/voice-enhance'
 import { translate } from '@shared/i18n'
 import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
 import { api } from '../lib/api'
@@ -114,6 +115,9 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const audioGraphGainRef = useRef<GainNode | null>(null)
   const eqFiltersRef = useRef<BiquadFilterNode[]>([])
   const analyserRef = useRef<AnalyserNode | null>(null)
+  const voiceHighpassRef = useRef<BiquadFilterNode | null>(null)
+  const voiceCompressorRef = useRef<DynamicsCompressorNode | null>(null)
+  const voiceMakeupRef = useRef<GainNode | null>(null)
   const silenceStateRef = useRef(INITIAL_SILENCE_STATE)
   const attachAudioRef = useRef<(audio: HTMLAudioElement) => void>(() => {})
   const audioCleanupsRef = useRef<Array<() => void>>([])
@@ -224,6 +228,37 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     applyEqualizer()
   }, [applyEqualizer, settings.eqPreset, settings.eqBands])
 
+  /** 语音增强（REQ-04-003）：高通 + 动态压缩；参数切换而非重连图，避免播放中断。 */
+  const applyVoiceEnhance = useCallback((): void => {
+    const context = audioContextRef.current
+    const highpass = voiceHighpassRef.current
+    const compressor = voiceCompressorRef.current
+    const makeup = voiceMakeupRef.current
+    if (!context || !highpass || !compressor || !makeup) return
+    const params = resolveVoiceEnhance(settingsRef.current.voiceEnhance)
+    const now = context.currentTime
+    const smooth = (param: AudioParam, value: number): void => {
+      try {
+        param.setTargetAtTime(value, now, 0.02)
+      } catch {
+        param.value = value
+      }
+    }
+    smooth(highpass.frequency, params.highpassHz)
+    smooth(highpass.Q, params.highpassQ)
+    smooth(compressor.threshold, params.compressor.thresholdDb)
+    smooth(compressor.knee, params.compressor.kneeDb)
+    smooth(compressor.ratio, params.compressor.ratio)
+    smooth(compressor.attack, params.compressor.attackSec)
+    smooth(compressor.release, params.compressor.releaseSec)
+    smooth(makeup.gain, params.makeupGain)
+  }, [])
+
+  useEffect(() => {
+    applyVoiceEnhance()
+  }, [applyVoiceEnhance, settings.voiceEnhance])
+
+
   // 跳过静音（REQ-04-001）：仅本地音频图存在且播放中生效
   useEffect(() => {
     if (!settings.skipSilence) return
@@ -280,6 +315,19 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const context = new AudioContext()
       const source = context.createMediaElementSource(audio)
       const gain = context.createGain()
+      // 语音增强（REQ-04-003）：高通 + 压缩 + 补偿增益，默认旁路
+      const highpass = context.createBiquadFilter()
+      highpass.type = 'highpass'
+      highpass.frequency.value = 20
+      highpass.Q.value = 0.7
+      const compressor = context.createDynamicsCompressor()
+      compressor.threshold.value = 0
+      compressor.knee.value = 0
+      compressor.ratio.value = 1
+      compressor.attack.value = 0.005
+      compressor.release.value = 0.2
+      const voiceMakeup = context.createGain()
+      voiceMakeup.gain.value = 1
       // 5 段 peaking 均衡器（REQ-04-002）
       const filters = EQ_FREQUENCIES.map((frequency) => {
         const filter = context.createBiquadFilter()
@@ -289,7 +337,10 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         filter.gain.value = 0
         return filter
       })
-      source.connect(filters[0])
+      source.connect(highpass)
+      highpass.connect(compressor)
+      compressor.connect(voiceMakeup)
+      voiceMakeup.connect(filters[0])
       for (let index = 0; index < filters.length - 1; index += 1) filters[index].connect(filters[index + 1])
       const analyser = context.createAnalyser()
       analyser.fftSize = 1024
@@ -300,7 +351,11 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       audioGraphGainRef.current = gain
       eqFiltersRef.current = filters
       analyserRef.current = analyser
+      voiceHighpassRef.current = highpass
+      voiceCompressorRef.current = compressor
+      voiceMakeupRef.current = voiceMakeup
       applyEqualizer()
+      applyVoiceEnhance()
     } catch (error) {
       console.error('[player] 本地音频 Web Audio 图创建失败，降级直连', error)
       audioContextRef.current = null

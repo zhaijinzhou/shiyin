@@ -274,6 +274,8 @@ export interface Settings {
   eqBands: number[]
   /** 下载限速（KB/s；0=不限速；REQ-05-004）。 */
   downloadSpeedLimitKbps: number
+  /** 语音增强（REQ-04-003，轻量 DSP；仅本地/已下载音频生效）。 */
+  voiceEnhance: boolean
   /** 跳过静音（REQ-04-001，仅本地/已下载音频生效）。 */
   skipSilence: boolean
   /** 静音判定阈值（dBFS，例如 -38）。 */

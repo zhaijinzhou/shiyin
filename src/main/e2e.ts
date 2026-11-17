@@ -110,6 +110,20 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ eqPreset: 'flat' })", true)
     log('equalizer preset switch ok')
 
+    // 语音增强（REQ-04-003）：开启/关闭不中断播放
+    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ voiceEnhance: true })", true)
+    await sleep(400)
+    const afterEnhance = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
+      playing: boolean
+      position: number
+      sourceKind: string | null
+    }
+    if (!afterEnhance.playing) return fail('开启语音增强后播放中断')
+    if (afterEnhance.position <= afterEq.position) return fail('开启语音增强后进度未前进')
+    if (afterEnhance.sourceKind !== 'local') return fail('开启语音增强后音频源类型变化')
+    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ voiceEnhance: false })", true)
+    log('voice enhance switch ok')
+
     // 跳过静音（REQ-04-001）：本地 WAV 在 1-6s 为静音，开启后应快进
     if (!expectAsr) {
     await window.webContents.executeJavaScript(

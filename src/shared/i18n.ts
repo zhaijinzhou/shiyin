@@ -637,6 +637,8 @@ const zhCN: Dict = {
   'transcript.regenerateChapters': '重新生成章节',
   'transcript.noChapters': '还没有章节，可从字幕自动生成',
   'transcript.chaptersGenerated': '已生成 {n} 个章节',
+  'settings.voiceEnhance': '语音增强（实验）',
+  'settings.voiceEnhanceHint': '轻量 DSP：高通滤低频 + 动态压缩；非 AI 降噪，仅本地/已下载音频生效',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1271,6 +1273,8 @@ const enUS: Dict = {
   'transcript.regenerateChapters': 'Regenerate chapters',
   'transcript.noChapters': 'No chapters yet; generate from transcript',
   'transcript.chaptersGenerated': 'Generated {n} chapters',
+  'settings.voiceEnhance': 'Voice enhance (experimental)',
+  'settings.voiceEnhanceHint': 'Light DSP: high-pass + compression; not AI denoise, local/downloaded audio only',
   'starred.orphan': 'Show unsubscribed'
 }
 

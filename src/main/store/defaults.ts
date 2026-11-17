@@ -22,6 +22,7 @@ export function defaultSettings(downloadDir: string): Settings {
   eqPreset: 'flat',
   eqBands: [0, 0, 0, 0, 0],
   downloadSpeedLimitKbps: 0,
+  voiceEnhance: false,
   skipSilence: false,
   skipSilenceThresholdDb: -38,
   skipSilenceMinSec: 1,
@@ -81,6 +82,7 @@ export function sanitizeSettingsPatch(patch: Partial<Settings>): Partial<Setting
   if (Array.isArray(patch.eqBands) && patch.eqBands.length === 5) {
     output.eqBands = patch.eqBands.map((value: unknown) => clamp(Number(value), -12, 12))
   }
+  if (typeof patch.voiceEnhance === 'boolean') output.voiceEnhance = patch.voiceEnhance
   if (typeof patch.skipSilence === 'boolean') output.skipSilence = patch.skipSilence
   if (typeof patch.skipSilenceThresholdDb === 'number' && Number.isFinite(patch.skipSilenceThresholdDb)) {
     output.skipSilenceThresholdDb = clamp(patch.skipSilenceThresholdDb, -60, -10)

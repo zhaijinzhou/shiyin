@@ -239,6 +239,13 @@ export function SettingsView(): JSX.Element {
                 </Row>
               </>
             ) : null}
+            <Row label={t('settings.voiceEnhance')} hint={t('settings.voiceEnhanceHint')}>
+              <Toggle
+                ariaLabel={t('settings.voiceEnhance')}
+                checked={settings.voiceEnhance}
+                onChange={(value) => void update({ voiceEnhance: value })}
+              />
+            </Row>
             <Row label={t('settings.eqPreset')} hint={t('settings.eqPresetHint')}>
               <select
                 aria-label={t('settings.eqPreset')}

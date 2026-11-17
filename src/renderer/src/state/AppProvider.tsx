@@ -71,6 +71,7 @@ const FALLBACK_SETTINGS: Settings = {
   eqPreset: 'flat',
   eqBands: [0, 0, 0, 0, 0],
   downloadSpeedLimitKbps: 0,
+  voiceEnhance: false,
   skipSilence: false,
   skipSilenceThresholdDb: -38,
   skipSilenceMinSec: 1,
