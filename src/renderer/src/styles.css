@@ -3767,3 +3767,51 @@ kbd {
   margin: 0;
 }
 
+
+/* 自动章节（REQ-06-008） -------------------------------------------------- */
+
+.chapter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chapter-label {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.chapter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.chapter-chip:hover,
+.chapter-chip:focus-visible {
+  border-color: var(--accent);
+}
+
+.chapter-time {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+

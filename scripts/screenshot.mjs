@@ -54,6 +54,7 @@ const views = [
   { view: 'discover', file: '31-discover-filter.png', search: '科技', region: 'cn', run: true },
   { view: 'search', file: '40-search-fulltext.png', search: '产品', seedTranscript: true },
   { view: 'podcast', file: '41-clip-export.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true, picks: '0,1' },
+  { view: 'podcast', file: '42-chapters.png', podcastId: 'pod_seed_tech', transcript: 'first', seedTranscript: true, chapters: true },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true }
 ]
 
@@ -89,6 +90,7 @@ const runOnce = (view, output, extra = {}) =>
           : {}),
         ...(extra.traces ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SCREENSHOT_TRACES: '1' } : {}),
         ...(extra.seedTranscript ? { SHIYIN_SEED_TRANSCRIPT: '1' } : {}),
+        ...(extra.chapters ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SEED_CHAPTERS: '1' } : {}),
         ...(extra.card ? { SHIYIN_SCREENSHOT_CARD: '1' } : {}),
         ...(extra.cue ? { SHIYIN_SCREENSHOT_CUE: extra.cue } : {}),
         ...(extra.picks ? { SHIYIN_SCREENSHOT_PICKS: extra.picks } : {}),
@@ -122,6 +124,7 @@ for (const item of views) {
     quote: item.quote,
     traces: item.traces,
     seedTranscript: item.seedTranscript,
+    chapters: item.chapters,
     card: item.card,
     cue: item.cue,
     picks: item.picks,

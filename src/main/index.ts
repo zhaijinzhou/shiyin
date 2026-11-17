@@ -14,6 +14,7 @@ import { CoverCache } from './cover-cache'
 import { NoteSyncService } from './notes/sync'
 import { AsrManager } from './transcribe/manager'
 import { SearchService } from './search-service'
+import { ChapterService } from './chapter-service'
 import { SpeedLimiter } from './download/speed-limit'
 import { WindowStateStore, resolveRestoredBounds } from './window-state'
 import { AsrModelDownloader } from './transcribe/model-download'
@@ -70,6 +71,7 @@ let asrManager: AsrManager
 let asrModelDownloader: AsrModelDownloader
 let searchService: SearchService
 let windowStateStore: WindowStateStore
+let chapterService: ChapterService
 let windowSaveTimer: ReturnType<typeof setTimeout> | null = null
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
@@ -217,6 +219,7 @@ async function bootstrap(): Promise<void> {
   const asrUserData = userData
   const asrStatus = (): ReturnType<typeof getAsrStatus> => getAsrStatus({ userData: asrUserData })
   windowStateStore = new WindowStateStore(join(userData, 'window-state.json'))
+  chapterService = new ChapterService({ transcripts, dir: join(userData, 'data', 'chapters') })
   searchService = new SearchService({ store, transcriptCacheDir: transcripts.cacheDir })
   const downloadSpeedLimiter = new SpeedLimiter({
     bytesPerSecond: store.getSettings().downloadSpeedLimitKbps * 1024
@@ -359,7 +362,8 @@ async function bootstrap(): Promise<void> {
     covers: coverCache,
     noteSync,
     asr: { manager: asrManager, downloader: asrModelDownloader },
-    search: searchService
+    search: searchService,
+    chapters: chapterService
   })
 
   applyRetention()

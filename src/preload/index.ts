@@ -90,6 +90,10 @@ const api: ShiYinApi = {
   covers: {
     resolve: (input) => invoke(IPC.coversResolve, input)
   },
+  chapters: {
+    get: (input) => invoke(IPC.chaptersGet, input),
+    generate: (input) => invoke(IPC.chaptersGenerate, input)
+  },
   clips: {
     save: (input) => invoke(IPC.clipSave, input)
   },

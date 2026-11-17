@@ -631,6 +631,12 @@ const zhCN: Dict = {
   'discover.peopleMatched': '{n} 个单集匹配',
   'discover.peopleSubscribing': '订阅中…',
   'discover.peopleEmpty': '没有找到提到的单集/节目',
+  'transcript.chapters': '章节',
+  'transcript.generateChapters': '生成章节',
+  'transcript.generatingChapters': '生成中…',
+  'transcript.regenerateChapters': '重新生成章节',
+  'transcript.noChapters': '还没有章节，可从字幕自动生成',
+  'transcript.chaptersGenerated': '已生成 {n} 个章节',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1259,6 +1265,12 @@ const enUS: Dict = {
   'discover.peopleMatched': '{n} matching episodes',
   'discover.peopleSubscribing': 'Subscribing…',
   'discover.peopleEmpty': 'No mentioning episodes/podcasts found',
+  'transcript.chapters': 'Chapters',
+  'transcript.generateChapters': 'Generate chapters',
+  'transcript.generatingChapters': 'Generating…',
+  'transcript.regenerateChapters': 'Regenerate chapters',
+  'transcript.noChapters': 'No chapters yet; generate from transcript',
+  'transcript.chaptersGenerated': 'Generated {n} chapters',
   'starred.orphan': 'Show unsubscribed'
 }
 

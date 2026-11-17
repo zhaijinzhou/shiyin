@@ -432,6 +432,12 @@ export interface CatalogPeopleQuery {
   limit?: number
 }
 
+export type { GeneratedChapter } from './chapters'
+
+export interface ChaptersResult {
+  chapters: import('./chapters').GeneratedChapter[]
+}
+
 /* ------------------------------------------------------------------ */
 /* 音频片段导出（REQ-07-003）                                          */
 /* ------------------------------------------------------------------ */
@@ -830,6 +836,11 @@ export interface ShiYinApi {
     /** 生成分享卡片图片（SVG，REQ-07-008）。 */
     exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
+  /** 自动章节（REQ-06-008）：从字幕启发式生成/读取。 */
+  chapters: {
+    get(input: { episodeId: string }): Promise<ChaptersResult>
+    generate(input: { episodeId: string }): Promise<ChaptersResult>
+  }
   /** 音频片段导出（REQ-07-003）：渲染进程编码 WAV 后由主进程保存。 */
   clips: {
     save(input: { data: Uint8Array; suggestedName: string }): Promise<ClipSaveResult>
@@ -1026,6 +1037,8 @@ export const IPC = {
   asrStatus: 'shiyin:asr:status',
   searchQuery: 'shiyin:search:query',
   clipSave: 'shiyin:clip:save',
+  chaptersGet: 'shiyin:chapters:get',
+  chaptersGenerate: 'shiyin:chapters:generate',
   catalogSearchPeople: 'shiyin:catalog:search-people',
   asrStart: 'shiyin:asr:start',
   asrPush: 'shiyin:asr:push',

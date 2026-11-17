@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { findActiveCueIndex } from '@shared/transcript'
-import type { TranscriptResult } from '@shared/contracts'
+import type { GeneratedChapter, TranscriptResult } from '@shared/contracts'
 import { audioSrcFor, formatDuration } from '@shared/media'
 import type { AsrStatus } from '@shared/contracts'
 import { useApp } from '../state/AppProvider'
@@ -45,6 +45,8 @@ export function TranscriptPanel({
   const [asrPercent, setAsrPercent] = useState(0)
   const [asrError, setAsrError] = useState<string | null>(null)
   const [exportingClip, setExportingClip] = useState(false)
+  const [chapters, setChapters] = useState<GeneratedChapter[]>([])
+  const [chapterBusy, setChapterBusy] = useState(false)
   /** 截图/调试：?cue=<秒> 指定高亮位置（无播放时也显示跟随效果）。 */
   const forcedCue = (() => {
     const raw = new URLSearchParams(window.location.search).get('cue')
@@ -75,6 +77,27 @@ export function TranscriptPanel({
       .then(setAsrStatus)
       .catch(() => setAsrStatus(null))
   }, [])
+
+  useEffect(() => {
+    setChapters([])
+    void api.chapters
+      .get({ episodeId })
+      .then((response) => setChapters(response.chapters))
+      .catch(() => setChapters([]))
+  }, [episodeId])
+
+  const generateChapters = async (): Promise<void> => {
+    setChapterBusy(true)
+    try {
+      const response = await api.chapters.generate({ episodeId })
+      setChapters(response.chapters)
+      app.toast('success', t('transcript.chaptersGenerated', { n: response.chapters.length }))
+    } catch (chapterError) {
+      app.toast('error', errorText(chapterError))
+    } finally {
+      setChapterBusy(false)
+    }
+  }
 
   useEffect(() => {
     jumpedRef.current = false
@@ -341,6 +364,29 @@ export function TranscriptPanel({
             </button>
           </div>
         </header>
+
+        {result && result.cues.length > 0 ? (
+          <div className="chapter-strip" aria-label={t('transcript.chapters')}>
+            <span className="chapter-label">{t('transcript.chapters')}</span>
+            {chapters.length > 0 ? (
+              chapters.map((chapter) => (
+                <button key={chapter.start} className="chapter-chip" onClick={() => jump(chapter.start)}>
+                  <span className="chapter-time">{formatDuration(chapter.start > 0 ? chapter.start : 0.001, locale)}</span>
+                  <span className="chapter-title">{chapter.title}</span>
+                </button>
+              ))
+            ) : (
+              <span className="muted small">{t('transcript.noChapters')}</span>
+            )}
+            <button className="ghost-button small" disabled={chapterBusy} onClick={() => void generateChapters()}>
+              {chapterBusy
+                ? t('transcript.generatingChapters')
+                : chapters.length > 0
+                  ? t('transcript.regenerateChapters')
+                  : t('transcript.generateChapters')}
+            </button>
+          </div>
+        ) : null}
 
         <div className="transcript-body">
           {loading ? (

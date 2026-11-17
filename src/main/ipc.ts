@@ -23,6 +23,7 @@ import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './dow
 import { parseMigrationFile } from './feed/migration'
 import type { NoteSyncService } from './notes/sync'
 import type { SearchService } from './search-service'
+import type { ChapterService } from './chapter-service'
 import type { AsrManager } from './transcribe/manager'
 import type { AsrModelDownloader } from './transcribe/model-download'
 import { buildShareCardSvg } from '@shared/share-card'
@@ -78,6 +79,8 @@ export interface IpcContext {
   asr: { manager: AsrManager; downloader: AsrModelDownloader }
   /** 全文搜索（REQ-06-005）。 */
   search: SearchService
+  /** 自动章节（REQ-06-008）。 */
+  chapters: ChapterService
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -412,6 +415,10 @@ export function registerIpcHandlers(context: IpcContext): void {
       limit: input?.limit
     })
   )
+
+  /* ---------------- 自动章节（REQ-06-008） ---------------- */
+  handle(IPC.chaptersGet, async (input: { episodeId: string }) => ({ chapters: context.chapters.get(input.episodeId) }))
+  handle(IPC.chaptersGenerate, async (input: { episodeId: string }) => context.chapters.generate(input))
 
   /* ---------------- 音频片段导出（REQ-07-003） ---------------- */
   handle(IPC.clipSave, async (input: { data: Uint8Array; suggestedName?: string }) => {

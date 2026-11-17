@@ -1,3 +1,4 @@
+import { generateChapters } from '@shared/chapters'
 import type { Episode, HistoryEntry, Podcast } from '@shared/contracts'
 import { defaultPlaylistRules } from '@shared/contracts'
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
@@ -179,6 +180,17 @@ export function seedDemoTranscript(store: LibraryStore): void {
     JSON.stringify({ format: 'vtt', cues, updatedAt: Date.now(), source: 'network' }),
     'utf8'
   )
+  // 截图/演示：自动章节（SHIYIN_SEED_CHAPTERS=1）
+  if (process.env.SHIYIN_SEED_CHAPTERS === '1') {
+    const chaptersDir = join(store.dataDir, 'data', 'chapters')
+    mkdirSync(chaptersDir, { recursive: true })
+    const chapters = generateChapters(cues)
+    writeFileSync(
+      join(chaptersDir, `${episode.id.replace(/[^\w-]/g, '_')}.json`),
+      JSON.stringify({ chapters, updatedAt: Date.now(), source: 'generated' }),
+      'utf8'
+    )
+  }
 }
 
 export function shouldSeed(): boolean {
