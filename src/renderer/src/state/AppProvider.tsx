@@ -70,6 +70,7 @@ const FALLBACK_SETTINGS: Settings = {
   crossfadeSec: 0,
   eqPreset: 'flat',
   eqBands: [0, 0, 0, 0, 0],
+  downloadSpeedLimitKbps: 0,
   skipSilence: false,
   skipSilenceThresholdDb: -38,
   skipSilenceMinSec: 1,

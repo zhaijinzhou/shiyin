@@ -14,6 +14,7 @@ import { CoverCache } from './cover-cache'
 import { NoteSyncService } from './notes/sync'
 import { AsrManager } from './transcribe/manager'
 import { SearchService } from './search-service'
+import { SpeedLimiter } from './download/speed-limit'
 import { AsrModelDownloader } from './transcribe/model-download'
 import { SherpaStreamingRecognizer, SherpaStreamingVad, getAsrStatus, resolveAsrModelPaths } from './transcribe/sherpa'
 import { TranscriptionSession } from './transcribe/streaming'
@@ -213,6 +214,9 @@ async function bootstrap(): Promise<void> {
   const asrUserData = userData
   const asrStatus = (): ReturnType<typeof getAsrStatus> => getAsrStatus({ userData: asrUserData })
   searchService = new SearchService({ store, transcriptCacheDir: transcripts.cacheDir })
+  const downloadSpeedLimiter = new SpeedLimiter({
+    bytesPerSecond: store.getSettings().downloadSpeedLimitKbps * 1024
+  })
   const asrModelDir = join(asrUserData, 'models', 'sensevoice')
   asrModelDownloader = new AsrModelDownloader({
     modelDir: asrModelDir,
@@ -316,6 +320,7 @@ async function bootstrap(): Promise<void> {
       broadcastSnapshot()
       applyRetention()
     },
+    limiter: downloadSpeedLimiter,
     onFailed: (episode, podcast, message) => {
       notify(
         store.getSettings().locale === 'en-US' ? 'Download failed' : '下载失败',
@@ -339,6 +344,7 @@ async function bootstrap(): Promise<void> {
     onSettingsChanged: () => {
       syncGlobalShortcuts()
       applyRetention()
+      downloadSpeedLimiter.setLimit(store.getSettings().downloadSpeedLimitKbps * 1024)
       // 下载计划可能因设置变化而放开/收紧，立即重试排队任务
       setTimeout(() => downloads?.pumpNow(), 0)
     },

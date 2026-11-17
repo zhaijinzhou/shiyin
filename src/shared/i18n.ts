@@ -619,6 +619,9 @@ const zhCN: Dict = {
   'search.kind.episode': '单集',
   'search.kind.note': '笔记',
   'search.kind.podcast': '节目',
+  'settings.speedLimit': '下载限速',
+  'settings.speedLimitHint': '所有并发下载共享总带宽；修改立即生效',
+  'settings.speedLimitOption': '{value} KB/s',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1235,6 +1238,9 @@ const enUS: Dict = {
   'search.kind.episode': 'Episodes',
   'search.kind.note': 'Notes',
   'search.kind.podcast': 'Podcasts',
+  'settings.speedLimit': 'Download speed limit',
+  'settings.speedLimitHint': 'Shared by all concurrent downloads; applies immediately',
+  'settings.speedLimitOption': '{value} KB/s',
   'starred.orphan': 'Show unsubscribed'
 }
 

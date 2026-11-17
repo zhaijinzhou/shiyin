@@ -10,7 +10,7 @@
 |---|---|
 | 版本 | **v0.4.0**（功能版：音频处理——淡入淡出/均衡器/跳过静音；本地语音转写实验批（模型首次使用下载、原生运行时随包）；第三方同步接口预留；发布说明见 `docs/14-发布说明-v0.4.0.md`） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
-| 质量门禁 | `pnpm run check` 全绿：typecheck + 357 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
+| 质量门禁 | `pnpm run check` 全绿：typecheck + 362 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
 | UI 验证 | `pnpm run screenshot` 自动截取 26 张界面截图；另有 14 张打包/安装/便携版/覆盖升级验证截图（共 40 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 392ms（`pnpm perf`，本机 SSD） |
 | 发布形态 | Windows 免签名内测包 v0.4.0（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`；含原生转写运行时约 22MB，不含语音模型）；签名待确认（Q-019），自动更新推迟（ADR-027） |
@@ -89,7 +89,7 @@ pnpm dev          # 开发模式（热更新）
 pnpm run check    # 类型检查 + 测试 + 构建（提交前必须全绿）
 pnpm build        # 产出 out/
 pnpm start        # 预览构建产物
-pnpm test         # 仅跑测试（357 个用例；网络冒烟默认跳过）
+pnpm test         # 仅跑测试（362 个用例；网络冒烟默认跳过）
 # 完整门禁（typecheck + 测试 + 构建 + E2E）
 pnpm run ci
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）

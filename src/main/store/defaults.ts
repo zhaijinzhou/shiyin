@@ -21,6 +21,7 @@ export function defaultSettings(downloadDir: string): Settings {
   crossfadeSec: 0,
   eqPreset: 'flat',
   eqBands: [0, 0, 0, 0, 0],
+  downloadSpeedLimitKbps: 0,
   skipSilence: false,
   skipSilenceThresholdDb: -38,
   skipSilenceMinSec: 1,
@@ -68,6 +69,9 @@ export function sanitizeSettingsPatch(patch: Partial<Settings>): Partial<Setting
   if (typeof patch.autoDownloadNew === 'boolean') output.autoDownloadNew = patch.autoDownloadNew
   if (typeof patch.autoArchivePlayed === 'boolean') output.autoArchivePlayed = patch.autoArchivePlayed
   if (typeof patch.autoContinueNext === 'boolean') output.autoContinueNext = patch.autoContinueNext
+  if (typeof patch.downloadSpeedLimitKbps === 'number' && Number.isFinite(patch.downloadSpeedLimitKbps)) {
+    output.downloadSpeedLimitKbps = Math.round(clamp(patch.downloadSpeedLimitKbps, 0, 102400))
+  }
   if (typeof patch.crossfadeSec === 'number' && Number.isFinite(patch.crossfadeSec)) {
     output.crossfadeSec = clamp(patch.crossfadeSec, 0, 2)
   }

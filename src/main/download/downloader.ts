@@ -26,6 +26,8 @@ export interface DownloaderDeps {
   onChange?: () => void
   /** 下载文件清单（REQ-12-004）。 */
   manifest?: DownloadManifest
+  /** 全局限速器（REQ-05-004）：所有并发任务共享；未提供或 0 表示不限速。 */
+  limiter?: { consume(bytes: number): Promise<void> }
   /** 下载计划守卫（REQ-05-009）：返回 null 表示未启用计划。 */
   scheduleGuard?: () => { allowed: boolean; reason: string } | null
 }
@@ -275,6 +277,8 @@ export class DownloadManager {
         if (done) break
         if (!value) continue
         received += value.byteLength
+        // 全局限速（REQ-05-004）：在写入磁盘前消耗发送额度，并发任务共享总带宽
+        await this.deps.limiter?.consume(value.byteLength)
         await write(value)
         this.emitProgress(episodeId, received, total)
       }

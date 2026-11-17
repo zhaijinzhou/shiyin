@@ -320,6 +320,20 @@ export function SettingsView(): JSX.Element {
                 ))}
               </select>
             </Row>
+            <Row label={t('settings.speedLimit')} hint={t('settings.speedLimitHint')}>
+              <select
+                aria-label={t('settings.speedLimit')}
+                value={String(settings.downloadSpeedLimitKbps)}
+                onChange={(event) => void update({ downloadSpeedLimitKbps: Number(event.target.value) })}
+              >
+                <option value="0">{t('settings.unlimited')}</option>
+                <option value="512">{t('settings.speedLimitOption', { value: 512 })}</option>
+                <option value="1024">{t('settings.speedLimitOption', { value: 1024 })}</option>
+                <option value="2048">{t('settings.speedLimitOption', { value: 2048 })}</option>
+                <option value="5120">{t('settings.speedLimitOption', { value: 5120 })}</option>
+                <option value="10240">{t('settings.speedLimitOption', { value: 10240 })}</option>
+              </select>
+            </Row>
             <Row label={t('settings.autoDownload')}>
               <Toggle checked={settings.autoDownloadNew} onChange={(value) => void update({ autoDownloadNew: value })} ariaLabel={t('settings.autoDownload')} />
             </Row>

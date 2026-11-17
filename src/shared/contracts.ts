@@ -272,6 +272,8 @@ export interface Settings {
   eqPreset: EqPresetId
   /** 自定义 5 段增益 dB（preset=custom 时生效）。 */
   eqBands: number[]
+  /** 下载限速（KB/s；0=不限速；REQ-05-004）。 */
+  downloadSpeedLimitKbps: number
   /** 跳过静音（REQ-04-001，仅本地/已下载音频生效）。 */
   skipSilence: boolean
   /** 静音判定阈值（dBFS，例如 -38）。 */
