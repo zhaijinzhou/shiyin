@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { LibraryStore } from './store/library-store'
 
 /**
@@ -198,5 +199,102 @@ export async function runCrashRecoverySelfTest(deps: { window: BrowserWindow; st
   log(`data intact episodes=${episodesAfter}`)
 
   log(`PASS crash-recovery total=${Date.now() - startedAt}ms`)
+  return true
+}
+
+/**
+ * 可访问性审计（G6）：向真实页面注入 axe-core，逐视图执行 WCAG 2 A/AA 扫描，
+ * 结果写入 `.tmp/a11y-report.json`。仅用于质量审计，不作为产品运行时依赖。
+ */
+export async function runA11yAudit(deps: {
+  window: BrowserWindow
+  views?: string[]
+  timeoutMs?: number
+}): Promise<boolean> {
+  const { window } = deps
+  const views = deps.views ?? [
+    'library',
+    'discover',
+    'podcast',
+    'settings',
+    'downloads',
+    'queue',
+    'history',
+    'stats',
+    'notes',
+    'playlists',
+    'starred'
+  ]
+  const startedAt = Date.now()
+  const axePath = join(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js')
+  let axeSource = ''
+  try {
+    axeSource = readFileSync(axePath, 'utf8')
+  } catch {
+    log('FAIL 未找到 axe-core（请先 pnpm add -D axe-core）')
+    return false
+  }
+  try {
+    await window.webContents.executeJavaScript(axeSource, true)
+  } catch (error) {
+    log(`FAIL 注入 axe-core 失败：${error instanceof Error ? error.message : String(error)}`)
+    return false
+  }
+
+  const results: Array<{
+    view: string
+    violations: Array<{ id: string; impact: string | null; help: string; nodes: number; targets: unknown[] }>
+  }> = []
+  let total = 0
+  for (const view of views) {
+    const navigated = await window.webContents.executeJavaScript(
+      `window.__shiyinTest && window.__shiyinTest.navigate ? window.__shiyinTest.navigate(${JSON.stringify(view)}) : false`,
+      true
+    )
+    if (!navigated) {
+      log(`WARN 跳过视图 ${view}（无法导航）`)
+      continue
+    }
+    await sleep(700)
+    const outcome = (await window.webContents.executeJavaScript(
+      `(async () => {
+        try {
+          const result = await window.axe.run(document, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+            resultTypes: ['violations']
+          })
+          return result.violations.map((violation) => ({
+            id: violation.id,
+            impact: violation.impact,
+            help: violation.help,
+            nodes: violation.nodes.length,
+            targets: violation.nodes.slice(0, 3).map((node) => node.target)
+          }))
+        } catch (error) {
+          return { error: String(error) }
+        }
+      })()`,
+      true
+    )) as
+      | Array<{ id: string; impact: string | null; help: string; nodes: number; targets: unknown[] }>
+      | { error: string }
+    if (Array.isArray(outcome)) {
+      total += outcome.reduce((sum, violation) => sum + violation.nodes, 0)
+      results.push({ view, violations: outcome })
+      log(`${view}: ${outcome.length} 类 / ${outcome.reduce((sum, violation) => sum + violation.nodes, 0)} 个违规节点`)
+    } else {
+      log(`${view}: 扫描失败 ${outcome.error}`)
+    }
+  }
+  try {
+    writeFileSync(
+      join(process.cwd(), '.tmp', 'a11y-report.json'),
+      JSON.stringify({ generatedAt: new Date().toISOString(), views: results, totalNodes: total }, null, 2),
+      'utf8'
+    )
+  } catch (error) {
+    log(`WARN 报告写入失败：${error instanceof Error ? error.message : String(error)}`)
+  }
+  log(`PASS 审计完成 total=${Date.now() - startedAt}ms nodes=${total}`)
   return true
 }

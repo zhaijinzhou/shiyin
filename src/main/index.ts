@@ -8,7 +8,7 @@ import { DownloadManager } from './download/downloader'
 import { DownloadManifest } from './download/manifest'
 import { retentionFromSettings, selectRetentionEvictions } from './download/retention'
 import { evaluateDownloadSchedule } from './download/schedule'
-import { runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
+import { runA11yAudit, runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
 import { TraceService } from './traces'
 import { CoverCache } from './cover-cache'
 import { LocalImportService } from './local-import'
@@ -447,7 +447,7 @@ function createWindow(): void {
   if (initialView) query.view = initialView
   if (initialPodcastId) query.podcastId = initialPodcastId
   if (initialPlaylistId) query.playlistId = initialPlaylistId
-  if (process.env.SHIYIN_E2E === '1') query.test = '1'
+  if (process.env.SHIYIN_E2E === '1' || process.env.SHIYIN_A11Y === '1') query.test = '1'
   if (process.env.SHIYIN_SCREENSHOT_TRANSCRIPT) query.transcript = process.env.SHIYIN_SCREENSHOT_TRANSCRIPT
   if (process.env.SHIYIN_SCREENSHOT_QUOTE === '1') query.quote = '1'
   if (process.env.SHIYIN_SCREENSHOT_CARD === '1') query.card = '1'
@@ -484,6 +484,22 @@ function createWindow(): void {
       setTimeout(() => {
         void runE2E()
       }, 1200)
+    })
+  }
+
+  // 可访问性审计（G6）：SHIYIN_A11Y=1 时逐视图运行 axe-core 后退出
+  if (process.env.SHIYIN_A11Y === '1') {
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        void (async () => {
+          if (!mainWindow) {
+            app.exit(1)
+            return
+          }
+          const ok = await runA11yAudit({ window: mainWindow })
+          setTimeout(() => app.exit(ok ? 0 : 1), 300)
+        })()
+      }, 1500)
     })
   }
 }

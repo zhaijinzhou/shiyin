@@ -209,32 +209,42 @@ export function DownloadsView(): JSX.Element {
               <button className="icon-button" onClick={() => void togglePauseDownloads()} title={t('downloads.resumeAll')}>
                 <Icon name="play" size={15} />
               </button>
-              <button className="icon-button" onClick={() => void app.runTask(() => api.download.remove({ episodeId: episode.id }), { silentError: true })}>
+              <button className="icon-button" title={t('common.remove')} aria-label={t('common.remove')} onClick={() => void app.runTask(() => api.download.remove({ episodeId: episode.id }), { silentError: true })}>
                 <Icon name="trash" size={15} />
               </button>
             </>
           ) : kind === 'downloading' ? (
             <>
               <span className="muted small">{episode.download.state === 'queued' ? t('downloads.queued') : `${percent}%`}</span>
-              <button className="icon-button" onClick={() => void app.runTask(() => api.download.cancel({ episodeId: episode.id }), { silentError: true })}>
+              <button className="icon-button" title={t('downloads.cancelDownload')} aria-label={t('downloads.cancelDownload')} onClick={() => void app.runTask(() => api.download.cancel({ episodeId: episode.id }), { silentError: true })}>
                 <Icon name="close" size={15} />
               </button>
             </>
           ) : kind === 'completed' ? (
             <>
-              <button className="icon-button" onClick={() => void app.runTask(() => api.download.openFolder({ episodeId: episode.id }), { silentError: true })}>
+              <button className="icon-button" title={t('downloads.openFolder')} aria-label={t('downloads.openFolder')} onClick={() => void app.runTask(() => api.download.openFolder({ episodeId: episode.id }), { silentError: true })}>
                 <Icon name="folder" size={16} />
               </button>
-              <button className="icon-button" onClick={() => void app.runTask(() => api.download.remove({ episodeId: episode.id }), { silentError: true })}>
+              <button
+                className="icon-button"
+                title={t('common.remove')}
+                aria-label={t('common.remove')}
+                onClick={() => void app.runTask(() => api.download.remove({ episodeId: episode.id }), { silentError: true })}
+              >
                 <Icon name="trash" size={16} />
               </button>
             </>
           ) : (
             <>
-              <button className="icon-button" onClick={() => void app.runTask(() => api.download.start({ episodeIds: [episode.id] }), { silentError: true })}>
+              <button className="icon-button" title={t('downloads.retry')} aria-label={t('downloads.retry')} onClick={() => void app.runTask(() => api.download.start({ episodeIds: [episode.id] }), { silentError: true })}>
                 <Icon name="refresh" size={16} />
               </button>
-              <button className="icon-button" onClick={() => void app.runTask(() => api.download.remove({ episodeId: episode.id }), { silentError: true })}>
+              <button
+                className="icon-button"
+                title={t('common.remove')}
+                aria-label={t('common.remove')}
+                onClick={() => void app.runTask(() => api.download.remove({ episodeId: episode.id }), { silentError: true })}
+              >
                 <Icon name="trash" size={16} />
               </button>
             </>

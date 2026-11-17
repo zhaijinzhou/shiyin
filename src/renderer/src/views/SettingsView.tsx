@@ -93,7 +93,7 @@ export function SettingsView(): JSX.Element {
         <div className="settings-column">
           <Section title={t('settings.appearance')}>
             <Row label={t('settings.theme')}>
-              <select value={settings.theme} onChange={(event) => void update({ theme: event.target.value })}>
+              <select aria-label={t('settings.theme')} value={settings.theme} onChange={(event) => void update({ theme: event.target.value })}>
                 {THEMES.map((theme) => (
                   <option key={theme} value={theme}>
                     {t(`settings.theme.${theme}`)}
@@ -116,6 +116,7 @@ export function SettingsView(): JSX.Element {
             </Row>
             <Row label={t('settings.fontScale')} hint={`${Math.round(settings.fontScale * 100)}%`}>
               <input
+                aria-label={t('settings.fontScale')}
                 type="range"
                 min={0.8}
                 max={1.4}
@@ -125,13 +126,13 @@ export function SettingsView(): JSX.Element {
               />
             </Row>
             <Row label={t('settings.density')}>
-              <select value={settings.density} onChange={(event) => void update({ density: event.target.value as Density })}>
+              <select aria-label={t('settings.density')} value={settings.density} onChange={(event) => void update({ density: event.target.value as Density })}>
                 <option value="comfortable">{t('settings.density.comfortable')}</option>
                 <option value="compact">{t('settings.density.compact')}</option>
               </select>
             </Row>
             <Row label={t('settings.language')}>
-              <select value={settings.locale} onChange={(event) => void update({ locale: event.target.value as Locale })}>
+              <select aria-label={t('settings.language')} value={settings.locale} onChange={(event) => void update({ locale: event.target.value as Locale })}>
                 <option value="zh-CN">简体中文</option>
                 <option value="en-US">English</option>
               </select>
@@ -140,7 +141,7 @@ export function SettingsView(): JSX.Element {
 
           <Section title={t('settings.playback')}>
             <Row label={t('settings.skipBack')}>
-              <select value={String(settings.skipBackSec)} onChange={(event) => void update({ skipBackSec: Number(event.target.value) })}>
+              <select aria-label={t('settings.skipBack')} value={String(settings.skipBackSec)} onChange={(event) => void update({ skipBackSec: Number(event.target.value) })}>
                 {SKIP_OPTIONS.map((value) => (
                   <option key={value} value={value}>
                     {t('time.seconds', { n: value })}
@@ -150,6 +151,7 @@ export function SettingsView(): JSX.Element {
             </Row>
             <Row label={t('settings.skipForward')}>
               <select
+                aria-label={t('settings.skipForward')}
                 value={String(settings.skipForwardSec)}
                 onChange={(event) => void update({ skipForwardSec: Number(event.target.value) })}
               >
@@ -161,7 +163,7 @@ export function SettingsView(): JSX.Element {
               </select>
             </Row>
             <Row label={t('settings.playbackRate')}>
-              <select value={String(settings.playbackRate)} onChange={(event) => void update({ playbackRate: Number(event.target.value) })}>
+              <select aria-label={t('settings.playbackRate')} value={String(settings.playbackRate)} onChange={(event) => void update({ playbackRate: Number(event.target.value) })}>
                 {RATES.map((rate) => (
                   <option key={rate} value={rate}>
                     {rate.toFixed(1)}×
@@ -170,10 +172,10 @@ export function SettingsView(): JSX.Element {
               </select>
             </Row>
             <Row label={t('settings.autoContinueNext')} hint={t('settings.autoContinueNextHint')}>
-              <Toggle checked={settings.autoContinueNext} onChange={(value) => void update({ autoContinueNext: value })} />
+              <Toggle checked={settings.autoContinueNext} onChange={(value) => void update({ autoContinueNext: value })} ariaLabel={t('settings.autoContinueNext')} />
             </Row>
             <Row label={t('settings.autoArchive')}>
-              <Toggle checked={settings.autoArchivePlayed} onChange={(value) => void update({ autoArchivePlayed: value })} />
+              <Toggle checked={settings.autoArchivePlayed} onChange={(value) => void update({ autoArchivePlayed: value })} ariaLabel={t('settings.autoArchive')} />
             </Row>
           </Section>
 
@@ -190,6 +192,7 @@ export function SettingsView(): JSX.Element {
             </Row>
             <Row label={t('settings.maxConcurrent')}>
               <select
+                aria-label={t('settings.maxConcurrent')}
                 value={String(settings.maxConcurrentDownloads)}
                 onChange={(event) => void update({ maxConcurrentDownloads: Number(event.target.value) })}
               >
@@ -201,13 +204,14 @@ export function SettingsView(): JSX.Element {
               </select>
             </Row>
             <Row label={t('settings.autoDownload')}>
-              <Toggle checked={settings.autoDownloadNew} onChange={(value) => void update({ autoDownloadNew: value })} />
+              <Toggle checked={settings.autoDownloadNew} onChange={(value) => void update({ autoDownloadNew: value })} ariaLabel={t('settings.autoDownload')} />
             </Row>
             <Row label={t('settings.autoDeletePlayed')}>
-              <Toggle checked={settings.autoDeletePlayed} onChange={(value) => void update({ autoDeletePlayed: value })} />
+              <Toggle checked={settings.autoDeletePlayed} onChange={(value) => void update({ autoDeletePlayed: value })} ariaLabel={t('settings.autoDeletePlayed')} />
             </Row>
             <Row label={t('settings.keepLatest')}>
               <select
+                aria-label={t('settings.keepLatest')}
                 value={String(settings.keepLatestDownloads)}
                 onChange={(event) => void update({ keepLatestDownloads: Number(event.target.value) })}
               >
@@ -221,6 +225,7 @@ export function SettingsView(): JSX.Element {
             </Row>
             <Row label={t('settings.downloadSchedule')}>
               <Toggle
+                ariaLabel={t('settings.downloadSchedule')}
                 checked={settings.downloadScheduleEnabled}
                 onChange={(value) => void update({ downloadScheduleEnabled: value })}
               />
@@ -230,6 +235,7 @@ export function SettingsView(): JSX.Element {
                 <Row label={t('settings.downloadScheduleWindow')}>
                   <div className="schedule-window">
                     <select
+                      aria-label={t('settings.downloadScheduleWindow')}
                       value={String(settings.downloadScheduleStartHour)}
                       onChange={(event) => void update({ downloadScheduleStartHour: Number(event.target.value) })}
                     >
@@ -241,6 +247,7 @@ export function SettingsView(): JSX.Element {
                     </select>
                     <span className="muted">–</span>
                     <select
+                      aria-label={t('settings.downloadScheduleWindow')}
                       value={String(settings.downloadScheduleEndHour)}
                       onChange={(event) => void update({ downloadScheduleEndHour: Number(event.target.value) })}
                     >
@@ -254,6 +261,7 @@ export function SettingsView(): JSX.Element {
                 </Row>
                 <Row label={t('settings.downloadScheduleCharging')}>
                   <Toggle
+                    ariaLabel={t('settings.downloadScheduleCharging')}
                     checked={settings.downloadScheduleRequireCharging}
                     onChange={(value) => void update({ downloadScheduleRequireCharging: value })}
                   />
@@ -265,6 +273,7 @@ export function SettingsView(): JSX.Element {
             ) : null}
             <Row label={t('settings.maxDownloadStorage')}>
               <select
+                aria-label={t('settings.maxDownloadStorage')}
                 value={String(settings.maxDownloadStorageMB)}
                 onChange={(event) => void update({ maxDownloadStorageMB: Number(event.target.value) })}
               >
@@ -283,6 +292,7 @@ export function SettingsView(): JSX.Element {
           <Section title={t('settings.search')}>
             <Row label={t('settings.searchCountry')}>
               <select
+                aria-label={t('settings.searchCountry')}
                 value={settings.searchCountry}
                 onChange={(event) => void update({ searchCountry: event.target.value })}
               >
@@ -295,13 +305,13 @@ export function SettingsView(): JSX.Element {
 
           <Section title={t('settings.desktop')}>
             <Row label={t('settings.notifications')}>
-              <Toggle checked={settings.notifications} onChange={(value) => void update({ notifications: value })} />
+              <Toggle checked={settings.notifications} onChange={(value) => void update({ notifications: value })} ariaLabel={t('settings.notifications')} />
             </Row>
             <Row label={t('settings.closeToTray')}>
-              <Toggle checked={settings.closeToTray} onChange={(value) => void update({ closeToTray: value })} />
+              <Toggle checked={settings.closeToTray} onChange={(value) => void update({ closeToTray: value })} ariaLabel={t('settings.closeToTray')} />
             </Row>
             <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
-              <Toggle checked={settings.globalShortcuts} onChange={(value) => void update({ globalShortcuts: value })} />
+              <Toggle checked={settings.globalShortcuts} onChange={(value) => void update({ globalShortcuts: value })} ariaLabel={t('settings.globalShortcuts')} />
             </Row>
           </Section>
 
@@ -417,12 +427,21 @@ function Row({ label, hint, stacked, children }: { label: string; hint?: string;
   )
 }
 
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }): JSX.Element {
+function Toggle({
+  checked,
+  onChange,
+  ariaLabel
+}: {
+  checked: boolean
+  onChange: (value: boolean) => void
+  ariaLabel?: string
+}): JSX.Element {
   return (
     <button
       className={`toggle ${checked ? 'on' : ''}`}
       role="switch"
       aria-checked={checked}
+      aria-label={ariaLabel}
       onClick={() => onChange(!checked)}
       type="button"
     >

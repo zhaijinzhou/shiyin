@@ -572,6 +572,10 @@ const zhCN: Dict = {
   'player.autoNext': '智能续播',
   'player.queueEmpty': '队列已空，已停止播放',
   'player.noAutoContinue': '队列与同节目都没有可续播的单集，已停止',
+  'episode.progressLabel': '播放进度',
+  'downloads.cancelDownload': '取消下载',
+  'downloads.retry': '重试下载',
+  'common.remove': '移除',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1141,6 +1145,10 @@ const enUS: Dict = {
   'player.autoNext': 'Auto-continued',
   'player.queueEmpty': 'Queue is empty, playback stopped',
   'player.noAutoContinue': 'No episode left to continue, playback stopped',
+  'episode.progressLabel': 'Playback progress',
+  'downloads.cancelDownload': 'Cancel download',
+  'downloads.retry': 'Retry download',
+  'common.remove': 'Remove',
   'starred.orphan': 'Show unsubscribed'
 }
 

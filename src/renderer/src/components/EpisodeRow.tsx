@@ -125,7 +125,14 @@ export function EpisodeRow({
         {episode.description ? <p className="episode-desc">{clipText(episode.description, 180)}</p> : null}
 
         {showProgress ? (
-          <div className="episode-progress" role="progressbar" aria-valuenow={Math.round(progressPercent)} aria-valuemin={0} aria-valuemax={100}>
+          <div
+            className="episode-progress"
+            role="progressbar"
+            aria-label={t('episode.progressLabel')}
+            aria-valuenow={Math.round(progressPercent)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
             <span className="episode-progress-fill" style={{ width: `${progressPercent}%` }} />
           </div>
         ) : null}

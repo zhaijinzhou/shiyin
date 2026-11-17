@@ -37,7 +37,23 @@ export function TestBridge(): null {
       pause: () => {
         if (player.status.playing) player.toggle()
       },
-      reloadSnapshot: () => api.getSnapshot()
+      reloadSnapshot: () => api.getSnapshot(),
+      /** 可访问性审计使用：按视图名导航（与深链 ?view= 等价，仅供 ?test=1 测试环境）。 */
+      navigate: (view: string): boolean => {
+        const plain = ['discover', 'library', 'starred', 'notes', 'playlists', 'queue', 'history', 'stats', 'downloads', 'settings']
+        if (plain.includes(view)) {
+          app.navigate({ name: view } as never)
+          return true
+        }
+        if (view === 'podcast') {
+          const podcast = app.snapshot?.podcasts?.[0]
+          if (podcast) {
+            app.navigate({ name: 'podcast', podcastId: podcast.id } as never)
+            return true
+          }
+        }
+        return false
+      }
     }
     ;(window as unknown as Record<string, unknown>).__shiyinTest = hook
     return () => {

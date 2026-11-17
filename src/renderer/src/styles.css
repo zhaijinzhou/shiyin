@@ -35,8 +35,8 @@
   --border: rgba(255, 255, 255, 0.075);
   --border-strong: rgba(255, 255, 255, 0.14);
   --text: #e9eefb;
-  --text-dim: #97a2b8;
-  --text-faint: #6b768c;
+  --text-dim: #a8b2c6;
+  --text-faint: #8b96ac;
   --track: rgba(255, 255, 255, 0.12);
   --hover: rgba(255, 255, 255, 0.055);
   --shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
@@ -56,8 +56,8 @@
   --border: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.16);
   --text: #101728;
-  --text-dim: #5a6680;
-  --text-faint: #8b96ac;
+  --text-dim: #4b566d;
+  --text-faint: #5f6a80;
   --track: rgba(15, 23, 42, 0.12);
   --hover: rgba(15, 23, 42, 0.045);
   --shadow: 0 16px 38px rgba(15, 23, 42, 0.12);
@@ -77,7 +77,7 @@
   --border-strong: rgba(255, 255, 255, 0.18);
   --text: #f2f5fb;
   --text-dim: #9aa5ba;
-  --text-faint: #6d788e;
+  --text-faint: #8b96ac;
   --track: rgba(255, 255, 255, 0.14);
   --hover: rgba(255, 255, 255, 0.07);
   --shadow: none;

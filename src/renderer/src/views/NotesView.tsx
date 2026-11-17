@@ -169,7 +169,7 @@ export function NotesView(): JSX.Element {
             />
           </div>
           {allTags.length > 0 ? (
-            <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)}>
+            <select aria-label={t('notes.allTags')} value={tagFilter} onChange={(event) => setTagFilter(event.target.value)}>
               <option value="">{t('notes.allTags')}</option>
               {allTags.map((tag) => (
                 <option key={tag} value={tag}>

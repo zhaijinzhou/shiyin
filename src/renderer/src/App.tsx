@@ -58,7 +58,7 @@ function Shell(): JSX.Element {
       <TitleBar />
       <div className="app-body">
         <Sidebar />
-        <main className="app-content" id="main-content">
+        <main className="app-content" id="main-content" tabIndex={0}>
           <ViewRouter />
         </main>
       </div>
