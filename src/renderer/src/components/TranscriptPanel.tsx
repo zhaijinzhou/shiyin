@@ -13,15 +13,23 @@ import { Icon } from './Icons'
 /** 打开逐字稿面板的全局事件（单集行 / 测试钩子 / 深链均可触发）。 */
 export const OPEN_TRANSCRIPT_EVENT = 'shiyin:open-transcript'
 
-export function openTranscript(episodeId: string): void {
-  window.dispatchEvent(new CustomEvent(OPEN_TRANSCRIPT_EVENT, { detail: { episodeId } }))
+export function openTranscript(episodeId: string, startSec?: number): void {
+  window.dispatchEvent(new CustomEvent(OPEN_TRANSCRIPT_EVENT, { detail: { episodeId, startSec } }))
 }
 
 /**
  * 逐字稿面板（REQ-06-004 点文字跳转 / REQ-06-006 字幕导入导出）。
  * 字幕来源：主进程缓存 > 发布者 transcriptUrl；支持导入本地 VTT/SRT/JSON 与导出三种格式。
  */
-export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onClose: () => void }): JSX.Element {
+export function TranscriptPanel({
+  episodeId,
+  startSec,
+  onClose
+}: {
+  episodeId: string
+  startSec?: number
+  onClose: () => void
+}): JSX.Element {
   const app = useApp()
   const player = usePlayer()
   const { t, locale } = useI18n()
@@ -43,6 +51,7 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
     return Number.isFinite(value) && value >= 0 ? value : null
   })()
   const listRef = useRef<HTMLDivElement | null>(null)
+  const jumpedRef = useRef(false)
 
   const load = async (): Promise<void> => {
     setLoading(true)
@@ -66,9 +75,18 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
   }, [])
 
   useEffect(() => {
+    jumpedRef.current = false
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episodeId])
+
+  // 搜索/外部跳转：加载完成后跳到命中时间点（只跳一次）
+  useEffect(() => {
+    if (startSec === undefined || !result || jumpedRef.current) return
+    jumpedRef.current = true
+    jump(startSec)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, startSec])
 
   // 深链：?quote=1 进入摘录选择模式（截图/调试用）
   useEffect(() => {

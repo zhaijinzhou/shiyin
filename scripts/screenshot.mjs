@@ -26,6 +26,7 @@ mkdirSync(outDir, { recursive: true })
 if (!process.argv.includes('--keep')) rmSync(userDataDir, { recursive: true, force: true })
 mkdirSync(userDataDir, { recursive: true })
 
+const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length) || null
 const views = [
   { view: 'library', file: '01-library.png' },
   { view: 'discover', file: '02-discover.png' },
@@ -51,6 +52,7 @@ const views = [
   { view: 'podcast', file: '29-transcript-follow.png', podcastId: 'pod_seed_tech', transcript: 'first', cue: '33' },
   { view: 'discover', file: '30-discover-genres.png', scroll: 'genres' },
   { view: 'discover', file: '31-discover-filter.png', search: '科技', region: 'cn', run: true },
+  { view: 'search', file: '40-search-fulltext.png', search: '产品', seedTranscript: true },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true }
 ]
 
@@ -85,6 +87,7 @@ const runOnce = (view, output, extra = {}) =>
             }
           : {}),
         ...(extra.traces ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SCREENSHOT_TRACES: '1' } : {}),
+        ...(extra.seedTranscript ? { SHIYIN_SEED_TRANSCRIPT: '1' } : {}),
         ...(extra.card ? { SHIYIN_SCREENSHOT_CARD: '1' } : {}),
         ...(extra.cue ? { SHIYIN_SCREENSHOT_CUE: extra.cue } : {}),
         ...(extra.scroll ? { SHIYIN_SCREENSHOT_SCROLL: extra.scroll } : {}),
@@ -102,6 +105,7 @@ const runOnce = (view, output, extra = {}) =>
   })
 
 for (const item of views) {
+  if (only && item.file !== only) continue
   const target = join(outDir, item.file)
   process.stdout.write(`[screenshot] ${item.view} -> ${target}\n`)
   // eslint-disable-next-line no-await-in-loop
@@ -115,6 +119,7 @@ for (const item of views) {
     transcript: item.transcript,
     quote: item.quote,
     traces: item.traces,
+    seedTranscript: item.seedTranscript,
     card: item.card,
     cue: item.cue,
     scroll: item.scroll,

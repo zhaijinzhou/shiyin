@@ -8,13 +8,13 @@ import { OPEN_TRANSCRIPT_EVENT, TranscriptPanel } from './TranscriptPanel'
  */
 export function TranscriptHost(): JSX.Element | null {
   const app = useApp()
-  const [episodeId, setEpisodeId] = useState<string | null>(null)
+  const [request, setRequest] = useState<{ episodeId: string; startSec?: number } | null>(null)
   const deepLinkHandled = useRef(false)
 
   useEffect(() => {
     const handler = (event: Event): void => {
-      const detail = (event as CustomEvent<{ episodeId?: string }>).detail
-      if (detail?.episodeId) setEpisodeId(detail.episodeId)
+      const detail = (event as CustomEvent<{ episodeId?: string; startSec?: number }>).detail
+      if (detail?.episodeId) setRequest({ episodeId: detail.episodeId, startSec: detail.startSec })
     }
     window.addEventListener(OPEN_TRANSCRIPT_EVENT, handler)
     return () => window.removeEventListener(OPEN_TRANSCRIPT_EVENT, handler)
@@ -28,14 +28,14 @@ export function TranscriptHost(): JSX.Element | null {
     if (param === 'first') {
       if (episodes.length > 0) {
         deepLinkHandled.current = true
-        setEpisodeId(episodes[0].id)
+        setRequest({ episodeId: episodes[0].id })
       }
       return
     }
     deepLinkHandled.current = true
-    setEpisodeId(param)
+    setRequest({ episodeId: param })
   }, [app.snapshot])
 
-  if (!episodeId) return null
-  return <TranscriptPanel episodeId={episodeId} onClose={() => setEpisodeId(null)} />
+  if (!request) return null
+  return <TranscriptPanel episodeId={request.episodeId} startSec={request.startSec} onClose={() => setRequest(null)} />
 }

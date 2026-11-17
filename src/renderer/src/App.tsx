@@ -10,6 +10,7 @@ import { TranscriptHost } from './components/TranscriptHost'
 import { NoteHost } from './components/NoteHost'
 import { Icon } from './components/Icons'
 import { DiscoverView } from './views/DiscoverView'
+import { SearchView } from './views/SearchView'
 import { LibraryView } from './views/LibraryView'
 import { PodcastView } from './views/PodcastView'
 import { StarredView } from './views/StarredView'
@@ -73,6 +74,8 @@ function Shell(): JSX.Element {
 function ViewRouter(): JSX.Element {
   const { view } = useApp()
   switch (view.name) {
+    case 'search':
+      return <SearchView />
     case 'discover':
       return <DiscoverView />
     case 'library':

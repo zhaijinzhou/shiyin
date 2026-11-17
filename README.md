@@ -11,7 +11,7 @@
 | 版本 | **v0.4.0**（功能版：音频处理——淡入淡出/均衡器/跳过静音；本地语音转写实验批（模型首次使用下载、原生运行时随包）；第三方同步接口预留；发布说明见 `docs/14-发布说明-v0.4.0.md`） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
 | 质量门禁 | `pnpm run check` 全绿：typecheck + 357 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
-| UI 验证 | `pnpm run screenshot` 自动截取 25 张界面截图；另有 14 张打包/安装/便携版/覆盖升级验证截图（共 39 张，见 `screenshots/`） |
+| UI 验证 | `pnpm run screenshot` 自动截取 26 张界面截图；另有 14 张打包/安装/便携版/覆盖升级验证截图（共 40 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 392ms（`pnpm perf`，本机 SSD） |
 | 发布形态 | Windows 免签名内测包 v0.4.0（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`；含原生转写运行时约 22MB，不含语音模型）；签名待确认（Q-019），自动更新推迟（ADR-027） |
 
@@ -77,7 +77,7 @@
 
 ## 尚未实现（后续版本）
 
-本地语音转写（实验批；模型首次使用下载，约 240MB）、全文搜索、说话人分离、自动章节、笔记同步到第三方（Readwise/Notion，接口已预留未联网）、音频片段导出、智能队列（规则引擎）、语音增强、跨平台打包、代码签名、系统媒体控制（SMTC）完整集成等。完整清单与版本归属见 `docs/03-版本范围矩阵.md`。
+本地语音转写（实验批；模型首次使用下载，约 240MB）、说话人分离、自动章节、笔记同步到第三方（Readwise/Notion，接口已预留未联网）、音频片段导出、智能队列（规则引擎）、语音增强、跨平台打包、代码签名、系统媒体控制（SMTC）完整集成等。完整清单与版本归属见 `docs/03-版本范围矩阵.md`。
 
 ## 快速开始
 
@@ -97,7 +97,7 @@ pnpm test:e2e     # E2E 播放冒烟（远程直连：真实 Chromium 解码 + s
 pnpm test:e2e:local # E2E 播放冒烟（本地音频 + Web Audio 图）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
 pnpm check:docs   # 文档一致性（编号/REL/计数）
-pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，11 视图）
+pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，12 视图）
 pnpm manual:check # 生成 G7 手工验收记录模板（环境/制品 SHA256/填写表）
 pnpm asr:poc     # 本地转写 POC（sherpa-onnx + SenseVoice，需本地模型；见 docs/18）
 pnpm asr:poc2    # 长音频转写 POC（Silero VAD 切块 + 句子级时间戳）

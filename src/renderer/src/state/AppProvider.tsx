@@ -11,6 +11,7 @@ import { api, errorText } from '../lib/api'
  */
 
 export type View =
+  | { name: 'search' }
   | { name: 'discover' }
   | { name: 'library' }
   | { name: 'podcast'; podcastId: string }
@@ -96,6 +97,8 @@ function initialView(): View {
     const params = new URLSearchParams(window.location.search)
     const name = params.get('view')
     switch (name) {
+      case 'search':
+        return { name: 'search' }
       case 'discover':
         return { name: 'discover' }
       case 'starred':

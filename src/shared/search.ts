@@ -164,7 +164,8 @@ export function buildSearchResponse(input: SearchInput & { tookMs?: number }): S
         score,
         noteId: note.id,
         episodeId: note.episodeId,
-        podcastId: episode?.podcastId
+        podcastId: episode?.podcastId,
+        positionSec: note.positionSec
       })
       counts.note += 1
     }

@@ -11,6 +11,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { key: 'library', view: { name: 'library' }, icon: 'library', labelKey: 'nav.library' },
+  { key: 'search', view: { name: 'search' }, icon: 'search', labelKey: 'nav.search' },
   { key: 'discover', view: { name: 'discover' }, icon: 'discover', labelKey: 'nav.discover' },
   { key: 'starred', view: { name: 'starred' }, icon: 'star-filled', labelKey: 'nav.starred' },
   { key: 'notes', view: { name: 'notes' }, icon: 'note', labelKey: 'nav.notes' },

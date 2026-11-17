@@ -440,6 +440,8 @@ export interface SearchHit {
   noteId?: string
   /** 字幕命中所在句子的起始秒（点击可跳转）。 */
   cueStart?: number
+  /** 笔记命中位置（秒），用于打开笔记时定位。 */
+  positionSec?: number
 }
 
 export interface SearchResponse {

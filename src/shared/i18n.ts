@@ -607,6 +607,18 @@ const zhCN: Dict = {
   'settings.asrModelCancel': '取消下载',
   'settings.asrModelDownloading': '模型下载中',
   'settings.asrModelError': '模型下载失败',
+  'nav.search': '搜索',
+  'search.subtitle': '搜索节目、单集、笔记与本地字幕（全部在本机完成）',
+  'search.placeholder': '输入关键词…',
+  'search.hint': '输入关键词后按分类展示匹配的节目、单集、笔记与字幕；多关键词用空格分隔。',
+  'search.searching': '搜索中',
+  'search.noResults': '没有找到匹配内容',
+  'search.truncated': '结果较多，仅显示每类前 20 条；请输入更精确的关键词。',
+  'search.jumpToCue': '打开逐字稿并跳转',
+  'search.kind.transcript': '字幕',
+  'search.kind.episode': '单集',
+  'search.kind.note': '笔记',
+  'search.kind.podcast': '节目',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1211,6 +1223,18 @@ const enUS: Dict = {
   'settings.asrModelCancel': 'Cancel download',
   'settings.asrModelDownloading': 'Downloading model',
   'settings.asrModelError': 'Model download failed',
+  'nav.search': 'Search',
+  'search.subtitle': 'Search podcasts, episodes, notes and local transcripts (all on-device)',
+  'search.placeholder': 'Type keywords…',
+  'search.hint': 'Results are grouped by podcasts, episodes, notes and transcripts; separate multiple keywords with spaces.',
+  'search.searching': 'Searching',
+  'search.noResults': 'No matches found',
+  'search.truncated': 'Too many results; showing the first 20 per category. Please refine your keywords.',
+  'search.jumpToCue': 'Open transcript and jump',
+  'search.kind.transcript': 'Transcripts',
+  'search.kind.episode': 'Episodes',
+  'search.kind.note': 'Notes',
+  'search.kind.podcast': 'Podcasts',
   'starred.orphan': 'Show unsubscribed'
 }
 

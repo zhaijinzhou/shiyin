@@ -62,7 +62,7 @@ export function TestBridge(): null {
       currentEpisodeId: () => player.status.episodeId,
       /** 可访问性审计使用：按视图名导航（与深链 ?view= 等价，仅供 ?test=1 测试环境）。 */
       navigate: (view: string): boolean => {
-        const plain = ['discover', 'library', 'starred', 'notes', 'playlists', 'queue', 'history', 'stats', 'downloads', 'settings']
+        const plain = ['search', 'discover', 'library', 'starred', 'notes', 'playlists', 'queue', 'history', 'stats', 'downloads', 'settings']
         if (plain.includes(view)) {
           app.navigate({ name: view } as never)
           return true

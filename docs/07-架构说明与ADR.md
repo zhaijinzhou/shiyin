@@ -252,7 +252,8 @@ graph LR
 - **决策**：不引入外部索引/数据库。`shared/search.ts` 纯函数对内存快照做大小写不敏感子串匹配（多关键词 AND），标题/作者权重高于正文，返回 snippet 与来源 id；`main/search-service.ts` 扫描字幕缓存 `<userData>/data/transcripts/*.json`，按 mtime 取最近 **300** 个文件、结果缓存 30s（转写/导入后调用 `invalidate()`）；每类默认最多 20 条并标记 `truncated`。
 - **理由**：本地优先、零额外索引文件/迁移成本；库规模（数千集）下扫描足够快；字幕缓存本身是可选/可清理数据，搜索不依赖网络。
 - **后果**：超大库（>300 个字幕缓存）只搜最近字幕，UI 需显示截断提示；如需更强能力再评估 SQLite FTS。
-- **验证**：`tests/search-shared.test.ts`（6 用例）与 `tests/search-service.test.ts`（4 用例）；UI 与 E2E 待下一轮。
+- **UI（2026-11-18 完成）**：侧栏新增「搜索」页（`SearchView`），220ms 防抖调用 `search.query`；结果按字幕/单集/笔记/节目分组，展示 snippet 与字幕 cue 时间；点击字幕打开逐字稿并跳到命中时间点（`openTranscript(episodeId, startSec)`），点击笔记打开对应单集笔记并定位，单集播放并打开节目详情；每类 20 条截断提示。
+- **验证**：`tests/search-shared.test.ts`（6 用例）与 `tests/search-service.test.ts`（4 用例）；a11y 12 视图 0 违规；截图 `40-search-fulltext.png`（搜索「产品」→ 字幕 1/单集 2/笔记 2）。
 
 ### ADR-047 原生转写运行时打包：extraResources 携带 sherpa-onnx（不含模型）
 
