@@ -104,6 +104,7 @@ pnpm test:e2e:long # 长音频 E2E（10 分钟本地音频：中点/尾部 seek/
 pnpm test:window # 窗口/多显示器探针（显示器/缩放、位置恢复、屏幕外回退）
 pnpm release:check # 发布一致性（版本/发布说明/SHA256/标签/docs/制品）
 pnpm test:handover # 接管演练（干净 worktree 安装 + 完整 CI；--full 含重打包/迁移）
+pnpm userdata:backup -- --source <userData> --out <dir> # 用户数据备份（恢复见 docs/23）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
 pnpm check:docs   # 文档一致性（编号/REL/计数）
 pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，12 视图）
@@ -222,4 +223,5 @@ MIT（见 `docs/07` 与后续发布的许可声明）。第三方依赖与素材
 - G1 范围签认单（待签）：`docs/21-G1需求基线签认单.md`
 - G7 验收：`docs/15-手工验收清单.md`、`docs/17-G7-逐步验收指令.md`
 - 接管演练：`docs/22-接管演练记录.md`
+- 独立接管与权限移交：`docs/23-独立接管与权限移交清单.md`
 - 质量与门禁：`docs/16-质量与门禁自查.md`

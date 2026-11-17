@@ -45,7 +45,8 @@
     "test:e2e:long": "node scripts/e2e-playback.mjs --long",
     "test:window": "node scripts/window-probe.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "test:handover": "node scripts/handover-check.mjs"
+    "test:handover": "node scripts/handover-check.mjs",
+    "userdata:backup": "node scripts/userdata-backup.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
