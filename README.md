@@ -12,7 +12,7 @@
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
 | 质量门禁 | `pnpm run check` 全绿：typecheck + 289 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
 | UI 验证 | `pnpm run screenshot` 自动截取 25 张界面截图；另有 11 张打包/安装/便携版/覆盖升级验证截图（共 36 张，见 `screenshots/`） |
-| 启动性能 | 实测 spawn→窗口可显示中位数 387ms（`pnpm perf`，本机 SSD） |
+| 启动性能 | 实测 spawn→窗口可显示中位数 392ms（`pnpm perf`，本机 SSD） |
 | 发布形态 | Windows 免签名内测包 v0.3.0（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`）；签名待确认（Q-019），自动更新推迟（ADR-027） |
 
 ## 已实现能力（v0.1.0）
@@ -97,6 +97,7 @@ pnpm test:e2e     # E2E 播放冒烟（真实 Chromium 解码 + seek + 进度落
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
 pnpm check:docs   # 文档一致性（编号/REL/计数）
 pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，11 视图）
+pnpm manual:check # 生成 G7 手工验收记录模板（环境/制品 SHA256/填写表）
 pnpm test:migration # 打包版升级路径（schema v4 数据 → v0.2.0 迁移/备份/幂等）
 pnpm screenshot   # 用隔离数据目录启动并截取 19 张界面截图
 pnpm perf         # 实测冷启动耗时（3 次采样取中位数）

@@ -30,7 +30,8 @@
     "verify:dist": "node scripts/verify-dist.mjs",
     "test:migration": "node scripts/migration-check.mjs",
     "check:docs": "node scripts/check-docs.mjs",
-    "a11y": "node scripts/a11y.mjs"
+    "a11y": "node scripts/a11y.mjs",
+    "manual:check": "node scripts/manual-check.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
