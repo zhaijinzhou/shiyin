@@ -12,6 +12,7 @@ import type { ItunesCatalog } from '../catalog/itunes'
 import type { LibraryStore } from '../store/library-store'
 import { buildOpml, parseOpml } from './opml'
 import { extractItunesId, loadFeedConditional, resolveFeed } from './discover'
+import { buildMigrationOpml, type MigrationParseReport } from './migration'
 import type { FeedConditionalCache } from './conditional-cache'
 import type { ParsedFeed } from './rss'
 import { toEpisode } from './mapper'
@@ -315,6 +316,22 @@ export class FeedService {
       },
       { createdAt: this.now() }
     )
+  }
+
+  /**
+   * 其他客户端迁移（REQ-02-006）：把解析报告中的订阅转成 OPML 复用导入管线；
+   * 返回导入统计 + 原始映射报告（未识别条目在 report.skipped 中，不写入数据）。
+   */
+  async importMigration(report: MigrationParseReport): Promise<{
+    imported: number
+    skipped: number
+    failed: Array<{ title: string; reason: string }>
+    foldersCreated: number
+  }> {
+    if (report.subscriptions.length === 0) {
+      return { imported: 0, skipped: 0, failed: [], foldersCreated: 0 }
+    }
+    return this.importOpml(buildMigrationOpml(report.subscriptions))
   }
 
   async importOpml(xml: string): Promise<{

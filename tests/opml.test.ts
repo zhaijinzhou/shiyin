@@ -38,8 +38,8 @@ describe('parseOpml', () => {
   })
 
   it('空输入返回空结果', () => {
-    expect(parseOpml('')).toEqual({ entries: [], skipped: 0, categories: [] })
-    expect(parseOpml('<not-opml/>')).toEqual({ entries: [], skipped: 0, categories: [] })
+    expect(parseOpml('')).toEqual({ entries: [], skipped: 0, skippedItems: [], categories: [] })
+    expect(parseOpml('<not-opml/>')).toEqual({ entries: [], skipped: 0, skippedItems: [], categories: [] })
   })
 })
 

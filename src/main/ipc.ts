@@ -19,6 +19,7 @@ import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
 import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '@shared/notes'
 import { buildProgressExport } from '@shared/progress-export'
+import { parseMigrationFile } from './feed/migration'
 import { buildShareCardSvg } from '@shared/share-card'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
@@ -630,6 +631,23 @@ export function registerIpcHandlers(context: IpcContext): void {
       return { canceled: false, ...imported }
     }
   )
+  handle(IPC.migrateImport, async () => {
+    const source = await chooseFile(context.getWindow(), {
+      title: '从其他客户端迁移',
+      properties: ['openFile'],
+      filters: [
+        { name: '订阅导出文件', extensions: ['opml', 'xml', 'json'] },
+        { name: '所有文件', extensions: ['*'] }
+      ]
+    })
+    if (!source) return { canceled: true }
+    const content = readFileSync(source, 'utf8')
+    const report = parseMigrationFile(content)
+    const result = await context.feeds.importMigration(report)
+    if (result.imported > 0) afterWrite()
+    return { canceled: false, report, ...result }
+  })
+
   handle<undefined, { canceled: boolean; path?: string }>(IPC.exportLibrary, async () => {
     const target = await saveAs(context.getWindow(), {
       title: '导出数据备份',

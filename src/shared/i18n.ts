@@ -536,6 +536,19 @@ const zhCN: Dict = {
   'discover.filterActiveNote': '已按本地条件过滤',
   'discover.filterClear': '清除筛选',
   'discover.filterEmpty': '没有符合筛选条件的节目',
+  'settings.migrateImport': '从其他客户端迁移',
+  'migration.title': '迁移报告',
+  'migration.detected': '识别为 {format}',
+  'migration.recognized': '识别出 {n} 条订阅',
+  'migration.imported': '已导入 {n}',
+  'migration.alreadySubscribed': '已订阅跳过 {n}',
+  'migration.failed': '失败 {n}',
+  'migration.folders': '新建分组 {n}',
+  'migration.failedTitle': '导入失败条目',
+  'migration.skippedTitle': '未能识别的条目',
+  'migration.notWritten': '以上条目未被写入，不会产生错误数据。',
+  'migration.unknownFields': '未映射字段：{fields}',
+  'toast.migrated': '已从其他客户端导入 {n} 个订阅',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1069,6 +1082,19 @@ const enUS: Dict = {
   'discover.filterActiveNote': 'filtered locally',
   'discover.filterClear': 'Clear filters',
   'discover.filterEmpty': 'No shows match the filters',
+  'settings.migrateImport': 'Migrate from another app',
+  'migration.title': 'Migration report',
+  'migration.detected': 'Detected {format}',
+  'migration.recognized': '{n} subscriptions recognized',
+  'migration.imported': 'Imported {n}',
+  'migration.alreadySubscribed': 'Skipped (already subscribed) {n}',
+  'migration.failed': 'Failed {n}',
+  'migration.folders': 'Folders created {n}',
+  'migration.failedTitle': 'Failed entries',
+  'migration.skippedTitle': 'Unrecognized entries',
+  'migration.notWritten': 'These entries were not written; no bad data is created.',
+  'migration.unknownFields': 'Unmapped fields: {fields}',
+  'toast.migrated': 'Imported {n} subscriptions from another app',
   'starred.orphan': 'Show unsubscribed'
 }
 

@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-035 客户端迁移：格式嗅探 + 逐项映射报告 + 复用 OPML 导入管线
+
+- **背景**：REQ-02-006 要求识别 Pocket Casts / 小宇宙 / Apple / AntennaPod 的导出并逐项报告映射；其中前三者的公开导出实际都是 OPML，Apple Podcasts 无官方订阅导出格式。
+- **决策**：`main/feed/migration.ts` 提供 `detectMigrationFormat`（OPML/JSON/未知）与 `parseMigrationFile`（OPML 或 JSON 数组/`podcasts` 包装 → 映射报告：订阅、跳过原因、未映射字段）；迁移结果通过 `buildMigrationOpml` 转回标准 OPML 并调用既有 `importOpml`，从而复用分组创建、去重与逐条失败报告，不新增第二套订阅写入路径；未知格式只返回报告，不写库。
+- **后果**：迁移只保证「订阅 + 分组」映射（进度/笔记等字段依赖源格式，未承诺）；Apple Podcasts 用户会看到明确的不支持原因；报告在设置页对话框中展示。
+- **验证**：`tests/migration.test.ts`（7 用例：OPML 嵌套/重复/缺 feed、Pocket Casts category、JSON 两种包装与缺 feed、未知格式、损坏 JSON、格式嗅探、OPML round-trip 与转义）。
+
 ### ADR-034 多目录聚合：并行检索 + 去重合并 + 单目录失败降级
 
 - **背景**：REQ-01-002 要求同时查询多个公开目录并去重合并，单目录不可用时仍返回其它目录结果；当前 `ItunesCatalog.search` 的 auto 模式是「中国无结果再查美国」的串行回退，不是聚合且无来源标注。
@@ -492,6 +499,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.26 | 新增 ADR-035（客户端迁移：格式嗅探 + 逐项映射报告 + 复用 OPML 导入管线）与 `main/feed/migration` |
 | 2026-11-18 | v1.25 | 新增 ADR-034（多目录聚合：并行检索 + 去重合并 + 单目录失败降级）与 `shared/catalog-merge` |
 | 2026-11-18 | v1.24 | 新增 ADR-033（系统媒体控制：纯函数元数据 + Media Session playbackState）与 `shared/media-session` |
 | 2026-11-18 | v1.23 | 新增 ADR-032（目录筛选：客户端安全过滤，未知字段不参与）与 `shared/catalog-filter` |

@@ -19,6 +19,8 @@ export interface OpmlParseResult {
   entries: OpmlEntry[]
   /** 无法识别或缺少 xmlUrl 的 outline 数量。 */
   skipped: number
+  /** 跳过条目明细（REQ-02-006 迁移报告用）。 */
+  skippedItems: Array<{ title: string; reason: string }>
   /** 解析到的分组路径集合（外→内），用于导入时预建分组。 */
   categories: string[][]
 }
@@ -45,20 +47,21 @@ interface OutlineNode {
 
 export function parseOpml(xml: string): OpmlParseResult {
   const trimmed = (xml ?? '').replace(/^\uFEFF/, '').trim()
-  if (!trimmed) return { entries: [], skipped: 0, categories: [] }
+  if (!trimmed) return { entries: [], skipped: 0, skippedItems: [], categories: [] }
   let root: unknown
   try {
     root = parser.parse(trimmed)
   } catch {
-    return { entries: [], skipped: 0, categories: [] }
+    return { entries: [], skipped: 0, skippedItems: [], categories: [] }
   }
   const body = isNode(root) && isNode(root.opml) && isNode(root.opml.body) ? root.opml.body : null
-  if (!body) return { entries: [], skipped: 0, categories: [] }
+  if (!body) return { entries: [], skipped: 0, skippedItems: [], categories: [] }
 
   const entries: OpmlEntry[] = []
   const categories: string[][] = []
   const categoryKeys = new Set<string>()
   let skipped = 0
+  const skippedItems: Array<{ title: string; reason: string }> = []
   const seen = new Set<string>()
 
   const rememberCategory = (path: string[]): void => {
@@ -89,6 +92,10 @@ export function parseOpml(xml: string): OpmlParseResult {
         })
       } else {
         skipped += 1
+        skippedItems.push({
+          title: label || feedUrl || '(未命名 outline)',
+          reason: seen.has(feedUrl) ? '重复条目（同一 feed 已出现）' : 'feed 地址不是有效的 http(s) URL'
+        })
       }
     }
     const children = node.outline === undefined ? [] : Array.isArray(node.outline) ? node.outline : [node.outline]
@@ -101,7 +108,7 @@ export function parseOpml(xml: string): OpmlParseResult {
   for (const outline of outlines) {
     if (isNode(outline)) walk(outline as OutlineNode, [])
   }
-  return { entries, skipped, categories }
+  return { entries, skipped, skippedItems, categories }
 }
 
 function escapeXml(value: string): string {

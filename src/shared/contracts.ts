@@ -405,6 +405,35 @@ export interface CatalogGenreCounts {
   sampleLimit: number
 }
 
+/* ------------------------------------------------------------------ */
+/* 其他客户端迁移（REQ-02-006）                                        */
+/* ------------------------------------------------------------------ */
+
+export type MigrationFormat = 'opml' | 'json' | 'unknown'
+
+export interface MigrationSubscription {
+  title: string
+  feedUrl: string
+  category: string
+}
+
+export interface MigrationReport {
+  format: MigrationFormat
+  detectedBy: string
+  subscriptions: MigrationSubscription[]
+  skipped: Array<{ title: string; reason: string }>
+  unknownFields: string[]
+}
+
+export interface MigrationImportResult {
+  canceled: boolean
+  report?: MigrationReport
+  imported?: number
+  skipped?: number
+  failed?: Array<{ title: string; reason: string }>
+  foldersCreated?: number
+}
+
 export interface CatalogSearchResult {
   /** 本次结果实际命中的目录来源（REQ-01-002）。 */
   sources?: string[]
@@ -678,6 +707,8 @@ export interface ShiYinApi {
     }>
     exportLibrary(): Promise<{ canceled: boolean; path?: string }>
     /** 进度 JSON 导出（REQ-12-003 / D-055）：只含进度/历史，来源缺失标注。 */
+    /** 从其他客户端导入（REQ-02-006）：文件选择 + 格式识别 + 逐项映射报告。 */
+    migrateImport(): Promise<MigrationImportResult>
     exportProgress(input: { podcastId?: string | null }): Promise<{
       canceled: boolean
       path?: string
@@ -790,6 +821,7 @@ export const IPC = {
   importOpml: 'shiyin:data:import-opml',
   exportLibrary: 'shiyin:data:export-library',
   exportProgress: 'shiyin:data:export-progress',
+  migrateImport: 'shiyin:data:migrate-import',
   clearTraces: 'shiyin:data:clear-traces',
   appVersion: 'shiyin:app:version',
   openExternal: 'shiyin:app:open-external',

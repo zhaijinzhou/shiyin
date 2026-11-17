@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Density, Locale, ThemeMode } from '@shared/contracts'
+import type { MigrationImportResult, Density, Locale, ThemeMode } from '@shared/contracts'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api } from '../lib/api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { MigrationDialog } from '../components/MigrationDialog'
 import { TracesDialog } from '../components/TracesDialog'
 import { Icon } from '../components/Icons'
 
@@ -30,6 +31,7 @@ export function SettingsView(): JSX.Element {
     }
   }, [])
   const [confirmReset, setConfirmReset] = useState(false)
+  const [migrationResult, setMigrationResult] = useState<MigrationImportResult | null>(null)
 
   const update = async (patch: Record<string, unknown>): Promise<void> => {
     await app.runTask(() => api.settings.update(patch as never), { silentError: true })
@@ -50,6 +52,13 @@ export function SettingsView(): JSX.Element {
   const exportLibrary = async (): Promise<void> => {
     const result = await app.runTask(() => api.data.exportLibrary(), { silentError: true })
     if (result && !result.canceled && result.path) app.toast('success', t('toast.exported', { path: result.path }))
+  }
+
+  const migrateImport = async (): Promise<void> => {
+    const result = await app.runTask(() => api.data.migrateImport(), { silentError: true })
+    if (!result || result.canceled) return
+    setMigrationResult(result)
+    if ((result.imported ?? 0) > 0) app.toast('success', t('toast.migrated', { n: result.imported ?? 0 }))
   }
 
   const exportProgress = async (): Promise<void> => {
@@ -315,6 +324,9 @@ export function SettingsView(): JSX.Element {
               <button className="ghost-button" onClick={() => void exportProgress()}>
                 {t('settings.exportProgress')}
               </button>
+              <button className="ghost-button" onClick={() => void migrateImport()}>
+                {t('settings.migrateImport')}
+              </button>
               <button className="ghost-button" onClick={() => setConfirmTraces(true)}>
                 {t('settings.clearTraces')}
               </button>
@@ -360,6 +372,8 @@ export function SettingsView(): JSX.Element {
           </Section>
         </div>
       </div>
+
+      {migrationResult ? <MigrationDialog result={migrationResult} onClose={() => setMigrationResult(null)} /> : null}
 
       <TracesDialog open={confirmTraces} onClose={() => setConfirmTraces(false)} />
 
