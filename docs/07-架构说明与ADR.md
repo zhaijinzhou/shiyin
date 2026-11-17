@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-039 长音频转写分块：Silero VAD + 0.3s padding + 句子级 cue 合并
+
+- **背景**：REQ-06-001/06-002 需要把 30–120 分钟播客转成带时间戳的逐句字幕；整段送入 SenseVoice 会带来内存/延迟尖峰，且无句边界。
+- **决策（POC2）**：用 Silero VAD 切出语音段（阈值 0.5、minSilence 0.6s、maxSpeech 20s），每段前后补 **0.3s** 音频（防止 VAD 起点晚于语音起始而丢音素）；每段单独识别，token 时间戳加段偏移；`shared/asr.ts#tokensToCues` 按标点（。！？；，、.）断句并按最大时长/字符数兜底，`mergeChunkCues` 合并重叠/去重并修正非重叠时间轴。
+- **验证**：32.1s 中文合成音频 → VAD 6 段 → 10 句字幕，时间轴有序且在时长内；VAD 162ms + 识别 809ms（RTF 0.03，POC 合成语音）；padding 0.3s 相比 0.2s 明显减少句首丢字。详见 `docs/18`。
+- **后果**：句子单元可直接复用现有字幕面板/高亮/导出；长音频可按段增量处理与进度上报；剩余风险为同音字/专名错误（POC 中「拾音→时音」「成带→承待」）与真实播客语速/重叠人声下的分段质量，需后续真实样本验证。
+
 ### ADR-038 本地转写技术选型：sherpa-onnx + SenseVoice（POC）
 
 - **背景**：REQ-06-001 本地语音转写属实验批；产品负责人要求参考 DSH `@deepseek-ai/dsh-experimental-voice-input-bundle` 的本地语音实现。
@@ -521,6 +528,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.30 | 新增 ADR-039（长音频转写分块：Silero VAD + padding + 句子 cue 合并）与 `shared/asr` |
 | 2026-11-18 | v1.29 | 新增 ADR-038（本地转写：sherpa-onnx + SenseVoice POC）与 `scripts/asr-poc.mjs` |
 | 2026-11-18 | v1.28 | 新增 ADR-037（智能续播：纯函数选择 + 可选开关 + 明确停止语义）与 `shared/auto-continue` |
 | 2026-11-18 | v1.27 | 新增 ADR-036（存储明细：以磁盘实际文件为准 + 逐项删除）与 `main/download/storage` |

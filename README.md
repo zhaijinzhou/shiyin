@@ -10,7 +10,7 @@
 |---|---|
 | 版本 | **v0.3.1**（补丁版：可访问性/对比度修复；功能同 v0.3.0：多目录聚合/筛选、智能续播、SMTC、离线封面缓存、存储明细、客户端迁移、笔记/统计/分享卡片等；发布说明见 `docs/14-发布说明-v0.3.1.md`） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
-| 质量门禁 | `pnpm run check` 全绿：typecheck + 289 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
+| 质量门禁 | `pnpm run check` 全绿：typecheck + 295 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
 | UI 验证 | `pnpm run screenshot` 自动截取 25 张界面截图；另有 14 张打包/安装/便携版/覆盖升级验证截图（共 39 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 392ms（`pnpm perf`，本机 SSD） |
 | 发布形态 | Windows 免签名内测包 v0.3.1（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`）；签名待确认（Q-019），自动更新推迟（ADR-027） |
@@ -89,7 +89,7 @@ pnpm dev          # 开发模式（热更新）
 pnpm run check    # 类型检查 + 测试 + 构建（提交前必须全绿）
 pnpm build        # 产出 out/
 pnpm start        # 预览构建产物
-pnpm test         # 仅跑测试（289 个用例；网络冒烟默认跳过）
+pnpm test         # 仅跑测试（295 个用例；网络冒烟默认跳过）
 # 完整门禁（typecheck + 测试 + 构建 + E2E）
 pnpm run ci
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
@@ -99,6 +99,7 @@ pnpm check:docs   # 文档一致性（编号/REL/计数）
 pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，11 视图）
 pnpm manual:check # 生成 G7 手工验收记录模板（环境/制品 SHA256/填写表）
 pnpm asr:poc     # 本地转写 POC（sherpa-onnx + SenseVoice，需本地模型；见 docs/18）
+pnpm asr:poc2    # 长音频转写 POC（Silero VAD 切块 + 句子级时间戳）
 pnpm test:migration # 打包版升级路径（schema v4 数据 → v0.2.0 迁移/备份/幂等）
 pnpm screenshot   # 用隔离数据目录启动并截取 19 张界面截图
 pnpm perf         # 实测冷启动耗时（3 次采样取中位数）
