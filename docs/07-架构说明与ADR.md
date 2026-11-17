@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-048 全文搜索：内存扫描 + 字幕缓存上限，不建外部索引
+
+- **背景**：REQ-06-005 要求跨单集/跨库全文搜索，范围包括节目、单集、笔记与字幕（逐字稿）。
+- **决策**：不引入外部索引/数据库。`shared/search.ts` 纯函数对内存快照做大小写不敏感子串匹配（多关键词 AND），标题/作者权重高于正文，返回 snippet 与来源 id；`main/search-service.ts` 扫描字幕缓存 `<userData>/data/transcripts/*.json`，按 mtime 取最近 **300** 个文件、结果缓存 30s（转写/导入后调用 `invalidate()`）；每类默认最多 20 条并标记 `truncated`。
+- **理由**：本地优先、零额外索引文件/迁移成本；库规模（数千集）下扫描足够快；字幕缓存本身是可选/可清理数据，搜索不依赖网络。
+- **后果**：超大库（>300 个字幕缓存）只搜最近字幕，UI 需显示截断提示；如需更强能力再评估 SQLite FTS。
+- **验证**：`tests/search-shared.test.ts`（6 用例）与 `tests/search-service.test.ts`（4 用例）；UI 与 E2E 待下一轮。
+
 ### ADR-047 原生转写运行时打包：extraResources 携带 sherpa-onnx（不含模型）
 
 - **问题**：`sherpa-onnx-node` 是原生模块（`.node` + `onnxruntime.dll` 等），pnpm 符号链接结构下作为 production dependency 交给 electron-builder 不可靠；直接放入 asar 也会因原生模块无法从 asar 加载而失败。
@@ -596,6 +604,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.39 | 新增 ADR-048（全文搜索：内存扫描 + 字幕缓存上限）与 `shared/search`、`main/search-service` |
 | 2026-11-18 | v1.38 | 新增 ADR-047（原生转写运行时 extraResources 打包，不含模型）与 `prepare-sherpa-resources`/`dist-asr-selftest` |
 | 2026-11-18 | v1.37 | 新增 ADR-046（语音模型首次使用下载 + SHA256 校验 + 原子落盘）与 `main/transcribe/model-download` |
 | 2026-11-18 | v1.36 | 新增 ADR-045（本地转写流水线：渲染层解码 → 分块 PCM → 主进程 VAD+识别 → 字幕缓存）与 `main/transcribe/service`、`shared/asr` |

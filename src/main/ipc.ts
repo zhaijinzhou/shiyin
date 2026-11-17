@@ -22,6 +22,7 @@ import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { parseMigrationFile } from './feed/migration'
 import type { NoteSyncService } from './notes/sync'
+import type { SearchService } from './search-service'
 import type { AsrManager } from './transcribe/manager'
 import type { AsrModelDownloader } from './transcribe/model-download'
 import { buildShareCardSvg } from '@shared/share-card'
@@ -75,6 +76,8 @@ export interface IpcContext {
   noteSync: NoteSyncService
   /** 本地转写（实验批）。 */
   asr: { manager: AsrManager; downloader: AsrModelDownloader }
+  /** 全文搜索（REQ-06-005）。 */
+  search: SearchService
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -400,6 +403,11 @@ export function registerIpcHandlers(context: IpcContext): void {
     renameSync(`${target}.tmp`, target)
     return { canceled: false, path: target }
   })
+
+  /* ---------------- 全文搜索（REQ-06-005） ---------------- */
+  handle(IPC.searchQuery, async (input: { query: string; limitPerKind?: number }) =>
+    context.search.query({ query: input?.query ?? '', limitPerKind: input?.limitPerKind })
+  )
 
   /* ---------------- 本地转写（REQ-06-001/06-002，实验批） ---------------- */
   handle(IPC.asrStatus, async () => context.asr.manager.status())

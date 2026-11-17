@@ -13,6 +13,7 @@ import { TraceService } from './traces'
 import { CoverCache } from './cover-cache'
 import { NoteSyncService } from './notes/sync'
 import { AsrManager } from './transcribe/manager'
+import { SearchService } from './search-service'
 import { AsrModelDownloader } from './transcribe/model-download'
 import { SherpaStreamingRecognizer, SherpaStreamingVad, getAsrStatus, resolveAsrModelPaths } from './transcribe/sherpa'
 import { TranscriptionSession } from './transcribe/streaming'
@@ -65,6 +66,7 @@ let coverCache: CoverCache
 let noteSync: NoteSyncService
 let asrManager: AsrManager
 let asrModelDownloader: AsrModelDownloader
+let searchService: SearchService
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -210,6 +212,7 @@ async function bootstrap(): Promise<void> {
   noteSync = new NoteSyncService()
   const asrUserData = userData
   const asrStatus = (): ReturnType<typeof getAsrStatus> => getAsrStatus({ userData: asrUserData })
+  searchService = new SearchService({ store, transcriptCacheDir: transcripts.cacheDir })
   const asrModelDir = join(asrUserData, 'models', 'sensevoice')
   asrModelDownloader = new AsrModelDownloader({
     modelDir: asrModelDir,
@@ -229,7 +232,11 @@ async function bootstrap(): Promise<void> {
         recognizer: new SherpaStreamingRecognizer(paths)
       })
     },
-    saveTranscript: (episodeId, cues) => transcripts.saveLocal(episodeId, cues)
+    saveTranscript: (episodeId, cues) => {
+      const count = transcripts.saveLocal(episodeId, cues)
+      searchService.invalidate()
+      return count
+    }
   })
   manifest = new DownloadManifest(join(userData, 'data', 'download-manifest.json'))
   manifest.pruneMissing()
@@ -341,7 +348,8 @@ async function bootstrap(): Promise<void> {
     traces: () => traces,
     covers: coverCache,
     noteSync,
-    asr: { manager: asrManager, downloader: asrModelDownloader }
+    asr: { manager: asrManager, downloader: asrModelDownloader },
+    search: searchService
   })
 
   applyRetention()

@@ -89,6 +89,9 @@ const api: ShiYinApi = {
   covers: {
     resolve: (input) => invoke(IPC.coversResolve, input)
   },
+  search: {
+    query: (input) => invoke(IPC.searchQuery, input)
+  },
   asr: {
     status: () => invoke(IPC.asrStatus),
     start: (input) => invoke(IPC.asrStart, input),

@@ -423,6 +423,34 @@ export interface CatalogGenreCounts {
 }
 
 /* ------------------------------------------------------------------ */
+/* 全文搜索（REQ-06-005）                                              */
+/* ------------------------------------------------------------------ */
+
+export type SearchHitKind = 'episode' | 'podcast' | 'note' | 'transcript'
+
+export interface SearchHit {
+  kind: SearchHitKind
+  id: string
+  title: string
+  subtitle: string
+  snippet: string
+  score: number
+  episodeId?: string
+  podcastId?: string
+  noteId?: string
+  /** 字幕命中所在句子的起始秒（点击可跳转）。 */
+  cueStart?: number
+}
+
+export interface SearchResponse {
+  query: string
+  hits: SearchHit[]
+  counts: Record<SearchHitKind, number>
+  truncated: boolean
+  tookMs: number
+}
+
+/* ------------------------------------------------------------------ */
 /* 本地转写（REQ-06-001/06-002，实验批）                                */
 /* ------------------------------------------------------------------ */
 
@@ -779,6 +807,10 @@ export interface ShiYinApi {
     /** 生成分享卡片图片（SVG，REQ-07-008）。 */
     exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
+  /** 全文搜索（REQ-06-005）：本地检索节目/单集/笔记/字幕，不联网。 */
+  search: {
+    query(input: { query: string; limitPerKind?: number }): Promise<SearchResponse>
+  }
   /** 本地转写（REQ-06-001/06-002，实验批）：模型/原生可用性。 */
   asr: {
     status(): Promise<AsrStatus>
@@ -965,6 +997,7 @@ export const IPC = {
   coversResolve: 'shiyin:covers:resolve',
   noteSyncProviders: 'shiyin:note-sync:providers',
   asrStatus: 'shiyin:asr:status',
+  searchQuery: 'shiyin:search:query',
   asrStart: 'shiyin:asr:start',
   asrPush: 'shiyin:asr:push',
   asrFinish: 'shiyin:asr:finish',
