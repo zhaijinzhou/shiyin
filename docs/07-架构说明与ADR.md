@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-034 多目录聚合：并行检索 + 去重合并 + 单目录失败降级
+
+- **背景**：REQ-01-002 要求同时查询多个公开目录并去重合并，单目录不可用时仍返回其它目录结果；当前 `ItunesCatalog.search` 的 auto 模式是「中国无结果再查美国」的串行回退，不是聚合且无来源标注。
+- **决策**：`shared/catalog-merge.ts` 提供纯函数 `mergeCatalogResults`（feedUrl 优先去重、来源优先级保留首次出现、合并 `sources` 标注）；`ItunesCatalog.search` 在 auto 模式下用 `Promise.allSettled` 并行查询 `itunes-cn`/`itunes-us`，仅失败来源记入 `failedSources`（全部失败才抛错）；`CatalogPodcast`/`CatalogSearchResult` 增加可选 `sources`/`failedSources` 字段，卡片显示来源 chip。
+- **后果**：中文优先展示但美国目录的独有结果也会并入；每个条目可能标注多个来源；为将来接入 Podcast Index 等第三目录保留同一合并路径（新增 provider 即可）。
+- **验证**：`tests/catalog-merge.test.ts`（5 用例：顺序/去重合并来源/去重键/单目录可用/limit 与空）；`tests/itunes.test.ts` 新增 2 用例（美国目录网络失败仍返回中国结果并标注 failedSources；显式国家只查该目录）；`screenshots/02-discover.png`。
+
 ### ADR-033 系统媒体控制：纯函数元数据 + 渲染层 Media Session
 
 - **背景**：REQ-03-014 要求系统媒体面板显示标题/封面/进度并可控制播放；Electron 无跨平台 SMTC API，Windows 上由 Chromium 的 Media Session 映射。此前元数据构造内联在 PlayerProvider，`playbackState` 未同步（SMTC 可能显示错误状态）。
@@ -485,6 +492,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.25 | 新增 ADR-034（多目录聚合：并行检索 + 去重合并 + 单目录失败降级）与 `shared/catalog-merge` |
 | 2026-11-18 | v1.24 | 新增 ADR-033（系统媒体控制：纯函数元数据 + Media Session playbackState）与 `shared/media-session` |
 | 2026-11-18 | v1.23 | 新增 ADR-032（目录筛选：客户端安全过滤，未知字段不参与）与 `shared/catalog-filter` |
 | 2026-11-18 | v1.22 | 新增 ADR-031（抓取条件请求与失败退避）与 `feed/conditional-cache` |

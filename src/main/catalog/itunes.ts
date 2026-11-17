@@ -6,6 +6,7 @@ import type {
   CatalogSearchResult
 } from '@shared/contracts'
 import { PODCAST_GENRES, findGenre } from '@shared/genres'
+import { mergeCatalogResults } from '@shared/catalog-merge'
 import { AppError } from '../lib/errors'
 import { fetchJson } from '../lib/http'
 
@@ -21,6 +22,7 @@ import { fetchJson } from '../lib/http'
  */
 
 const SEARCH_ENDPOINT = 'https://itunes.apple.com/search'
+const sourceOf = (country: 'cn' | 'us'): string => `itunes-${country}`
 const LOOKUP_ENDPOINT = 'https://itunes.apple.com/lookup'
 const CACHE_TTL_MS = 5 * 60 * 1000
 const GENRE_COUNT_TTL_MS = 6 * 60 * 60 * 1000
@@ -81,13 +83,33 @@ export class ItunesCatalog {
     if (!term) return { items: [], usedCountry: query.country === 'us' ? 'us' : 'cn', total: 0 }
     const limit = clampLimit(query.limit)
     const country = query.country ?? 'auto'
-    if (country === 'auto') {
-      const cnResult = await this.searchInCountry(term, 'cn', limit)
-      if (cnResult.items.length > 0) return cnResult
-      const usResult = await this.searchInCountry(term, 'us', limit)
-      return { ...usResult }
+    if (country !== 'auto') return this.searchInCountry(term, country, limit)
+    // 多目录聚合（REQ-01-002）：并行查询 Apple 中国/美国，去重合并并标注来源；
+    // 单个目录失败只记录 failedSources，不影响可用目录（AC：单目录可用仍返回结果）。
+    const settled = await Promise.allSettled([
+      this.searchInCountry(term, 'cn', limit),
+      this.searchInCountry(term, 'us', limit)
+    ])
+    const groups: Array<{ source: string; items: CatalogPodcast[] }> = []
+    const failedSources: string[] = []
+    const labels: Array<'cn' | 'us'> = ['cn', 'us']
+    settled.forEach((outcome, index) => {
+      const label = sourceOf(labels[index])
+      if (outcome.status === 'fulfilled') groups.push({ source: label, items: outcome.value.items })
+      else failedSources.push(label)
+    })
+    if (groups.length === 0) throw new AppError('network', '所有目录均不可用')
+    const merged = mergeCatalogResults(groups, limit)
+    const usedCountry: 'cn' | 'us' = merged.items.some((item) => (item.sources ?? []).includes(sourceOf('cn')))
+      ? 'cn'
+      : 'us'
+    return {
+      items: merged.items,
+      usedCountry,
+      total: merged.items.length,
+      sources: merged.sources,
+      failedSources
     }
-    return this.searchInCountry(term, country, limit)
   }
 
   /** 分类浏览（REQ-01-003）：用分类关键词在目录里检索并去重合并。 */
@@ -99,11 +121,20 @@ export class ItunesCatalog {
     const country = query.country ?? 'auto'
     const zhResult = await this.collect(genre.zhTerms, 'cn', perTerm, limit)
     if (zhResult.items.length >= Math.min(limit, 12) || country === 'cn') {
-      return { ...zhResult, usedCountry: 'cn' }
+      return { ...zhResult, usedCountry: 'cn', sources: [sourceOf('cn')] }
     }
     const usResult = await this.collect(genre.enTerms, 'us', perTerm, limit)
     const items = dedupe([...zhResult.items, ...usResult.items]).slice(0, limit)
-    return { items, usedCountry: items.length > zhResult.items.length ? 'us' : 'cn', total: items.length }
+    const sources: string[] = []
+    if (zhResult.items.length > 0) sources.push(sourceOf('cn'))
+    if (usResult.items.length > 0) sources.push(sourceOf('us'))
+    return {
+      items,
+      usedCountry: items.length > zhResult.items.length ? 'us' : 'cn',
+      total: items.length,
+      sources,
+      failedSources: []
+    }
   }
 
   async lookup(itunesId: string): Promise<CatalogPodcast | null> {
@@ -210,8 +241,18 @@ export class ItunesCatalog {
       timeoutMs: 15_000,
       retries: 1
     })
-    const items = dedupe((data.results ?? []).map(mapResult)).slice(0, limit)
-    const value: CatalogSearchResult = { items, usedCountry: country, total: items.length }
+    const source = sourceOf(country)
+    const items = dedupe((data.results ?? []).map(mapResult)).slice(0, limit).map((item) => ({
+      ...item,
+      sources: [source]
+    }))
+    const value: CatalogSearchResult = {
+      items,
+      usedCountry: country,
+      total: items.length,
+      sources: [source],
+      failedSources: []
+    }
     this.cache.set(cacheKey, { expiresAt: this.now() + CACHE_TTL_MS, value })
     return value
   }

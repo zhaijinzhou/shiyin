@@ -178,3 +178,42 @@ describe('ItunesCatalog.genreCounts（REQ-01-003 分类数量）', () => {
     expect(values.filter((value) => value === 42)).toHaveLength(15)
   })
 })
+
+describe('ItunesCatalog 多目录聚合（REQ-01-002）', () => {
+  it('一个目录失败时返回可用目录结果并标注 failedSources', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        const url = String(input)
+        if (url.includes('country=us')) {
+          throw new Error('network down')
+        }
+        const payload = { resultCount: 1, results: [RAW] }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          url,
+          headers: new Headers({ 'content-type': 'application/json', 'content-length': '10' }),
+          body: null,
+          arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(payload)).buffer
+        } as unknown as Response
+      })
+    )
+    const catalog = new ItunesCatalog({ now: () => 1000 })
+    const result = await catalog.search({ term: '科技', country: 'auto', limit: 10 })
+    expect(result.items.length).toBeGreaterThan(0)
+    expect(result.items[0].sources).toEqual(['itunes-cn'])
+    expect(result.sources).toEqual(['itunes-cn'])
+    expect(result.failedSources).toEqual(['itunes-us'])
+  })
+
+  it('显式国家时只查询该目录并标注来源', async () => {
+    mockFetchSequence([{ resultCount: 1, results: [RAW] }])
+    const catalog = new ItunesCatalog({ now: () => 1000 })
+    const result = await catalog.search({ term: 'technology', country: 'us', limit: 5 })
+    expect(result.sources).toEqual(['itunes-us'])
+    expect(result.items[0].sources).toEqual(['itunes-us'])
+    expect(result.failedSources).toEqual([])
+  })
+})

@@ -386,6 +386,8 @@ export interface CatalogPodcast {
   lastReleaseAt: number
   explicit: boolean
   country: string
+  /** 命中来源（多目录聚合，REQ-01-002），如 ['itunes-cn']。 */
+  sources?: string[]
 }
 
 export interface CatalogSearchQuery {
@@ -404,6 +406,10 @@ export interface CatalogGenreCounts {
 }
 
 export interface CatalogSearchResult {
+  /** 本次结果实际命中的目录来源（REQ-01-002）。 */
+  sources?: string[]
+  /** 检索失败/不可用的目录来源（单目录失败不阻塞整体）。 */
+  failedSources?: string[]
   items: CatalogPodcast[]
   /** 实际使用的地区，便于界面提示「已回退到英文库」。 */
   usedCountry: 'cn' | 'us'

@@ -66,6 +66,11 @@ export function CatalogCard({
               </span>
             ))}
             {item.trackCount > 0 ? <span className="meta-text">{t('podcast.episodeCount', { n: item.trackCount })}</span> : null}
+            {(item.sources ?? []).slice(0, 2).map((source) => (
+              <span key={source} className="chip chip-static catalog-source">
+                {t(`catalog.source.${source}`)}
+              </span>
+            ))}
           </div>
         </div>
       </button>
