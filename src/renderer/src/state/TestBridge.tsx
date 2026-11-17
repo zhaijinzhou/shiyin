@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { api } from '../lib/api'
+import { audioSrcFor } from '@shared/media'
+import { transcribeEpisode } from '../lib/transcribe-audio'
 import { useApp } from './AppProvider'
 import { usePlayer } from './PlayerProvider'
 
@@ -42,6 +44,22 @@ export function TestBridge(): null {
       reloadSnapshot: () => api.getSnapshot(),
       /** E2E：临时修改设置（如均衡器预设），用于验证播放不中断。 */
       setSettings: (patch: Record<string, unknown>) => api.settings.update(patch as never),
+      /** E2E：对当前已下载单集执行本地转写（真实模型）。 */
+      transcribeCurrent: () => {
+        const episode = app.snapshot?.episodes.find((item) => item.download.state === 'done' && item.download.filePath)
+        if (!episode) throw new Error('没有已下载单集')
+        return transcribeEpisode({ episodeId: episode.id, url: audioSrcFor(episode) })
+      },
+      /** E2E：读取字幕缓存的 cue 数（无字幕返回 0）。 */
+      transcriptCueCount: async (episodeId: string) => {
+        try {
+          const result = await api.transcripts.load({ episodeId })
+          return result.cues.length
+        } catch {
+          return 0
+        }
+      },
+      currentEpisodeId: () => player.status.episodeId,
       /** 可访问性审计使用：按视图名导航（与深链 ?view= 等价，仅供 ?test=1 测试环境）。 */
       navigate: (view: string): boolean => {
         const plain = ['discover', 'library', 'starred', 'notes', 'playlists', 'queue', 'history', 'stats', 'downloads', 'settings']

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { findActiveCueIndex } from '@shared/transcript'
 import type { TranscriptResult } from '@shared/contracts'
-import { formatDuration } from '@shared/media'
+import { audioSrcFor, formatDuration } from '@shared/media'
+import type { AsrStatus } from '@shared/contracts'
 import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api, errorText } from '../lib/api'
+import { transcribeEpisode } from '../lib/transcribe-audio'
 import { Icon } from './Icons'
 
 /** 打开逐字稿面板的全局事件（单集行 / 测试钩子 / 深链均可触发）。 */
@@ -29,6 +31,10 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [autoFollow, setAutoFollow] = useState(true)
+  const [asrStatus, setAsrStatus] = useState<AsrStatus | null>(null)
+  const [transcribing, setTranscribing] = useState(false)
+  const [asrPercent, setAsrPercent] = useState(0)
+  const [asrError, setAsrError] = useState<string | null>(null)
   /** 截图/调试：?cue=<秒> 指定高亮位置（无播放时也显示跟随效果）。 */
   const forcedCue = (() => {
     const raw = new URLSearchParams(window.location.search).get('cue')
@@ -53,6 +59,13 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
   }
 
   useEffect(() => {
+    void api.asr
+      .status()
+      .then(setAsrStatus)
+      .catch(() => setAsrStatus(null))
+  }, [])
+
+  useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episodeId])
@@ -61,6 +74,44 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('quote') === '1') setSelectMode(true)
   }, [])
+
+  const episode = app.snapshot?.episodes.find((item) => item.id === episodeId) ?? null
+  const localReady = Boolean(episode && episode.download.state === 'done' && episode.download.filePath)
+
+  const startLocalTranscribe = async (): Promise<void> => {
+    if (!episode) return
+    setTranscribing(true)
+    setAsrError(null)
+    setAsrPercent(0)
+    try {
+      const result = await transcribeEpisode({
+        episodeId,
+        url: audioSrcFor(episode),
+        onProgress: (progress) => setAsrPercent(Math.round(progress.value * 100))
+      })
+      if (result.saved) await load()
+      else setAsrError(t('transcript.localTranscribeEmpty'))
+    } catch (transcribeError) {
+      setAsrError(errorText(transcribeError))
+    } finally {
+      setTranscribing(false)
+    }
+  }
+
+  const renderLocalTranscribe = (): JSX.Element | null => {
+    if (!localReady) {
+      return <span className="muted small">{t('transcript.localTranscribeDownloadHint')}</span>
+    }
+    if (!asrStatus || !asrStatus.available) {
+      return <span className="muted small">{t('transcript.localTranscribeUnavailable')}</span>
+    }
+    if (transcribing) return <span className="muted small">{t('transcript.localTranscribeRunning', { percent: asrPercent })}</span>
+    return (
+      <button className="ghost-button small" onClick={() => void startLocalTranscribe()}>
+        {t('transcript.localTranscribe')}
+      </button>
+    )
+  }
 
   const jump = (start: number): void => {
     if (player.status.episodeId !== episodeId) {
@@ -233,7 +284,9 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
                 <button className="ghost-button small" onClick={() => void importFile()}>
                   {t('transcript.import')}
                 </button>
+                {renderLocalTranscribe()}
               </div>
+              {asrError ? <span className="muted small">{asrError}</span> : null}
             </div>
           ) : result && result.cues.length > 0 ? (
             <div
@@ -265,9 +318,13 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
           ) : (
             <div className="state-panel">
               <span>{t('transcript.empty')}</span>
-              <button className="ghost-button small" onClick={() => void importFile()}>
-                {t('transcript.import')}
-              </button>
+              <div className="button-row">
+                <button className="ghost-button small" onClick={() => void importFile()}>
+                  {t('transcript.import')}
+                </button>
+                {renderLocalTranscribe()}
+              </div>
+              {asrError ? <span className="muted small">{asrError}</span> : null}
             </div>
           )}
         </div>

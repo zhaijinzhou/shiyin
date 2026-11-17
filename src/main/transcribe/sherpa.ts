@@ -23,7 +23,7 @@ export interface AsrModelPaths {
 interface SherpaVadInstance {
   acceptWaveform(samples: Float32Array): void
   isEmpty(): boolean
-  front(): { start: number; samples: Float32Array }
+  front(enableExternalBuffer?: boolean): { start: number; samples: Float32Array }
   pop(): void
   flush(): void
 }
@@ -139,7 +139,7 @@ export class SherpaVad implements TranscriptionVad {
     const chunk = Math.round(rate * 0.5)
     const collect = (): void => {
       while (!vad.isEmpty()) {
-        const segment = vad.front()
+        const segment = vad.front(false)
         segments.push({ startSec: segment.start / rate, samples: Float32Array.from(segment.samples) })
         vad.pop()
       }
@@ -176,12 +176,14 @@ export class SherpaStreamingVad implements StreamingVad {
   private history = new Float32Array(0)
   private totalFed = 0
   private readonly padSamples: number
+  private readonly historyLimit: number
 
   constructor(paths: AsrModelPaths, sampleRate = 16000) {
     const sherpa = loadSherpa()
     if (!sherpa) throw new Error('sherpa-onnx-node 不可用')
     this.vad = new sherpa.Vad(vadConfig(paths, sampleRate), 60)
     this.padSamples = Math.round(sampleRate * 0.3)
+    this.historyLimit = Math.max(this.padSamples, Math.round(sampleRate))
     this.sampleRate = sampleRate
   }
 
@@ -189,13 +191,21 @@ export class SherpaStreamingVad implements StreamingVad {
 
   accept(samples: Float32Array): VadSegment[] {
     if (samples.length === 0) return []
-    this.vad.acceptWaveform(samples)
-    const combined = new Float32Array(this.history.length + samples.length)
-    combined.set(this.history)
-    combined.set(samples, this.history.length)
-    this.history = combined.slice(Math.max(0, combined.length - this.padSamples))
-    this.totalFed += samples.length
-    return this.collect()
+    // 以 0.5s 子块喂入并及时取段：这样每次取段时 history 一定覆盖段起点前 0.3s，
+    // 既能做段首 padding，也不会把所有段的时间偏移挤压到同一位置。
+    const out: VadSegment[] = []
+    const sub = Math.round(this.sampleRate * 0.5)
+    for (let offset = 0; offset < samples.length; offset += sub) {
+      const piece = samples.subarray(offset, Math.min(offset + sub, samples.length))
+      this.vad.acceptWaveform(piece)
+      const combined = new Float32Array(this.history.length + piece.length)
+      combined.set(this.history)
+      combined.set(piece, this.history.length)
+      this.history = combined.slice(Math.max(0, combined.length - this.historyLimit))
+      this.totalFed += piece.length
+      out.push(...this.collect())
+    }
+    return out
   }
 
   flush(): VadSegment[] {
@@ -208,15 +218,16 @@ export class SherpaStreamingVad implements StreamingVad {
   private collect(): VadSegment[] {
     const out: VadSegment[] = []
     while (!this.vad.isEmpty()) {
-      const segment = this.vad.front()
+      const segment = this.vad.front(false)
       const start = segment.start
       const historyStart = this.totalFed - this.history.length
       const headFrom = Math.max(start - this.padSamples, historyStart)
-      const head = this.history.subarray(headFrom - historyStart, start - historyStart)
+      const head = start > historyStart ? this.history.subarray(headFrom - historyStart, start - historyStart) : new Float32Array(0)
       const samples = new Float32Array(head.length + segment.samples.length)
       samples.set(head)
       samples.set(segment.samples, head.length)
-      out.push({ startSec: headFrom / this.sampleRate, samples })
+      // 段起点以 VAD 给出的绝对位置为准；若 history 不足以覆盖段首 padding，则不加 padding
+      out.push({ startSec: (start > historyStart ? headFrom : start) / this.sampleRate, samples })
       this.vad.pop()
     }
     return out

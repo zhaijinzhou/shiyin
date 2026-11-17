@@ -39,7 +39,7 @@ export class TranscriptionSession {
   private readonly deps: StreamingSessionDeps
   private readonly chunkCues: Array<{ offsetSec: number; cues: TranscriptCue[] }> = []
   private samplesSeen = 0
-  private segmentsDone = 0
+  private segmentsDoneCount = 0
   private aborted = false
 
   constructor(deps: StreamingSessionDeps) {
@@ -48,6 +48,11 @@ export class TranscriptionSession {
 
   get durationSec(): number {
     return this.samplesSeen / 16000
+  }
+
+  /** 已识别完成的语音段数。 */
+  get segmentsDone(): number {
+    return this.segmentsDoneCount
   }
 
   /** 推入一块 PCM（16kHz 单声道），立即识别新闭合的语音段。 */
@@ -63,10 +68,10 @@ export class TranscriptionSession {
     if (this.aborted) throw new Error('转写会话已取消')
     this.consume(this.deps.vad.flush())
     const cues = mergeChunkCues(this.chunkCues)
-    this.deps.onProgress?.({ segments: this.segmentsDone, cues: cues.length, durationSec: this.durationSec })
+    this.deps.onProgress?.({ segments: this.segmentsDoneCount, cues: cues.length, durationSec: this.durationSec })
     return {
       cues,
-      segments: this.segmentsDone,
+      segments: this.segmentsDoneCount,
       text: cues.map((cue) => cue.text).join('\n'),
       durationSec: this.durationSec
     }
@@ -81,8 +86,8 @@ export class TranscriptionSession {
     for (const segment of segments) {
       const recognized = this.deps.recognizer.recognize({ samples: segment.samples, sampleRate: 16000 })
       this.chunkCues.push({ offsetSec: segment.startSec, cues: tokensToCues(recognized.tokens, recognized.timestamps) })
-      this.segmentsDone += 1
-      this.deps.onProgress?.({ segments: this.segmentsDone, cues: 0, durationSec: this.durationSec })
+      this.segmentsDoneCount += 1
+      this.deps.onProgress?.({ segments: this.segmentsDoneCount, cues: 0, durationSec: this.durationSec })
     }
   }
 }

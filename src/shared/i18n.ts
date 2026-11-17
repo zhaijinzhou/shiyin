@@ -593,6 +593,11 @@ const zhCN: Dict = {
   'settings.skipSilenceHint': '仅对本地/已下载音频生效；静音段自动快进（不改语速，远程流自动忽略）',
   'settings.skipSilenceThreshold': '静音阈值',
   'settings.skipSilenceMin': '最短静音',
+  'transcript.localTranscribe': '本地转写（实验）',
+  'transcript.localTranscribeRunning': '本地转写中… {percent}%',
+  'transcript.localTranscribeEmpty': '未识别出语音，未生成字幕',
+  'transcript.localTranscribeDownloadHint': '下载本集后可用本地转写',
+  'transcript.localTranscribeUnavailable': '本地转写暂不可用（缺少语音模型/原生模块；安装后可用）',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1183,6 +1188,11 @@ const enUS: Dict = {
   'settings.skipSilenceHint': 'Local/downloaded audio only; fast-forwards silent parts without changing speed (remote streams ignored)',
   'settings.skipSilenceThreshold': 'Silence threshold',
   'settings.skipSilenceMin': 'Min silence',
+  'transcript.localTranscribe': 'Local transcription (experimental)',
+  'transcript.localTranscribeRunning': 'Transcribing locally… {percent}%',
+  'transcript.localTranscribeEmpty': 'No speech detected; no transcript written',
+  'transcript.localTranscribeDownloadHint': 'Download this episode to enable local transcription',
+  'transcript.localTranscribeUnavailable': 'Local transcription unavailable (missing speech model/native module)',
   'starred.orphan': 'Show unsubscribed'
 }
 

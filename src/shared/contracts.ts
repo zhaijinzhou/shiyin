@@ -762,6 +762,13 @@ export interface ShiYinApi {
   /** 本地转写（REQ-06-001/06-002，实验批）：模型/原生可用性。 */
   asr: {
     status(): Promise<AsrStatus>
+    /** 开始本地转写会话（仅已下载/本地音频）。 */
+    start(input: { episodeId: string }): Promise<{ sessionId: string; modelDir: string }>
+    /** 推送 16kHz 单声道 PCM 分块（Float32Array）。 */
+    push(input: { sessionId: string; samples: Float32Array }): Promise<{ segments: number; durationSec: number }>
+    /** 结束并写入字幕缓存。 */
+    finish(input: { sessionId: string }): Promise<{ cues: number; segments: number; durationSec: number; saved: boolean }>
+    cancel(input: { sessionId: string }): Promise<void>
   }
   /** 第三方笔记同步（REQ-07-005，接口预留）：当前不联网、不存凭据。 */
   noteSync: {
@@ -932,6 +939,10 @@ export const IPC = {
   coversResolve: 'shiyin:covers:resolve',
   noteSyncProviders: 'shiyin:note-sync:providers',
   asrStatus: 'shiyin:asr:status',
+  asrStart: 'shiyin:asr:start',
+  asrPush: 'shiyin:asr:push',
+  asrFinish: 'shiyin:asr:finish',
+  asrCancel: 'shiyin:asr:cancel',
   noteSyncExport: 'shiyin:note-sync:export',
   tracesScan: 'shiyin:traces:scan',
   tracesClear: 'shiyin:traces:clear',

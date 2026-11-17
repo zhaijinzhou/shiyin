@@ -8,15 +8,16 @@
  */
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electronPath from 'electron'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const localMode = process.argv.includes('--local')
+const asrMode = process.argv.includes('--asr')
+const localMode = process.argv.includes('--local') || asrMode
 const mainEntry = join(root, 'out', 'main', 'index.js')
-const userDataDir = join(root, '.tmp', localMode ? 'e2e-userdata-local' : 'e2e-userdata')
+const userDataDir = join(root, '.tmp', asrMode ? 'e2e-userdata-asr' : localMode ? 'e2e-userdata-local' : 'e2e-userdata')
 
 if (!existsSync(mainEntry)) {
   console.error('[e2e] 缺少 out/main/index.js，请先运行 pnpm build')
@@ -52,6 +53,8 @@ function makeWav(seconds = 3, frequency = 440, silentFrom = -1, silentTo = -1) {
 }
 
 const wav = localMode ? makeWav(20, 440, 1, 6) : makeWav(3)
+// asr 模式：使用真实中文语音样本（默认 docs 中生成的 32s 样本），并让 seed 标记为已下载
+const asrWavPath = process.env.SHIYIN_E2E_ASR_WAV || join(root, '.tmp', 'asr-long-zh.wav')
 
 const server = createServer((req, res) => {
   const url = req.url ?? '/'
@@ -92,7 +95,12 @@ mkdirSync(userDataDir, { recursive: true })
 
 // 本地模式：生成测试 WAV 供 seed 标记为已下载单集（走 shiyin-media + Web Audio 路径）
 const localWavPath = join(root, '.tmp', 'e2e-local-audio.wav')
+if (asrMode && !existsSync(asrWavPath)) {
+  console.error(`[e2e] asr 模式缺少语音样本：${asrWavPath}（先用 SAPI 生成或设置 SHIYIN_E2E_ASR_WAV）`)
+  process.exit(2)
+}
 if (localMode) writeFileSync(localWavPath, wav)
+if (asrMode && existsSync(asrWavPath)) writeFileSync(localWavPath, readFileSync(asrWavPath))
 
 const baseEnv = { ...process.env }
 delete baseEnv.ELECTRON_RUN_AS_NODE
@@ -106,6 +114,7 @@ const child = spawn(electronPath, [root], {
     SHIYIN_SEED: '1',
     SHIYIN_E2E: '1',
     SHIYIN_E2E_LOCAL: localMode ? '1' : '',
+    SHIYIN_E2E_ASR: asrMode ? '1' : '',
     SHIYIN_TEST_AUDIO_URL: audioUrl,
     ...(localMode ? { SHIYIN_TEST_LOCAL_WAV: localWavPath } : {})
   },

@@ -89,7 +89,11 @@ const api: ShiYinApi = {
     resolve: (input) => invoke(IPC.coversResolve, input)
   },
   asr: {
-    status: () => invoke(IPC.asrStatus)
+    status: () => invoke(IPC.asrStatus),
+    start: (input) => invoke(IPC.asrStart, input),
+    push: (input) => invoke(IPC.asrPush, input),
+    finish: (input) => invoke(IPC.asrFinish, input),
+    cancel: (input) => invoke(IPC.asrCancel, input)
   },
   noteSync: {
     providers: () => invoke(IPC.noteSyncProviders),

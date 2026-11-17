@@ -22,7 +22,7 @@ import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { parseMigrationFile } from './feed/migration'
 import type { NoteSyncService } from './notes/sync'
-import { getAsrStatus } from './transcribe/sherpa'
+import type { AsrManager } from './transcribe/manager'
 import { buildShareCardSvg } from '@shared/share-card'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
@@ -72,8 +72,8 @@ export interface IpcContext {
   covers: CoverCache
   /** 第三方笔记同步（REQ-07-005，接口预留）。 */
   noteSync: NoteSyncService
-  /** 本地转写（实验批）可用性。 */
-  asr: { userData: string }
+  /** 本地转写（实验批）。 */
+  asr: AsrManager
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -401,7 +401,13 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   /* ---------------- 本地转写（REQ-06-001/06-002，实验批） ---------------- */
-  handle(IPC.asrStatus, async () => getAsrStatus({ userData: context.asr.userData }))
+  handle(IPC.asrStatus, async () => context.asr.status())
+  handle(IPC.asrStart, async (input: { episodeId: string }) => context.asr.start(input))
+  handle(IPC.asrPush, async (input: { sessionId: string; samples: Float32Array }) =>
+    context.asr.push({ sessionId: input.sessionId, samples: input.samples })
+  )
+  handle(IPC.asrFinish, async (input: { sessionId: string }) => context.asr.finish(input))
+  handle(IPC.asrCancel, async (input: { sessionId: string }) => context.asr.cancel(input))
 
   /* ---------------- 第三方笔记同步（REQ-07-005，接口预留） ---------------- */
   handle(IPC.noteSyncProviders, async () => context.noteSync.listProviders())

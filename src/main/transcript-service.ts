@@ -25,7 +25,7 @@ interface CacheFile {
   format: TranscriptFormat
   cues: TranscriptCue[]
   updatedAt: number
-  source: 'network' | 'import'
+  source: 'network' | 'import' | 'local-asr'
 }
 
 export class TranscriptService {
@@ -52,6 +52,14 @@ export class TranscriptService {
     } catch {
       return null
     }
+  }
+
+  /** 保存本地转写结果（REQ-06-001/06-002，实验批）；空字幕不写缓存。 */
+  saveLocal(episodeId: string, cues: TranscriptCue[]): number {
+    if (!this.store.getEpisode(episodeId)) throw new AppError('validation', '单集不存在')
+    if (!Array.isArray(cues) || cues.length === 0) return 0
+    this.writeCache(episodeId, 'json', cues, 'local-asr')
+    return cues.length
   }
 
   private writeCache(episodeId: string, format: TranscriptFormat, cues: TranscriptCue[], source: CacheFile['source']): void {

@@ -12,6 +12,9 @@ import { runA11yAudit, runPlaybackSelfTest, runCrashRecoverySelfTest } from './e
 import { TraceService } from './traces'
 import { CoverCache } from './cover-cache'
 import { NoteSyncService } from './notes/sync'
+import { AsrManager } from './transcribe/manager'
+import { SherpaStreamingRecognizer, SherpaStreamingVad, getAsrStatus, resolveAsrModelPaths } from './transcribe/sherpa'
+import { TranscriptionSession } from './transcribe/streaming'
 import { LocalImportService } from './local-import'
 import { FeedConditionalCache } from './feed/conditional-cache'
 import { FeedService } from './feed/service'
@@ -59,6 +62,7 @@ let manifest: DownloadManifest
 let traces: TraceService
 let coverCache: CoverCache
 let noteSync: NoteSyncService
+let asrManager: AsrManager
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -202,6 +206,22 @@ async function bootstrap(): Promise<void> {
   localImport = new LocalImportService(store)
   coverCache = new CoverCache(join(userData, 'data', 'covers'))
   noteSync = new NoteSyncService()
+  const asrUserData = userData
+  const asrStatus = (): ReturnType<typeof getAsrStatus> => getAsrStatus({ userData: asrUserData })
+  asrManager = new AsrManager({
+    getEpisode: (episodeId) => store.getEpisode(episodeId) ?? null,
+    status: asrStatus,
+    createSession: () => {
+      const status = asrStatus()
+      if (!status.available) throw new Error(status.message ?? '本地转写不可用')
+      const paths = resolveAsrModelPaths({ userData: asrUserData }).paths
+      return new TranscriptionSession({
+        vad: new SherpaStreamingVad(paths),
+        recognizer: new SherpaStreamingRecognizer(paths)
+      })
+    },
+    saveTranscript: (episodeId, cues) => transcripts.saveLocal(episodeId, cues)
+  })
   manifest = new DownloadManifest(join(userData, 'data', 'download-manifest.json'))
   manifest.pruneMissing()
   traces = new TraceService({
@@ -312,7 +332,7 @@ async function bootstrap(): Promise<void> {
     traces: () => traces,
     covers: coverCache,
     noteSync,
-    asr: { userData }
+    asr: asrManager
   })
 
   applyRetention()

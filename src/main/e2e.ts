@@ -85,11 +85,15 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     sourceKind?: string | null
     audioGraph?: boolean
   }
-  const expectLocal = process.env.SHIYIN_E2E_LOCAL === '1'
+  const expectLocal = process.env.SHIYIN_E2E_LOCAL === '1' || process.env.SHIYIN_E2E_ASR === '1'
+  const expectAsr = process.env.SHIYIN_E2E_ASR === '1'
   if (expectLocal) {
     if (sourceInfo.sourceKind !== 'local') return fail(`本地模式应走本地音频（实际 ${sourceInfo.sourceKind}）`)
     if (!sourceInfo.audioGraph) return fail('本地音频未接入 Web Audio 图')
-    if (!(duration > 15 && duration < 25)) return fail('本地音频时长异常（应为 20s，实际 ' + duration + 's）')
+    const durationRange = expectAsr ? [30, 35] : [15, 25]
+    if (!(duration > durationRange[0] && duration < durationRange[1])) {
+      return fail(`本地音频时长异常（应在 ${durationRange[0]}-${durationRange[1]}s，实际 ${duration}s）`)
+    }
     log('local audio graph ok')
 
     // 均衡器预设切换（REQ-04-002）：播放不中断、进度不重置
@@ -107,6 +111,7 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     log('equalizer preset switch ok')
 
     // 跳过静音（REQ-04-001）：本地 WAV 在 1-6s 为静音，开启后应快进
+    if (!expectAsr) {
     await window.webContents.executeJavaScript(
       "window.__shiyinTest.seek(0); window.__shiyinTest.setSettings({ skipSilence: true, skipSilenceMinSec: 1 })",
       true
@@ -127,6 +132,26 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     }
     if (afterNoSkip.position > 3.5) return fail(`关闭跳过静音后仍被快进（position=${afterNoSkip.position.toFixed(2)}）`)
     log(`no-skip restored position=${afterNoSkip.position.toFixed(2)}s`)
+    }
+
+    // 本地转写端到端（实验批，需本机模型）
+    if (expectAsr) {
+      const episodeId = (await window.webContents.executeJavaScript('window.__shiyinTest.currentEpisodeId()', true)) as string
+      const asrResult = (await window.webContents.executeJavaScript('window.__shiyinTest.transcribeCurrent()', true)) as {
+        cues: number
+        segments: number
+        saved: boolean
+      }
+      if (!asrResult || asrResult.cues < 1 || !asrResult.saved) {
+        return fail(`本地转写未产出字幕（cues=${asrResult?.cues}, saved=${asrResult?.saved}）`)
+      }
+      const cached = (await window.webContents.executeJavaScript(
+        `window.__shiyinTest.transcriptCueCount(${JSON.stringify(episodeId)})`,
+        true
+      )) as number
+      if (cached < 1) return fail('转写结果未写入字幕缓存')
+      log(`local transcription ok cues=${asrResult.cues} segments=${asrResult.segments} cached=${cached}`)
+    }
   } else {
     if (sourceInfo.sourceKind !== 'remote') return fail(`远程模式应走直连音频（实际 ${sourceInfo.sourceKind}）`)
     if (sourceInfo.audioGraph) return fail('远程音频不应接入 Web Audio 图')
