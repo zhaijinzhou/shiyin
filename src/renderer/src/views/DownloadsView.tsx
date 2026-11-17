@@ -122,7 +122,7 @@ export function DownloadsView(): JSX.Element {
       <div className="stat-grid">
         <div className="stat-card">
           <span className="stat-value">{buckets.completed.length}</span>
-          <span className="stat-label">已下载单集</span>
+          <span className="stat-label">{t('downloads.downloadedEpisodes')}</span>
         </div>
         <div className="stat-card">
           <span className="stat-value">{formatBytes(snapshot?.stats.storageBytes ?? 0)}</span>

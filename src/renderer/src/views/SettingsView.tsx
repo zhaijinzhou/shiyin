@@ -114,7 +114,7 @@ export function SettingsView(): JSX.Element {
               <select value={String(settings.skipBackSec)} onChange={(event) => void update({ skipBackSec: Number(event.target.value) })}>
                 {SKIP_OPTIONS.map((value) => (
                   <option key={value} value={value}>
-                    {value} 秒
+                    {t('time.seconds', { n: value })}
                   </option>
                 ))}
               </select>
@@ -126,7 +126,7 @@ export function SettingsView(): JSX.Element {
               >
                 {SKIP_OPTIONS.map((value) => (
                   <option key={value} value={value}>
-                    {value} 秒
+                    {t('time.seconds', { n: value })}
                   </option>
                 ))}
               </select>
@@ -250,13 +250,13 @@ export function SettingsView(): JSX.Element {
 
           <Section title={t('settings.about')}>
             <Row label={t('settings.version', { v: app.snapshot?.appVersion ?? '0.0.0' })}>
-              <span className="muted small">REQ 覆盖：v0.1.0 核心闭环</span>
+              <span className="muted small">{t('settings.aboutCoverage')}</span>
             </Row>
-            <Row label="数据版本">
+            <Row label={t('settings.schemaVersion')}>
               <span className="muted small">schema v{app.snapshot?.schemaVersion ?? 1}</span>
             </Row>
-            <Row label="许可">
-              <span className="muted small">MIT · 本地优先，无遥测</span>
+            <Row label={t('settings.license')}>
+              <span className="muted small">{t('settings.licenseValue')}</span>
             </Row>
           </Section>
         </div>
@@ -274,7 +274,7 @@ export function SettingsView(): JSX.Element {
       >
         <label className="checkbox-field">
           <input type="checkbox" checked={clearHistory} onChange={(event) => setClearHistory(event.target.checked)} />
-          <span>包含播放历史</span>
+          <span>{t('settings.includeHistory')}</span>
         </label>
       </ConfirmDialog>
 

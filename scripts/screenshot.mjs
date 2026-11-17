@@ -30,7 +30,9 @@ const views = [
   { view: 'library', file: '01-library.png' },
   { view: 'discover', file: '02-discover.png' },
   { view: 'settings', file: '03-settings.png' },
-  { view: 'queue', file: '04-queue.png' }
+  { view: 'queue', file: '04-queue.png' },
+  { view: 'library', file: '05-library-light.png', theme: 'light' },
+  { view: 'settings', file: '06-settings-en.png', locale: 'en-US' }
 ]
 
 const baseEnv = { ...process.env }
@@ -39,7 +41,7 @@ const baseEnv = { ...process.env }
 delete baseEnv.ELECTRON_RUN_AS_NODE
 delete baseEnv.NODE_OPTIONS
 
-const runOnce = (view, output) =>
+const runOnce = (view, output, extra = {}) =>
   new Promise((resolve, reject) => {
     const child = spawn(electronPath, [root], {
       env: {
@@ -48,7 +50,10 @@ const runOnce = (view, output) =>
         SHIYIN_SCREENSHOT_VIEW: view,
         SHIYIN_SCREENSHOT_DELAY: '6000',
         SHIYIN_SEED: '1',
-        SHIYIN_USER_DATA: userDataDir
+        SHIYIN_USER_DATA: userDataDir,
+        // 每次截图都显式指定界面维度，保证可复现（不继承上一次运行留下的设置）
+        SHIYIN_THEME: extra.theme ?? 'dark',
+        SHIYIN_LOCALE: extra.locale ?? 'zh-CN'
       },
       stdio: 'inherit',
       windowsHide: false
@@ -61,6 +66,6 @@ for (const item of views) {
   const target = join(outDir, item.file)
   process.stdout.write(`[screenshot] ${item.view} -> ${target}\n`)
   // eslint-disable-next-line no-await-in-loop
-  await runOnce(item.view, target)
+  await runOnce(item.view, target, { theme: item.theme, locale: item.locale })
 }
 process.stdout.write('[screenshot] 完成\n')

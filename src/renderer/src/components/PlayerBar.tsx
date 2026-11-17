@@ -69,14 +69,14 @@ export function PlayerBar(): JSX.Element {
             <button className="link-button" onClick={() => navigate({ name: 'podcast', podcastId: currentEpisode.podcastId })}>
               {podcast?.title ?? ''}
             </button>
-            {status.buffering ? <span className="player-status">缓冲中…</span> : null}
+            {status.buffering ? <span className="player-status">{t('player.buffering')}</span> : null}
           </div>
         </div>
       </div>
 
       <div className="player-center">
         <div className="player-controls">
-          <button className="icon-button" onClick={() => player.previous()} title={t('settings.keys.prevNext')} aria-label="上一集">
+          <button className="icon-button" onClick={() => player.previous()} title={t('player.previous')} aria-label={t('player.previous')}>
             <Icon name="skip-back" size={18} />
           </button>
           <button
@@ -102,7 +102,7 @@ export function PlayerBar(): JSX.Element {
           >
             <Icon name="forward-30" size={20} />
           </button>
-          <button className="icon-button" onClick={() => player.next()} title={t('settings.keys.prevNext')} aria-label="下一集">
+          <button className="icon-button" onClick={() => player.next()} title={t('player.next')} aria-label={t('player.next')}>
             <Icon name="skip-forward" size={18} />
           </button>
         </div>
@@ -123,7 +123,7 @@ export function PlayerBar(): JSX.Element {
               onMouseUp={commitSeek}
               onTouchEnd={commitSeek}
               onKeyUp={commitSeek}
-              aria-label="播放进度"
+              aria-label={t('player.progress')}
             />
           </div>
           <span className="time-label">{formatDuration(duration)}</span>

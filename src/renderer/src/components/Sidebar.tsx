@@ -28,7 +28,7 @@ export function Sidebar(): JSX.Element {
     snapshot?.episodes.filter((episode) => episode.download.state === 'downloading' || episode.download.state === 'queued').length ?? 0
 
   return (
-    <nav className="sidebar" aria-label="主导航">
+    <nav className="sidebar" aria-label={t('sidebar.nav')}>
       <ul className="nav-list">
         {NAV_ITEMS.map((item) => {
           const badge = item.key === 'queue' ? queueCount : item.key === 'downloads' ? downloadingCount : 0
@@ -48,8 +48,12 @@ export function Sidebar(): JSX.Element {
         })}
       </ul>
       <div className="sidebar-footer">
-        <div className="sidebar-note">{snapshot ? `${snapshot.stats.podcastCount} 个节目 · ${snapshot.stats.episodeCount} 集` : ''}</div>
-        <div className="sidebar-note subtle">本地优先 · 无账号</div>
+        <div className="sidebar-note">
+          {snapshot
+            ? t('sidebar.summary', { p: snapshot.stats.podcastCount, e: snapshot.stats.episodeCount })
+            : ''}
+        </div>
+        <div className="sidebar-note subtle">{t('sidebar.privacy')}</div>
       </div>
     </nav>
   )

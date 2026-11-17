@@ -74,13 +74,13 @@ export function LibraryView(): JSX.Element {
           <h1 className="view-title">{t('library.title')}</h1>
           <p className="view-subtitle">
             {podcasts.length > 0
-              ? `${podcasts.length} 个节目 · ${snapshot?.stats.episodeCount ?? 0} 个单集`
+              ? t('sidebar.summary', { p: podcasts.length, e: snapshot?.stats.episodeCount ?? 0 })
               : t('app.tagline')}
           </p>
         </div>
         <div className="header-actions">
           <label className="select-wrap" title={t('library.title')}>
-            <span className="select-label">排序</span>
+            <span className="select-label">{t('common.sort')}</span>
             <select
               value={snapshot?.settings.librarySort ?? 'recent'}
               onChange={(event) =>
@@ -108,8 +108,8 @@ export function LibraryView(): JSX.Element {
       {continueEpisodes.length > 0 ? (
         <section>
           <div className="section-head">
-            <h2 className="section-title">继续收听</h2>
-            <span className="muted small">上次听到一半的单集</span>
+            <h2 className="section-title">{t('library.continueTitle')}</h2>
+            <span className="muted small">{t('library.continueHint')}</span>
           </div>
           <div className="continue-grid">
             {continueEpisodes.map((episode) => {

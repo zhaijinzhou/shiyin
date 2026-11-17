@@ -208,10 +208,10 @@ export function DiscoverView(): JSX.Element {
               <h2>{preview.feed.title}</h2>
               <p className="muted">{preview.feed.author || preview.catalog?.author || '—'}</p>
               <div className="chip-row">
-                <span className="chip chip-static">{preview.feed.episodeCount} 集</span>
+                <span className="chip chip-static">{t('podcast.episodeCount', { n: preview.feed.episodeCount })}</span>
                 {preview.feed.language ? <span className="chip chip-static">{preview.feed.language}</span> : null}
-                {preview.feed.podcasting2.chapters ? <span className="chip chip-static">章节</span> : null}
-                {preview.feed.podcasting2.transcripts ? <span className="chip chip-static">字幕</span> : null}
+                {preview.feed.podcasting2.chapters ? <span className="chip chip-static">{t('common.chapters')}</span> : null}
+                {preview.feed.podcasting2.transcripts ? <span className="chip chip-static">{t('common.transcripts')}</span> : null}
               </div>
             </div>
             <div className="preview-actions">
@@ -243,7 +243,7 @@ export function DiscoverView(): JSX.Element {
                 ? t('discover.resultsFor', { term })
                 : PODCAST_GENRES.find((genre) => genre.id === activeGenreId)?.['zh'] ?? t('discover.categories')}
             </h2>
-            <span className="muted small">{result.items.length} 个结果</span>
+            <span className="muted small">{t('discover.resultCount', { n: result.items.length })}</span>
           </div>
           {result.items.length === 0 ? (
             <div className="state-panel">
@@ -272,8 +272,8 @@ export function DiscoverView(): JSX.Element {
           {featured.length > 0 ? (
             <section>
               <div className="section-head">
-                <h2 className="section-title">热门推荐</h2>
-                <span className="muted small">来自 Apple Podcasts 目录</span>
+                <h2 className="section-title">{t('discover.featured')}</h2>
+                <span className="muted small">{t('discover.featuredHint')}</span>
               </div>
               <div className="catalog-grid">
                 {featured.map((item) => (

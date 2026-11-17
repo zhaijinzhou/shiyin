@@ -37,18 +37,18 @@ export function TitleBar(): JSX.Element {
         </div>
       </div>
       <div className="titlebar-actions">
-        <button className="window-button" onClick={() => api.window.minimize()} aria-label="最小化" title="最小化">
+        <button className="window-button" onClick={() => api.window.minimize()} aria-label={t('window.minimize')} title={t('window.minimize')}>
           <Icon name="minimize" size={14} />
         </button>
         <button
           className="window-button"
           onClick={() => void toggleMaximize()}
-          aria-label={maximized ? '还原' : '最大化'}
-          title={maximized ? '还原' : '最大化'}
+          aria-label={maximized ? t('window.restore') : t('window.maximize')}
+          title={maximized ? t('window.restore') : t('window.maximize')}
         >
           <Icon name={maximized ? 'restore' : 'maximize'} size={13} />
         </button>
-        <button className="window-button window-close" onClick={() => api.window.close()} aria-label="关闭" title="关闭到托盘">
+        <button className="window-button window-close" onClick={() => api.window.close()} aria-label={t('window.close')} title={t('window.closeToTray')}>
           <Icon name="close" size={14} />
         </button>
       </div>

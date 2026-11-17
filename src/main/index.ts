@@ -76,6 +76,20 @@ function defaultDownloadDir(): string {
   }
 }
 
+/**
+ * 界面维度的确定性覆盖（仅用于自动化截图/验收脚本，通过环境变量显式开启）。
+ * 生产启动不设置这些变量，因此不会改写用户设置。
+ */
+function applyUiOverrides(target: LibraryStore): void {
+  const locale = process.env.SHIYIN_LOCALE
+  if (locale === 'en-US' || locale === 'zh-CN') target.updateSettings({ locale })
+  const theme = process.env.SHIYIN_THEME
+  if (theme === 'light' || theme === 'dark' || theme === 'oled' || theme === 'system') {
+    target.updateSettings({ theme })
+  }
+  target.flushNow()
+}
+
 function getSnapshot(): LibrarySnapshot {
   return store.snapshot()
 }
@@ -123,6 +137,7 @@ async function bootstrap(): Promise<void> {
   })
   store.load()
   if (shouldSeed()) seedDemoLibrary(store)
+  applyUiOverrides(store)
 
   catalog = new ItunesCatalog()
   feeds = new FeedService({

@@ -51,7 +51,10 @@ export function HistoryView(): JSX.Element {
           <h1 className="view-title">{t('history.title')}</h1>
           <p className="view-subtitle">
             {app.snapshot
-              ? `累计收听 ${formatListened(app.snapshot.stats.listenedSec)} · 连续 ${app.snapshot.stats.streakDays} 天`
+              ? t('history.summary', {
+                  time: formatListened(app.snapshot.stats.listenedSec),
+                  days: app.snapshot.stats.streakDays
+                })
               : ''}
           </p>
         </div>
@@ -73,7 +76,7 @@ export function HistoryView(): JSX.Element {
           <section key={label} className="history-group">
             <div className="section-head">
               <h2 className="section-title">{label}</h2>
-              <span className="muted small">{items.length} 条</span>
+              <span className="muted small">{t('history.count', { n: items.length })}</span>
             </div>
             <div className="history-list">
               {items.map(({ entry, title, imageUrl, podcastTitle, durationSec, episodeId }) => (
@@ -86,7 +89,7 @@ export function HistoryView(): JSX.Element {
                     <div className="muted small">
                       {podcastTitle}
                       {entry.listenedSec > 0 ? ` · ${t('history.listened', { t: formatListened(entry.listenedSec) })}` : ''}
-                      {durationSec > 0 ? ` · 共 ${formatDuration(durationSec)}` : ''}
+                      {durationSec > 0 ? ` · ${t('history.totalDuration', { t: formatDuration(durationSec) })}` : ''}
                     </div>
                   </div>
                   <div className="history-row-time muted small">{new Date(entry.startedAt).toLocaleTimeString()}</div>

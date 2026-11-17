@@ -1,4 +1,5 @@
 import type { CatalogPodcast, Podcast } from '@shared/contracts'
+import { useI18n } from '../hooks/useI18n'
 import { CoverImage } from './CoverImage'
 import { Icon } from './Icons'
 
@@ -12,6 +13,7 @@ export function PodcastCard({
   unplayedCount: number
   onOpen: () => void
 }): JSX.Element {
+  const { t } = useI18n()
   return (
     <button className="podcast-card" onClick={onOpen} title={podcast.title}>
       <CoverImage src={podcast.imageUrl} alt={podcast.title} size={96} radius={14} className="podcast-card-cover" />
@@ -19,10 +21,14 @@ export function PodcastCard({
         <div className="podcast-card-title">{podcast.title}</div>
         <div className="podcast-card-author">{podcast.author || '—'}</div>
         <div className="podcast-card-meta">
-          {unplayedCount > 0 ? <span className="badge badge-accent">{unplayedCount} 未听</span> : <span className="badge">已听完</span>}
+          {unplayedCount > 0 ? (
+            <span className="badge badge-accent">{t('common.unplayedBadge', { n: unplayedCount })}</span>
+          ) : (
+            <span className="badge">{t('common.allPlayed')}</span>
+          )}
           {podcast.lastError ? (
             <span className="badge badge-warn" title={podcast.lastError}>
-              刷新失败
+              {t('common.refreshFailed')}
             </span>
           ) : null}
         </div>
@@ -45,6 +51,7 @@ export function CatalogCard({
   onOpen: () => void
   onSubscribe: () => void
 }): JSX.Element {
+  const { t } = useI18n()
   return (
     <div className="catalog-card">
       <button className="catalog-card-main" onClick={onOpen}>
@@ -58,7 +65,7 @@ export function CatalogCard({
                 {genre}
               </span>
             ))}
-            {item.trackCount > 0 ? <span className="meta-text">{item.trackCount} 集</span> : null}
+            {item.trackCount > 0 ? <span className="meta-text">{t('podcast.episodeCount', { n: item.trackCount })}</span> : null}
           </div>
         </div>
       </button>
@@ -68,7 +75,7 @@ export function CatalogCard({
         disabled={busy || subscribed}
       >
         <Icon name={subscribed ? 'check' : 'plus'} size={15} />
-        {subscribed ? '已订阅' : '订阅'}
+        {subscribed ? t('common.subscribed') : t('common.subscribe')}
       </button>
     </div>
   )

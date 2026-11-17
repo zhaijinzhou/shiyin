@@ -106,8 +106,8 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
                 {category}
               </span>
             ))}
-            {podcast.podcasting2.chapters ? <span className="chip chip-static">章节</span> : null}
-            {podcast.podcasting2.transcripts ? <span className="chip chip-static">字幕</span> : null}
+            {podcast.podcasting2.chapters ? <span className="chip chip-static">{t('common.chapters')}</span> : null}
+            {podcast.podcasting2.transcripts ? <span className="chip chip-static">{t('common.transcripts')}</span> : null}
             {podcast.failureCount >= 3 ? <span className="chip chip-static chip-warn">{t('library.badFeed')}</span> : null}
           </div>
           <div className="podcast-hero-actions">
@@ -117,7 +117,7 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
             </button>
             <button className="ghost-button" onClick={() => setShowSettings((value) => !value)}>
               <Icon name="settings" size={16} />
-              节目设置
+              {t('podcast.settings')}
             </button>
             {podcast.siteUrl ? (
               <button className="ghost-button" onClick={() => void api.app.openExternal(podcast.siteUrl)}>
@@ -150,16 +150,16 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
       {showSettings ? (
         <section className="podcast-settings">
           <label className="field">
-            <span>自动刷新间隔</span>
+            <span>{t('podcast.refreshInterval')}</span>
             <select
               value={String(podcast.fetchIntervalMin)}
               onChange={(event) => void updatePodcast({ fetchIntervalMin: Number(event.target.value) })}
             >
-              <option value="0">跟随全局设置</option>
-              <option value="15">每 15 分钟</option>
-              <option value="60">每小时</option>
-              <option value="360">每 6 小时</option>
-              <option value="1440">每天</option>
+              <option value="0">{t('podcast.followGlobal')}</option>
+              <option value="15">{t('podcast.everyMinutes', { n: 15 })}</option>
+              <option value="60">{t('podcast.hourly')}</option>
+              <option value="360">{t('podcast.everyHours', { n: 6 })}</option>
+              <option value="1440">{t('podcast.daily')}</option>
             </select>
           </label>
           <label className="field checkbox-field">
@@ -168,10 +168,10 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
               checked={podcast.autoDownload}
               onChange={(event) => void updatePodcast({ autoDownload: event.target.checked })}
             />
-            <span>自动下载新单集</span>
+            <span>{t('podcast.autoDownloadNewEpisode')}</span>
           </label>
           <label className="field">
-            <span>自动下载最近</span>
+            <span>{t('podcast.autoDownloadRecent')}</span>
             <select
               value={String(podcast.autoDownloadLimit)}
               onChange={(event) => void updatePodcast({ autoDownloadLimit: Number(event.target.value) })}
@@ -179,7 +179,7 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
             >
               {[1, 2, 3, 5, 10].map((value) => (
                 <option key={value} value={value}>
-                  {value} 集
+                  {t('podcast.episodeCount', { n: value })}
                 </option>
               ))}
             </select>
@@ -247,7 +247,7 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
             ))}
             {episodes.length > visible ? (
               <button className="ghost-button load-more" onClick={() => setVisible((value) => value + PAGE_SIZE)}>
-                显示更多（剩余 {episodes.length - visible} 集）
+                {t('podcast.showMore', { n: episodes.length - visible })}
               </button>
             ) : null}
           </div>
@@ -256,8 +256,8 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
 
       <ConfirmDialog
         open={confirmRemove}
-        title={`${t('common.unsubscribe')}《${podcast.title}》`}
-        message="取消后订阅会从本地库移除，播放进度将一并删除。"
+        title={t('podcast.unsubscribeTitle', { title: podcast.title })}
+        message={t('podcast.unsubscribeMessage')}
         confirmLabel={t('common.unsubscribe')}
         cancelLabel={t('common.cancel')}
         danger
@@ -266,7 +266,7 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
       >
         <label className="checkbox-field">
           <input type="checkbox" checked={keepFiles} onChange={(event) => setKeepFiles(event.target.checked)} />
-          <span>保留已下载的音频文件</span>
+          <span>{t('podcast.keepFiles')}</span>
         </label>
       </ConfirmDialog>
     </div>

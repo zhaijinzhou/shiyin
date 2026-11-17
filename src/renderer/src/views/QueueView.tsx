@@ -51,7 +51,9 @@ export function QueueView(): JSX.Element {
       <header className="view-header">
         <div>
           <h1 className="view-title">{t('queue.title')}</h1>
-          <p className="view-subtitle">{queueEpisodes.length > 0 ? `${queueEpisodes.length} 个待播单集` : t('queue.empty')}</p>
+          <p className="view-subtitle">
+            {queueEpisodes.length > 0 ? t('queue.count', { n: queueEpisodes.length }) : t('queue.empty')}
+          </p>
         </div>
         <div className="header-actions">
           <button
@@ -109,7 +111,7 @@ export function QueueView(): JSX.Element {
         <section>
           <div className="section-head">
             <h2 className="section-title">{t('queue.upNext')}</h2>
-            <span className="muted small">拖动可调整顺序</span>
+            <span className="muted small">{t('queue.dragHint')}</span>
           </div>
           <div className="queue-list">
             {queueEpisodes.map((episode, index) => (
@@ -148,7 +150,7 @@ export function QueueView(): JSX.Element {
                   </div>
                 </div>
                 <div className="queue-row-actions">
-                  <button className="icon-button" onClick={() => void move(episode.id, index - 1)} disabled={index === 0} title="上移">
+                  <button className="icon-button" onClick={() => void move(episode.id, index - 1)} disabled={index === 0} title={t('queue.moveUp')}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="m6 15 6-6 6 6" />
                     </svg>
@@ -157,7 +159,7 @@ export function QueueView(): JSX.Element {
                     className="icon-button"
                     onClick={() => void move(episode.id, index + 1)}
                     disabled={index === queueEpisodes.length - 1}
-                    title="下移"
+                    title={t('queue.moveDown')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="m6 9 6 6 6-6" />
@@ -179,7 +181,7 @@ export function QueueView(): JSX.Element {
       <ConfirmDialog
         open={confirmClear}
         title={t('queue.clear')}
-        message="清空后不会删除下载文件或播放进度。"
+        message={t('queue.clearMessage')}
         danger
         confirmLabel={t('queue.clear')}
         cancelLabel={t('common.cancel')}

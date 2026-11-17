@@ -1,5 +1,6 @@
 import { AppProvider, useApp } from './state/AppProvider'
 import { PlayerProvider } from './state/PlayerProvider'
+import { useI18n } from './hooks/useI18n'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar } from './components/Sidebar'
 import { PlayerBar } from './components/PlayerBar'
@@ -26,6 +27,7 @@ export default function App(): JSX.Element {
 
 function Shell(): JSX.Element {
   const app = useApp()
+  const { t } = useI18n()
 
   if (!app.snapshot) {
     return (
@@ -34,8 +36,8 @@ function Shell(): JSX.Element {
           <span className="splash-mark">
             <Icon name="wave" size={26} />
           </span>
-          <h1>拾音</h1>
-          <p>正在读取本地订阅库…</p>
+          <h1>{t('app.name')}</h1>
+          <p>{t('app.loading')}</p>
           <div className="spinner" />
         </div>
       </div>

@@ -135,13 +135,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       navigator.mediaSession.metadata = new MediaMetadata({
         title: episode.title,
         artist: snapshotRef.current?.podcasts.find((podcast) => podcast.id === episode.podcastId)?.title ?? '',
-        album: '拾音',
+        album: t('app.name'),
         artwork: episode.imageUrl ? [{ src: episode.imageUrl, sizes: '600x600' }] : []
       })
     } catch (error) {
       console.error('[player] 媒体会话元数据失败', error)
     }
-  }, [])
+  }, [t])
 
   /* -------------------------------------------------------------- */
   /* 核心动作                                                        */

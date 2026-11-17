@@ -69,14 +69,14 @@ export function EpisodeRow({ episode, podcast, showPodcast = false, onOpenPodcas
           <span>{formatRelativeDate(episode.pubDate, Date.now(), locale)}</span>
           <span className="meta-sep">·</span>
           <span>{formatDuration(episode.durationSec)}</span>
-          {episode.transcriptUrl ? <span className="chip chip-static">字幕</span> : null}
-          {episode.chaptersUrl ? <span className="chip chip-static">章节</span> : null}
+          {episode.transcriptUrl ? <span className="chip chip-static">{t('common.transcripts')}</span> : null}
+          {episode.chaptersUrl ? <span className="chip chip-static">{t('common.chapters')}</span> : null}
           {download.state === 'done' ? (
             <span className="chip chip-static chip-ok">
-              <Icon name="check" size={11} /> 已下载
+              <Icon name="check" size={11} /> {t('common.downloaded')}
             </span>
           ) : null}
-          {download.state === 'error' ? <span className="chip chip-static chip-warn">下载失败</span> : null}
+          {download.state === 'error' ? <span className="chip chip-static chip-warn">{t('common.downloadFailed')}</span> : null}
         </div>
 
         {episode.description ? <p className="episode-desc">{clipText(episode.description, 180)}</p> : null}
