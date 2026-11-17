@@ -18,7 +18,7 @@ export type SortMode = 'manual' | 'recent' | 'unplayed'
 export type DownloadState = 'none' | 'queued' | 'downloading' | 'done' | 'error'
 
 /** 数据模式版本；每次结构变更必须 +1 并提供迁移（ADR-005）。 */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 /** 应用稳定标识。 */
 export const APP_ID = 'com.shiyin.podcast'
@@ -68,15 +68,28 @@ export interface PlaylistRules {
 
 export type PlaylistSort = 'published' | 'duration' | 'lastPlayed'
 
-/** 智能播放列表（REQ-02-010）。 */
-export interface SmartPlaylist {
+export type PlaylistKind = 'smart' | 'manual'
+
+/**
+ * 播放列表（REQ-02-010 智能 / REQ-02-011 手动）。
+ * - `kind === 'smart'`：只保存 `rules`，渲染时实时求值；
+ * - `kind === 'manual'`：保存有序的 `episodeIds`，可跨节目混排、手动排序与导出分享。
+ */
+export interface Playlist {
   id: string
   name: string
-  rules: PlaylistRules
+  kind: PlaylistKind
+  /** 仅智能播放列表有值。 */
+  rules: PlaylistRules | null
+  /** 仅手动播放列表有值（有序）。 */
+  episodeIds: string[]
   createdAt: number
   /** 手动排序序号。 */
   sortIndex: number
 }
+
+/** 向后兼容别名（早期文档/代码使用 SmartPlaylist 名称）。 */
+export type SmartPlaylist = Playlist
 
 /** 播放列表规则默认值（全部不限制）。 */
 export function defaultPlaylistRules(): PlaylistRules {
@@ -443,11 +456,25 @@ export interface ShiYinApi {
   tags: {
     set(input: { podcastId: string; tags: string[] }): Promise<void>
   }
-  /** 智能播放列表（REQ-02-010）。 */
+  /** 播放列表（REQ-02-010 智能 / 02-011 手动）。 */
   playlists: {
-    create(input: { name: string; rules: PlaylistRules }): Promise<SmartPlaylist>
-    update(input: { playlistId: string; name?: string; rules?: PlaylistRules }): Promise<void>
+    create(input: {
+      name: string
+      kind?: PlaylistKind
+      rules?: PlaylistRules
+      episodeIds?: string[]
+    }): Promise<Playlist>
+    update(input: { playlistId: string; name?: string; rules?: PlaylistRules; episodeIds?: string[] }): Promise<void>
     remove(input: { playlistId: string }): Promise<void>
+    /** 手动播放列表：追加单集（自动去重）。 */
+    addEpisodes(input: { playlistId: string; episodeIds: string[] }): Promise<number>
+    removeEpisode(input: { playlistId: string; episodeId: string }): Promise<void>
+    /** 手动播放列表：按给定顺序重排。 */
+    reorder(input: { playlistId: string; episodeIds: string[] }): Promise<void>
+    /** 导出为 M3U 文件（可分享给其他播放器）。 */
+    exportM3u(input: { playlistId: string }): Promise<{ canceled: boolean; path?: string; count: number }>
+    /** 复制分享文本（Markdown 列表）到剪贴板。 */
+    copyShareText(input: { playlistId: string }): Promise<number>
   }
   progress: {
     save(input: ProgressSaveInput): Promise<void>
@@ -545,6 +572,11 @@ export const IPC = {
   playlistCreate: 'shiyin:playlist:create',
   playlistUpdate: 'shiyin:playlist:update',
   playlistRemove: 'shiyin:playlist:remove',
+  playlistAddEpisodes: 'shiyin:playlist:add-episodes',
+  playlistRemoveEpisode: 'shiyin:playlist:remove-episode',
+  playlistReorder: 'shiyin:playlist:reorder',
+  playlistExportM3u: 'shiyin:playlist:export-m3u',
+  playlistCopyText: 'shiyin:playlist:copy-text',
   setStarred: 'shiyin:ep:star',
   setArchived: 'shiyin:ep:archive',
   markPlayed: 'shiyin:ep:played',

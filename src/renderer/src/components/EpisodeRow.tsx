@@ -1,9 +1,38 @@
+import type { ReactNode } from 'react'
 import type { Episode, Podcast } from '@shared/contracts'
 import { formatDuration, formatRelativeDate } from '@shared/media'
 import { useI18n } from '../hooks/useI18n'
 import { useEpisodeActions } from '../hooks/useEpisodeActions'
+import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
+import { api } from '../lib/api'
 import { Icon } from './Icons'
+
+/** 「加入播放列表」子菜单：只列出手动播放列表（REQ-02-011）。 */
+function ManualPlaylistSubmenu({ episodeId }: { episodeId: string }): JSX.Element | null {
+  const app = useApp()
+  const { t } = useI18n()
+  const manualPlaylists = (app.snapshot?.playlists ?? []).filter((playlist) => playlist.kind === 'manual')
+  if (manualPlaylists.length === 0) return null
+  return (
+    <details className="submenu">
+      <summary role="menuitem">{t('playlists.addTo')}</summary>
+      <div className="submenu-panel">
+        {manualPlaylists.map((playlist) => (
+          <button
+            key={playlist.id}
+            onClick={async () => {
+              const added = await api.playlists.addEpisodes({ playlistId: playlist.id, episodeIds: [episodeId] })
+              if (added > 0) app.toast('success', t('playlists.addedTo', { name: playlist.name }))
+            }}
+          >
+            {playlist.name}
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
 
 function clipText(text: string, max: number): string {
   const value = (text ?? '').replace(/\s+/g, ' ').trim()
@@ -17,6 +46,8 @@ export interface EpisodeRowProps {
   showPodcast?: boolean
   /** 无法显示节目名时的来源标记（例如已取消订阅的孤儿单集）。 */
   sourceLabel?: string
+  /** 额外菜单项（如「移出播放列表」），由使用方注入。 */
+  extraMenuItems?: ReactNode
   onOpenPodcast?: () => void
 }
 
@@ -26,6 +57,7 @@ export function EpisodeRow({
   podcast,
   showPodcast = false,
   sourceLabel,
+  extraMenuItems,
   onOpenPodcast
 }: EpisodeRowProps): JSX.Element {
   const { t, locale } = useI18n()
@@ -165,6 +197,8 @@ export function EpisodeRow({
                 {t('podcast.website')}
               </button>
             ) : null}
+            <ManualPlaylistSubmenu episodeId={episode.id} />
+            {extraMenuItems ?? null}
           </div>
         </details>
       </div>

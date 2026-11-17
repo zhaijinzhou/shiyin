@@ -38,7 +38,8 @@ const views = [
   { view: 'library', file: '09-mini.png', mini: true },
   { view: 'library', file: '10-library-manual.png', librarySort: 'manual' },
   { view: 'playlists', file: '11-playlists.png' },
-  { view: 'playlist', file: '12-playlist-detail.png', playlistId: 'first' }
+  { view: 'playlist', file: '12-playlist-detail.png', playlistId: 'first' },
+  { view: 'playlist', file: '13-manual-playlist.png', playlistId: 'manual-first' }
 ]
 
 const baseEnv = { ...process.env }

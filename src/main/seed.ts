@@ -266,5 +266,15 @@ export function seedDemoLibrary(store: LibraryStore): void {
     }
   })
 
+  const manual = store.createPlaylist({ name: '稍后听', kind: 'manual', episodeIds: [] })
+  const manualIds = [
+    store.getEpisodesOf('pod_seed_tech')[1]?.id,
+    store.getEpisodesOf('pod_seed_culture')[1]?.id,
+    store.getEpisodesOf('pod_seed_story')[0]?.id,
+    store.getEpisodesOf('pod_seed_design')[0]?.id,
+    store.getEpisodesOf('pod_seed_business')[0]?.id
+  ].filter((id): id is string => Boolean(id))
+  store.addEpisodesToPlaylist(manual.id, manualIds)
+
   store.flushNow()
 }

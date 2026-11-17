@@ -1714,6 +1714,68 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   font-size: 0.8rem;
 }
 
+.submenu {
+  position: relative;
+}
+
+.submenu > summary {
+  list-style: none;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.submenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.submenu > summary::after {
+  content: '›';
+  margin-left: auto;
+  color: var(--text-faint);
+}
+
+.submenu > summary:hover {
+  background: var(--hover);
+}
+
+.submenu[open] > summary {
+  background: var(--hover);
+}
+
+.submenu-panel {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 0;
+  min-width: 168px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+}
+
+.submenu-panel button {
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 0.83rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.submenu-panel button:hover {
+  background: var(--hover);
+}
+
 /* 筛选 tabs ------------------------------------------------------------ */
 
 .filter-tabs {

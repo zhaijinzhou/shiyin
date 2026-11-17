@@ -113,7 +113,7 @@ graph LR
 |---|---|---|---|
 | `Podcast` | `library.json` `podcasts[]` | feed 服务（元数据）、用户（排序/标签/分组/刷新间隔） | `id = podcastIdForFeed(feedUrl)`，与抓取次数无关；`folderId` 必须指向存在的分组或 `null` |
 | `Folder` | `library.json` `folders[]` | 用户（创建/重命名/移动/折叠） | 最多 5 级；`parentId` 不得指向自身子孙；删除分组时子分组与节目上移，不删除订阅 |
-| `SmartPlaylist` | `library.json` `playlists[]` | 用户（新建/编辑规则/删除） | 只存规则不存「匹配结果」；求值必须走 `shared/playlist.ts` 同一函数；规则条件 AND 组合、空值不限制 |
+| `Playlist` | `library.json` `playlists[]` | 用户（新建/编辑规则/增删排序） | `kind=smart` 只存规则、求值走 `shared/playlist.ts`；`kind=manual` 存有序 `episodeIds`；文件名导出只读不写库 |
 | `Episode` | `library.json` `episodes[]` | feed 服务（内容字段）、播放器（progress）、下载器（download） | `id` 由 guid/音频地址/标题+时间派生，跨刷新稳定；抓取合并只更新内容字段，不覆盖用户状态 |
 | `Progress` | `Episode.progress` | `PlayerProvider` → `progress.save` IPC | 位置、时长单调可信；从未播放为 `null`（不写 0 进度） |
 | `DownloadInfo` | `Episode.download` | `DownloadManager` | `state === 'done'` 时 `filePath` 必须存在且位于下载目录内 |
@@ -143,6 +143,7 @@ graph LR
 - **备份**：仅在「读到的数据 schemaVersion < 当前版本」时备份当前文件到 `backups/`，保留 5 份；更高版本数据直接拒绝启动以免降级破坏（提示升级应用）。
 - **恢复**：`library.json` 解析失败 → 保留 `library.corrupt-*` 现场 → 尝试最近的 `backups/` → 都失败则空库启动（并在 UI 提示，不静默删数据）。
 - **迁移**：`LibraryStore.migrate()` 负责字段归一化；新增字段必须给默认值，版本号 +1；**禁止**在原地改变已有字段语义。
+- **v3 → v4（ADR-013）**：播放列表增加 `kind`（smart/manual）与 `episodeIds`；旧播放列表迁移为 `kind=smart`、`episodeIds=[]`，迁移流程同前（备份 + 立即落盘）。
 - **v2 → v3（ADR-012）**：新增 `playlists[]`（智能播放列表规则）；旧库读取时迁移为空列表，迁移流程与 v1→v2 相同（备份 + 立即落盘）。
 - **v1 → v2（ADR-011）**：新增 `folders[]` 与 `Podcast.folderId`；旧库读取时自动迁移为「全部未分组」，迁移前写入 `backups/`，迁移后立即落盘；悬空 `folderId` 自动修正为 `null`。有单测覆盖（`tests/folders.test.ts`）。
 - **退出**：`before-quit` 中 `downloads.dispose()` + `store.flushNow()`。
@@ -240,6 +241,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-013 手动播放列表：有序单集列表 + 可分享导出
+
+- **背景**：REQ-02-011 要求「跨节目混排、自定义顺序、可分享」，与智能列表的规则求值语义不同。
+- **备选**：A. 单独建 `ManualPlaylist` 集合（两种实体、两套 API 与迁移）；B. 统一 `Playlist` 实体用 `kind` 区分，`rules`/`episodeIds` 按类型存一端（本方案）；C. 手动列表也建模成特殊规则（表达不了任意顺序）。
+- **决策**：B。手动列表保存有序 `episodeIds`（去重、忽略不存在的单集），支持拖拽排序与移出；「可分享」= 导出 M3U（已下载单集写本地路径，可离线导入其他播放器）+ 复制 Markdown 分享文本。
+- **后果**：schema v4 迁移；`EpisodeRow` 增加「加入播放列表」子菜单；M3U 是单向导出（不解析导入）；播放列表与队列相互独立（加入队列需显式操作）。
+- **验证**：`tests/playlists.test.ts`（手动 CRUD/排序/移出/v3→v4 迁移）、`tests/m3u.test.ts`（M3U 与分享文本格式）；`screenshots/13-manual-playlist.png`。
+
 ### ADR-012 智能播放列表：只存规则、实时求值
 
 - **背景**：REQ-02-010 要求「规则组合：时长 <30 分、未听、最近 7 天、来自指定分组」等自动聚合，且规则会随订阅/进度变化。
@@ -312,6 +321,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.4 | 新增 ADR-013（手动播放列表 + M3U 分享导出）与 `Playlist.kind` 模型；schema v4 迁移说明 |
 | 2026-11-18 | v1.3 | 新增 ADR-012（智能播放列表：只存规则 + 实时求值）与 `SmartPlaylist` 领域对象；schema v3 迁移说明 |
 | 2026-11-18 | v1.2 | 新增 ADR-011（schema v2 分组模型与迁移）与 `Folder` 领域对象；补 OPML 分组层级与标签归一化规则 |
 | 2026-11-18 | v1.1 | 新增 ADR-010（迷你播放器跨窗口架构）与 `main/mini-window` 模块；补全局媒体键、睡眠定时、自动下载接线说明 |

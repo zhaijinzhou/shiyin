@@ -8,6 +8,8 @@ import {
   type HistoryEntry,
   type LibrarySnapshot,
   type LibraryStats,
+  type Playlist,
+  type PlaylistKind,
   type PlaylistRules,
   type Podcast,
   type Progress,
@@ -193,7 +195,7 @@ export class LibraryStore {
     const folders = version >= 2 && Array.isArray(source.folders)
       ? source.folders.map((folder) => normalizeFolder(folder)).filter((folder) => folder.id && folder.name)
       : []
-    // v2 → v3：新增智能播放列表（ADR-012）
+    // v3 → v4：播放列表分「智能/手动」两类（ADR-013）；旧记录默认按智能播放列表迁移
     const playlists = version >= 3 && Array.isArray(source.playlists)
       ? source.playlists.map((playlist) => normalizePlaylist(playlist)).filter((playlist) => playlist.id && playlist.name)
       : []
@@ -534,13 +536,21 @@ export class LibraryStore {
     return this.data.playlists.find((playlist) => playlist.id === playlistId)
   }
 
-  createPlaylist(input: { name: string; rules: PlaylistRules }): SmartPlaylist {
+  createPlaylist(input: {
+    name: string
+    kind?: PlaylistKind
+    rules?: PlaylistRules
+    episodeIds?: string[]
+  }): Playlist {
     const name = normalizePlaylistName(input.name)
     if (!name) throw new Error('播放列表名不能为空')
-    const playlist: SmartPlaylist = {
+    const kind: PlaylistKind = input.kind === 'manual' ? 'manual' : 'smart'
+    const playlist: Playlist = {
       id: newPlaylistId(),
       name,
-      rules: sanitizePlaylistRules(input.rules),
+      kind,
+      rules: kind === 'smart' ? sanitizePlaylistRules(input.rules ?? defaultPlaylistRules()) : null,
+      episodeIds: kind === 'manual' ? this.sanitizeEpisodeIds(input.episodeIds ?? []) : [],
       createdAt: this.now(),
       sortIndex: this.data.playlists.reduce((max, item) => Math.max(max, item.sortIndex), 0) + 1
     }
@@ -549,20 +559,75 @@ export class LibraryStore {
     return playlist
   }
 
-  updatePlaylist(playlistId: string, patch: { name?: string; rules?: PlaylistRules }): void {
+  updatePlaylist(playlistId: string, patch: { name?: string; rules?: PlaylistRules; episodeIds?: string[] }): void {
     const playlist = this.getPlaylist(playlistId)
     if (!playlist) return
     if (typeof patch.name === 'string') {
       const name = normalizePlaylistName(patch.name)
       if (name) playlist.name = name
     }
-    if (patch.rules) playlist.rules = sanitizePlaylistRules(patch.rules)
+    if (playlist.kind === 'smart' && patch.rules) {
+      playlist.rules = sanitizePlaylistRules(patch.rules)
+    }
+    if (playlist.kind === 'manual' && Array.isArray(patch.episodeIds)) {
+      playlist.episodeIds = this.sanitizeEpisodeIds(patch.episodeIds)
+    }
     this.markDirty()
   }
 
   removePlaylist(playlistId: string): void {
     this.data.playlists = this.data.playlists.filter((playlist) => playlist.id !== playlistId)
     this.markDirty()
+  }
+
+  /** 手动播放列表：追加单集（去重、只接受库内存在的单集）。 */
+  addEpisodesToPlaylist(playlistId: string, episodeIds: string[]): number {
+    const playlist = this.getPlaylist(playlistId)
+    if (!playlist || playlist.kind !== 'manual') return 0
+    const existing = new Set(playlist.episodeIds)
+    let added = 0
+    for (const episodeId of episodeIds) {
+      if (existing.has(episodeId)) continue
+      if (!this.getEpisode(episodeId)) continue
+      playlist.episodeIds.push(episodeId)
+      existing.add(episodeId)
+      added += 1
+    }
+    if (added > 0) this.markDirty()
+    return added
+  }
+
+  removeEpisodeFromPlaylist(playlistId: string, episodeId: string): void {
+    const playlist = this.getPlaylist(playlistId)
+    if (!playlist || playlist.kind !== 'manual') return
+    playlist.episodeIds = playlist.episodeIds.filter((id) => id !== episodeId)
+    this.markDirty()
+  }
+
+  /** 手动播放列表：按给定顺序重排（未出现在列表中的元素保持原相对位置）。 */
+  reorderPlaylistEpisodes(playlistId: string, episodeIds: string[]): void {
+    const playlist = this.getPlaylist(playlistId)
+    if (!playlist || playlist.kind !== 'manual') return
+    const allowed = new Set(playlist.episodeIds)
+    const next: string[] = []
+    for (const id of episodeIds) {
+      if (allowed.has(id) && !next.includes(id)) next.push(id)
+    }
+    for (const id of playlist.episodeIds) {
+      if (!next.includes(id)) next.push(id)
+    }
+    playlist.episodeIds = next
+    this.markDirty()
+  }
+
+  private sanitizeEpisodeIds(input: string[]): string[] {
+    const output: string[] = []
+    for (const episodeId of input) {
+      const id = String(episodeId ?? '').trim()
+      if (!id || output.includes(id)) continue
+      output.push(id)
+    }
+    return output
   }
 
   /* -------------------------------------------------------------- */
@@ -956,12 +1021,15 @@ export function sanitizePlaylistRules(input: PlaylistRules): PlaylistRules {
   }
 }
 
-function normalizePlaylist(input: unknown): SmartPlaylist {
-  const source = (typeof input === 'object' && input !== null ? input : {}) as Partial<SmartPlaylist>
+function normalizePlaylist(input: unknown): Playlist {
+  const source = (typeof input === 'object' && input !== null ? input : {}) as Partial<Playlist>
+  const kind: PlaylistKind = source.kind === 'manual' ? 'manual' : 'smart'
   return {
     id: String(source.id ?? ''),
     name: normalizePlaylistName(String(source.name ?? '')),
-    rules: sanitizePlaylistRules(source.rules as PlaylistRules),
+    kind,
+    rules: kind === 'smart' ? sanitizePlaylistRules((source.rules ?? defaultPlaylistRules()) as PlaylistRules) : null,
+    episodeIds: kind === 'manual' && Array.isArray(source.episodeIds) ? source.episodeIds.map(String) : [],
     createdAt: Number(source.createdAt ?? 0),
     sortIndex: Number(source.sortIndex ?? 0)
   }

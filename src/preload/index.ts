@@ -69,7 +69,12 @@ const api: ShiYinApi = {
   playlists: {
     create: (input) => invoke(IPC.playlistCreate, input),
     update: (input) => invoke(IPC.playlistUpdate, input),
-    remove: (input) => invoke(IPC.playlistRemove, input)
+    remove: (input) => invoke(IPC.playlistRemove, input),
+    addEpisodes: (input) => invoke(IPC.playlistAddEpisodes, input),
+    removeEpisode: (input) => invoke(IPC.playlistRemoveEpisode, input),
+    reorder: (input) => invoke(IPC.playlistReorder, input),
+    exportM3u: (input) => invoke(IPC.playlistExportM3u, input),
+    copyShareText: (input) => invoke(IPC.playlistCopyText, input)
   },
   progress: {
     save: (input) => invoke(IPC.progressSave, input),

@@ -1,11 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron'
 import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   APP_NAME,
   IPC,
-  defaultPlaylistRules,
   type AppEvent,
+  type Episode,
   type LibrarySnapshot,
   type PlayerBroadcast,
   type PlayerCommand,
@@ -15,6 +15,7 @@ import {
 } from '@shared/contracts'
 import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
+import { buildM3u, buildShareText } from './lib/m3u'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
@@ -190,12 +191,19 @@ export function registerIpcHandlers(context: IpcContext): void {
     afterWrite()
   })
 
-  /* ---------------- 智能播放列表（REQ-02-010） ---------------- */
-  handle(IPC.playlistCreate, async (input: { name: string; rules: PlaylistRules }) => {
+  /* ---------------- 播放列表（REQ-02-010 / 02-011） ---------------- */
+  handle(IPC.playlistCreate, async (input: {
+    name: string
+    kind?: 'smart' | 'manual'
+    rules?: PlaylistRules
+    episodeIds?: string[]
+  }) => {
     try {
       const playlist = store.createPlaylist({
         name: String(input?.name ?? ''),
-        rules: input?.rules ?? defaultPlaylistRules()
+        kind: input?.kind,
+        rules: input?.rules,
+        episodeIds: Array.isArray(input?.episodeIds) ? input.episodeIds.map(String) : []
       })
       store.flushNow()
       afterWrite()
@@ -204,8 +212,12 @@ export function registerIpcHandlers(context: IpcContext): void {
       throw new AppError('validation', error instanceof Error ? error.message : String(error))
     }
   })
-  handle(IPC.playlistUpdate, async (input: { playlistId: string; name?: string; rules?: PlaylistRules }) => {
-    store.updatePlaylist(String(input?.playlistId ?? ''), { name: input?.name, rules: input?.rules })
+  handle(IPC.playlistUpdate, async (input: { playlistId: string; name?: string; rules?: PlaylistRules; episodeIds?: string[] }) => {
+    store.updatePlaylist(String(input?.playlistId ?? ''), {
+      name: input?.name,
+      rules: input?.rules,
+      episodeIds: input?.episodeIds
+    })
     store.flushNow()
     afterWrite()
   })
@@ -213,6 +225,50 @@ export function registerIpcHandlers(context: IpcContext): void {
     store.removePlaylist(String(input?.playlistId ?? ''))
     store.flushNow()
     afterWrite()
+  })
+  handle(IPC.playlistAddEpisodes, async (input: { playlistId: string; episodeIds: string[] }) => {
+    const added = store.addEpisodesToPlaylist(
+      String(input?.playlistId ?? ''),
+      Array.isArray(input?.episodeIds) ? input.episodeIds.map(String) : []
+    )
+    if (added > 0) {
+      store.flushNow()
+      afterWrite()
+    }
+    return added
+  })
+  handle(IPC.playlistRemoveEpisode, async (input: { playlistId: string; episodeId: string }) => {
+    store.removeEpisodeFromPlaylist(String(input?.playlistId ?? ''), String(input?.episodeId ?? ''))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.playlistReorder, async (input: { playlistId: string; episodeIds: string[] }) => {
+    store.reorderPlaylistEpisodes(
+      String(input?.playlistId ?? ''),
+      Array.isArray(input?.episodeIds) ? input.episodeIds.map(String) : []
+    )
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.playlistExportM3u, async (input: { playlistId: string }) => {
+    const playlist = store.getPlaylist(String(input?.playlistId ?? ''))
+    if (!playlist) return { canceled: true, count: 0 }
+    const episodes = resolvePlaylistEpisodes(store, playlist)
+    const target = await saveAs(context.getWindow(), {
+      title: '导出播放列表',
+      defaultPath: join(app.getPath('documents'), `${playlist.name}-${dateStamp()}.m3u`),
+      filters: [{ name: 'M3U', extensions: ['m3u', 'm3u8'] }]
+    })
+    if (!target) return { canceled: true, count: 0 }
+    writeFileSync(target, buildM3u({ episodes, podcasts: store.getPodcasts() }), 'utf8')
+    return { canceled: false, path: target, count: episodes.length }
+  })
+  handle(IPC.playlistCopyText, async (input: { playlistId: string }) => {
+    const playlist = store.getPlaylist(String(input?.playlistId ?? ''))
+    if (!playlist) return 0
+    const episodes = resolvePlaylistEpisodes(store, playlist)
+    clipboard.writeText(buildShareText({ episodes, podcasts: store.getPodcasts(), title: playlist.name }))
+    return episodes.length
   })
   handle(IPC.setStarred, async (input: { episodeId: string; starred: boolean }) => {
     store.setStarred(String(input?.episodeId ?? ''), Boolean(input?.starred))
@@ -441,8 +497,18 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle(IPC.winIsMaximized, () => context.getWindow()?.isMaximized() ?? false)
 }
 
-function pickPodcastPatch(patch: Record<string, unknown>): Partial<Podcast> {
-  const output: Partial<Podcast> = {}
+/** 播放列表 → 单集列表（手动按保存顺序；智能按规则求值不在此处理）。 */
+function resolvePlaylistEpisodes(store: LibraryStore, playlist: { kind: string; episodeIds: string[] }): Episode[] {
+  if (playlist.kind !== 'manual') return []
+  const output: Episode[] = []
+  for (const episodeId of playlist.episodeIds) {
+    const episode = store.getEpisode(episodeId)
+    if (episode) output.push(episode)
+  }
+  return output
+}
+
+function pickPodcastPatch(patch: Record<string, unknown>): Partial<Podcast> {  const output: Partial<Podcast> = {}
   if (typeof patch.fetchIntervalMin === 'number') {
     output.fetchIntervalMin = Math.max(0, Math.min(24 * 60, Math.round(patch.fetchIntervalMin)))
   }
