@@ -86,6 +86,7 @@ graph TB
 | feed | `src/main/feed/{discover,rss,mapper,service,opml}.ts` | feed 地址发现、RSS/Atom 解析、领域映射、订阅/刷新/OPML | UI 文案 |
 | 下载 | `src/main/download/downloader.ts` | 并发队列、`.part` 落盘、Range 续传、路径校验 | 下载调度策略（v0.2） |
 | 下载保留 | `src/main/download/retention.ts` | 纯函数策略：保留最近 N 集、总空间上限、保护正在播放 | 实际删文件（由 DownloadManager 执行） |
+| 字幕 | `src/shared/transcript.ts`、`src/main/transcript-service.ts` | VTT/SRT/JSON 解析与格式化（纯函数）、抓取发布者字幕、本地导入缓存、导出 | 语音转写（实验批，未实现） |
 | 数据仓 | `src/main/store/{library-store,stats,defaults}.ts` | JSON 原子持久化、迁移/备份、领域状态变更、统计口径 | 网络 |
 | 网络 | `src/main/lib/http.ts` | 超时/体积上限/重试/编码识别/错误分类 | 业务解析 |
 | 主进程外壳 | `src/main/index.ts` | 窗口、托盘、通知、定时刷新、协议、生命周期、全局媒体键 | 业务规则 |
@@ -242,6 +243,15 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-015 字幕/逐字稿：统一 Cue 模型 + 独立缓存目录
+
+- **背景**：REQ-06-004/006 要求「点文字跳转」与「字幕导入导出」，字幕可能来自发布者 `podcast:transcript`，也可能由用户本地导入；音频可能是任意时长。
+- **备选**：A. 把字幕写入 `library.json`（schema 频繁变更、数据文件膨胀）；B. 独立缓存目录 + 统一 Cue 模型（本方案）；C. 每次打开都重新抓取（离线不可用、慢）。
+- **决策**：B。`shared/transcript.ts` 负责「解析/格式化」纯函数；主进程 `TranscriptService` 负责抓取、缓存（`<userData>/data/transcripts/<episodeId>.json`）与导入导出。
+- **重要约束**：缓存**不能**放在 `<userData>/cache/`——Windows 下该路径与 Chromium 的 `Cache` 同名目录冲突，浏览器进程会管理/清空它（第十轮实测踩坑并修正）。
+- **后果**：schema 不变；「清理痕迹」会清空字幕缓存；导入的字幕覆盖网络字幕；字幕不参与搜索索引（v0.3 可扩展）。
+- **验证**：`tests/transcript.test.ts`（9 用例：SRT/VTT/JSON 解析、时间戳、导出 round-trip、格式猜测）；`screenshots/18-transcript.png`；真实抓取路径由网络冒烟与手动导入覆盖。
+
 ### ADR-014 下载保留策略：纯函数选择 + 主进程执行
 
 - **背景**：REQ-05-006 要求「听完删除 / 保留最近 N 集 / 总空间上限」，且不能误删正在播放的音频。
@@ -330,6 +340,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.6 | 新增 ADR-015（字幕/逐字稿：统一 Cue 模型 + 独立缓存目录）与字幕服务模块；补 E2E 测试钩子说明 |
 | 2026-11-18 | v1.5 | 新增 ADR-014（下载保留策略）与 `main/download/retention` 模块；补批量下载与按节目占用统计说明 |
 | 2026-11-18 | v1.4 | 新增 ADR-013（手动播放列表 + M3U 分享导出）与 `Playlist.kind` 模型；schema v4 迁移说明 |
 | 2026-11-18 | v1.3 | 新增 ADR-012（智能播放列表：只存规则 + 实时求值）与 `SmartPlaylist` 领域对象；schema v3 迁移说明 |

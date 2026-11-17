@@ -1797,6 +1797,95 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   z-index: 1;
 }
 
+/* 逐字稿面板（REQ-06-004 / 06-006） ------------------------------------ */
+
+.transcript-modal {
+  width: min(720px, calc(100vw - 60px));
+  max-height: min(84vh, 780px);
+  display: flex;
+  flex-direction: column;
+}
+
+.transcript-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.transcript-head-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.transcript-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.transcript-episode {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transcript-actions {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  flex: 0 0 auto;
+}
+
+.transcript-body {
+  flex: 1;
+  min-height: 220px;
+  overflow-y: auto;
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.transcript-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cue-row {
+  display: flex;
+  gap: 12px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 8px;
+  transition: background var(--transition);
+}
+
+.cue-row:hover {
+  background: var(--hover);
+}
+
+.cue-time {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  min-width: 46px;
+  padding-top: 3px;
+  flex: 0 0 auto;
+}
+
+.cue-text {
+  flex: 1;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
 /* 筛选 tabs ------------------------------------------------------------ */
 
 .filter-tabs {

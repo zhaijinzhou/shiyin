@@ -21,6 +21,7 @@ import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
 import type { FeedService } from './feed/service'
 import type { MiniPlayerWindow } from './mini-window'
+import type { TranscriptService } from './transcript-service'
 import type { LibraryStore } from './store/library-store'
 import { sanitizeSettingsPatch, defaultSettings } from './store/defaults'
 
@@ -47,6 +48,8 @@ export interface IpcContext {
   onSettingsChanged?: (settings: Settings) => void
   /** 迷你播放器窗口（REQ-03-015）。 */
   miniWindow?: MiniPlayerWindow | null
+  /** 字幕 / 逐字稿服务（REQ-06-004 / 06-006）。 */
+  transcripts: TranscriptService
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -270,6 +273,36 @@ export function registerIpcHandlers(context: IpcContext): void {
     clipboard.writeText(buildShareText({ episodes, podcasts: store.getPodcasts(), title: playlist.name }))
     return episodes.length
   })
+
+  /* ---------------- 字幕 / 逐字稿（REQ-06-004 / 06-006） ---------------- */
+  handle(IPC.transcriptLoad, async (input: { episodeId: string }) =>
+    context.transcripts.load(String(input?.episodeId ?? ''))
+  )
+  handle(IPC.transcriptImport, async (input: { episodeId: string }) => {
+    const episodeId = String(input?.episodeId ?? '')
+    const source = await chooseFile(context.getWindow(), {
+      title: '导入字幕文件',
+      properties: ['openFile'],
+      filters: [{ name: '字幕', extensions: ['vtt', 'srt', 'json'] }]
+    })
+    if (!source) return { canceled: true, count: 0 }
+    const count = context.transcripts.importFromFile(episodeId, source)
+    return { canceled: false, count }
+  })
+  handle(IPC.transcriptExport, async (input: { episodeId: string; format: 'vtt' | 'srt' | 'json' }) => {
+    const episodeId = String(input?.episodeId ?? '')
+    const format = input?.format === 'vtt' || input?.format === 'json' ? input.format : 'srt'
+    const rendered = await context.transcripts.renderExport(episodeId, format)
+    const episode = store.getEpisode(episodeId)
+    const target = await saveAs(context.getWindow(), {
+      title: '导出字幕',
+      defaultPath: join(app.getPath('documents'), `${(episode?.title ?? 'transcript').slice(0, 40)}.${format}`),
+      filters: [{ name: format.toUpperCase(), extensions: [format] }]
+    })
+    if (!target) return { canceled: true, count: 0 }
+    writeFileSync(target, rendered.content, 'utf8')
+    return { canceled: false, path: target, count: rendered.count }
+  })
   handle(IPC.setStarred, async (input: { episodeId: string; starred: boolean }) => {
     store.setStarred(String(input?.episodeId ?? ''), Boolean(input?.starred))
     store.flushNow()
@@ -441,6 +474,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (input?.caches) {
       try {
         await session.defaultSession.clearCache()
+        context.transcripts.clearCache()
       } catch (error) {
         console.error('[ipc] 清理缓存失败', error)
       }

@@ -6,12 +6,14 @@ import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Player
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
 import { retentionFromSettings, selectRetentionEvictions } from './download/retention'
+import { runPlaybackSelfTest } from './e2e'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
 import { isAllowedLocalFile } from './lib/paths'
 import { MiniPlayerWindow } from './mini-window'
-import { seedDemoLibrary, shouldSeed } from './seed'
+import { seedDemoLibrary, seedDemoTranscript, shouldSeed } from './seed'
 import { LibraryStore } from './store/library-store'
+import { TranscriptService } from './transcript-service'
 
 /**
  * 主进程入口（ADR-001 / ADR-004）。
@@ -44,6 +46,7 @@ let store: LibraryStore
 let catalog: ItunesCatalog
 let feeds: FeedService
 let downloads: DownloadManager
+let transcripts: TranscriptService
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -178,7 +181,9 @@ async function bootstrap(): Promise<void> {
   })
   store.load()
   if (shouldSeed()) seedDemoLibrary(store)
+  seedDemoTranscript(store)
   applyUiOverrides(store)
+  transcripts = new TranscriptService(store, join(userData, 'data', 'transcripts'))
 
   catalog = new ItunesCatalog()
   feeds = new FeedService({
@@ -246,7 +251,8 @@ async function bootstrap(): Promise<void> {
       syncGlobalShortcuts()
       applyRetention()
     },
-    miniWindow: miniPlayer
+    miniWindow: miniPlayer,
+    transcripts
   })
 
   applyRetention()
@@ -364,6 +370,8 @@ function createWindow(): void {
   if (initialView) query.view = initialView
   if (initialPodcastId) query.podcastId = initialPodcastId
   if (initialPlaylistId) query.playlistId = initialPlaylistId
+  if (process.env.SHIYIN_E2E === '1') query.test = '1'
+  if (process.env.SHIYIN_SCREENSHOT_TRANSCRIPT) query.transcript = process.env.SHIYIN_SCREENSHOT_TRANSCRIPT
   if (!app.isPackaged && devUrl) {
     const search = new URLSearchParams(query).toString()
     void mainWindow.loadURL(search ? `${devUrl}?${search}` : devUrl)
@@ -379,6 +387,35 @@ function createWindow(): void {
         void captureScreenshot(SCREENSHOT_PATH)
       }, SCREENSHOT_DELAY)
     })
+  }
+
+  if (process.env.SHIYIN_E2E === '1') {
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        void runE2E()
+      }, 1200)
+    })
+  }
+}
+
+/** E2E 播放冒烟：驱动真实渲染进程播放测试音频并校验进度落盘。 */
+async function runE2E(): Promise<void> {
+  const audioUrl = process.env.SHIYIN_TEST_AUDIO_URL
+  if (!mainWindow || !audioUrl) {
+    console.error('[e2e] FAIL 缺少窗口或 SHIYIN_TEST_AUDIO_URL')
+    quitting = true
+    app.exit(1)
+    return
+  }
+  let passed = false
+  try {
+    passed = await runPlaybackSelfTest({ window: mainWindow, store, audioUrl })
+  } catch (error) {
+    console.error('[e2e] FAIL 异常', error)
+  } finally {
+    store.flushNow()
+    quitting = true
+    app.exit(passed ? 0 : 1)
   }
 }
 

@@ -10,8 +10,8 @@
 |---|---|
 | 版本 | v0.1.0（核心闭环 MVP，首批 38 项需求中的已实现子集） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
-| 质量门禁 | `pnpm run check` 全绿：typecheck + 155 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 |
-| UI 验证 | `pnpm run screenshot` 自动截取 14 张界面截图；另有 3 张打包/安装/便携版验证截图（共 17 张，见 `screenshots/`） |
+| 质量门禁 | `pnpm run check` 全绿：typecheck + 164 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 |
+| UI 验证 | `pnpm run screenshot` 自动截取 15 张界面截图；另有 3 张打包/安装/便携版验证截图（共 18 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 387ms（`pnpm perf`，本机 SSD） |
 | 发布形态 | Windows 免签名内测包（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`）；签名待确认（Q-019） |
 
@@ -30,6 +30,7 @@
 - 播放列表排序：手动（支持拖拽排序与拖到分组）/ 最近更新 / 未听数量
 - 智能播放列表：按未听/已听/收藏、时长区间、最近 N 天、分组（含子分组）、标签、数量上限与排序方式组合规则，实时求值
 - 手动播放列表：跨节目混排、拖拽排序、随时加入单集、导出 M3U / 复制分享文本
+- 逐字稿 / 字幕：发布者字幕抓取与本地导入（VTT/SRT/JSON）、点击任意一句跳到对应时间、导出 SRT/VTT/JSON
 - 收藏（星标）单集、全局收藏列表（取消订阅后收藏与进度仍保留，重新订阅可恢复）
 - 归档单集、标记已听/未听
 - 听完自动归档
@@ -77,9 +78,10 @@ pnpm dev          # 开发模式（热更新）
 pnpm run check    # 类型检查 + 测试 + 构建（提交前必须全绿）
 pnpm build        # 产出 out/
 pnpm start        # 预览构建产物
-pnpm test         # 仅跑测试（155 个用例；网络冒烟默认跳过）
+pnpm test         # 仅跑测试（164 个用例；网络冒烟默认跳过）
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
-pnpm screenshot   # 用隔离数据目录启动并截取 14 张界面截图
+pnpm test:e2e     # E2E 播放冒烟（真实 Chromium 解码 + seek + 进度落盘）
+pnpm screenshot   # 用隔离数据目录启动并截取 15 张界面截图
 pnpm perf         # 实测冷启动耗时（3 次采样取中位数）
 pnpm dist         # 打包 Windows 安装包 + 便携版到 release/
 pnpm verify:dist  # 校验制品大小与 SHA256

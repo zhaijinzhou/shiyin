@@ -270,6 +270,19 @@ export interface LibraryStats {
   streakDays: number
 }
 
+/**
+ * 字幕 / 逐字稿（REQ-06-004 点文字跳转 / REQ-06-006 字幕导入导出）。
+ * 解析与格式化在 shared/transcript.ts（纯函数），主进程负责抓取/缓存/导入导出文件。
+ */
+export interface TranscriptResult {
+  episodeId: string
+  episodeTitle: string
+  podcastTitle: string
+  format: 'vtt' | 'srt' | 'json'
+  cues: Array<{ start: number; end: number; text: string }>
+  source: 'cache' | 'network' | 'import'
+}
+
 /** 主进程 → 渲染进程的完整状态快照。渲染进程所有视图都从它派生。 */
 export interface LibrarySnapshot {
   schemaVersion: number
@@ -462,7 +475,7 @@ export interface ShiYinApi {
   tags: {
     set(input: { podcastId: string; tags: string[] }): Promise<void>
   }
-  /** 播放列表（REQ-02-010 智能 / 02-011 手动）。 */
+  /** 智能播放列表（REQ-02-010）。 */
   playlists: {
     create(input: {
       name: string
@@ -481,6 +494,17 @@ export interface ShiYinApi {
     exportM3u(input: { playlistId: string }): Promise<{ canceled: boolean; path?: string; count: number }>
     /** 复制分享文本（Markdown 列表）到剪贴板。 */
     copyShareText(input: { playlistId: string }): Promise<number>
+  }
+  /** 字幕 / 逐字稿（REQ-06-004 / 06-006）。 */
+  transcripts: {
+    load(input: { episodeId: string }): Promise<TranscriptResult>
+    /** 从本地文件导入字幕（VTT/SRT/JSON），覆盖缓存。 */
+    import(input: { episodeId: string }): Promise<{ canceled: boolean; count: number }>
+    /** 导出当前字幕为指定格式文件。 */
+    export(input: {
+      episodeId: string
+      format: 'vtt' | 'srt' | 'json'
+    }): Promise<{ canceled: boolean; path?: string; count: number }>
   }
   progress: {
     save(input: ProgressSaveInput): Promise<void>
@@ -583,6 +607,9 @@ export const IPC = {
   playlistReorder: 'shiyin:playlist:reorder',
   playlistExportM3u: 'shiyin:playlist:export-m3u',
   playlistCopyText: 'shiyin:playlist:copy-text',
+  transcriptLoad: 'shiyin:transcript:load',
+  transcriptImport: 'shiyin:transcript:import',
+  transcriptExport: 'shiyin:transcript:export',
   setStarred: 'shiyin:ep:star',
   setArchived: 'shiyin:ep:archive',
   markPlayed: 'shiyin:ep:played',

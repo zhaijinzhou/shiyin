@@ -387,6 +387,20 @@ const zhCN: Dict = {
   'downloads.cleanPodcast': '清理该节目下载',
   'downloads.cleanPodcastConfirm': '删除「{name}」已下载的 {n} 个文件（{size}）？订阅与播放进度会保留。',
   'downloads.cleanedPodcast': '已清理「{name}」的下载',
+  'transcript.open': '逐字稿 / 字幕',
+  'transcript.title': '逐字稿',
+  'transcript.loading': '正在加载字幕…',
+  'transcript.empty': '这集还没有字幕。可以加载发布者提供的字幕，或导入本地字幕文件。',
+  'transcript.import': '导入字幕文件',
+  'transcript.export': '导出字幕',
+  'transcript.source.cache': '本地缓存',
+  'transcript.source.network': '来自发布者',
+  'transcript.source.import': '已导入',
+  'transcript.imported': '已导入 {n} 条字幕',
+  'transcript.exported': '已导出 {n} 条字幕到 {path}',
+  'transcript.seekHint': '点击任意一句跳转到对应时间',
+  'transcript.cuesCount': '{n} 条字幕',
+  'transcript.loadFailed': '字幕加载失败',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -771,6 +785,20 @@ const enUS: Dict = {
   'downloads.cleanPodcast': 'Clean this show',
   'downloads.cleanPodcastConfirm': 'Delete {n} downloaded files ({size}) of "{name}"? Subscriptions and progress are kept.',
   'downloads.cleanedPodcast': 'Cleaned downloads of "{name}"',
+  'transcript.open': 'Transcript / subtitles',
+  'transcript.title': 'Transcript',
+  'transcript.loading': 'Loading transcript…',
+  'transcript.empty': 'No transcript yet. Load the publisher transcript or import a local subtitle file.',
+  'transcript.import': 'Import subtitle',
+  'transcript.export': 'Export transcript',
+  'transcript.source.cache': 'Cached',
+  'transcript.source.network': 'From publisher',
+  'transcript.source.import': 'Imported',
+  'transcript.imported': 'Imported {n} cues',
+  'transcript.exported': 'Exported {n} cues to {path}',
+  'transcript.seekHint': 'Click any line to jump to that time',
+  'transcript.cuesCount': '{n} cues',
+  'transcript.loadFailed': 'Failed to load transcript',
   'starred.orphan': 'Show unsubscribed'
 }
 

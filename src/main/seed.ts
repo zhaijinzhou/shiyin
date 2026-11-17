@@ -1,5 +1,7 @@
 import type { Episode, Podcast } from '@shared/contracts'
 import { defaultPlaylistRules } from '@shared/contracts'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { LibraryStore } from './store/library-store'
 
 /**
@@ -153,12 +155,40 @@ function escapeXml(value: string): string {
   })
 }
 
+/** 截图/演示用字幕缓存（仅 SHIYIN_SEED_TRANSCRIPT=1 时写入，非生产路径）。 */
+export function seedDemoTranscript(store: LibraryStore): void {
+  if (process.env.SHIYIN_SEED_TRANSCRIPT !== '1') return
+  const episode = store.getEpisodesOf('pod_seed_tech')[0]
+  if (!episode) return
+  const cues = [
+    { start: 0, end: 6.5, text: '欢迎收听科技早知道，这一期我们聊聊 Agent 时代的产品经理在做什么。' },
+    { start: 6.5, end: 14, text: '过去一年，模型能力提升很快，产品经理的工作重心从写需求文档转向定义评测与工作流。' },
+    { start: 14, end: 22, text: '我们先从一个真实的案例说起：一个只有三个人的团队，如何用 Agent 做出可用的内部工具。' },
+    { start: 22, end: 30, text: '第一个经验是，把「可验证」放在「可演示」之前，评测集比 Demo 更能说明问题。' },
+    { start: 30, end: 38, text: '第二个经验是，工作流要能回滚：Agent 的每一步都要有可恢复的中间状态。' },
+    { start: 38, end: 46, text: '第三个经验是冷启动：先把高频、低风险的环节自动化，再逐步扩展到核心流程。' },
+    { start: 46, end: 54, text: '聊到最后，我们都同意：这一轮不是「AI 取代产品经理」，而是产品经理要重新定义自己的产出。' },
+    { start: 54, end: 60, text: '感谢收听，我们下期见。' }
+  ]
+  // 注意：不要放在 <userData>/cache 下——Chromium 会管理同名 Cache 目录并可能清空
+  const dir = join(store.dataDir, 'data', 'transcripts')
+  mkdirSync(dir, { recursive: true })
+  const target = join(dir, `${episode.id.replace(/[^\w-]/g, '_')}.json`)
+  writeFileSync(
+    target,
+    JSON.stringify({ format: 'vtt', cues, updatedAt: Date.now(), source: 'network' }),
+    'utf8'
+  )
+}
+
 export function shouldSeed(): boolean {
   return process.env.SHIYIN_SEED === '1'
 }
 
 export function seedDemoLibrary(store: LibraryStore): void {
   if (store.getPodcasts().length > 0) return
+  // E2E 播放冒烟：把所有种子单集的音频地址指向本地测试 WAV（仅测试环境设置）
+  const testAudioUrl = process.env.SHIYIN_TEST_AUDIO_URL
 
   SEEDS.forEach((seed, podcastIndex) => {
     const podcast: Podcast = {
@@ -195,7 +225,7 @@ export function seedDemoLibrary(store: LibraryStore): void {
       description: episode.description,
       pubDate: now - episode.daysAgo * DAY,
       durationSec: episode.durationMin * 60,
-      audioUrl: `https://example.com/audio/${seed.id}-${index}.mp3`,
+      audioUrl: testAudioUrl ?? `https://example.com/audio/${seed.id}-${index}.mp3`,
       fileSize: episode.durationMin * 60 * 16000,
       imageUrl: podcast.imageUrl,
       episodeNumber: seed.episodes.length - index,

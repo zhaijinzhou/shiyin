@@ -1,10 +1,12 @@
 import { AppProvider, useApp } from './state/AppProvider'
 import { PlayerProvider } from './state/PlayerProvider'
+import { TestBridge } from './state/TestBridge'
 import { useI18n } from './hooks/useI18n'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar } from './components/Sidebar'
 import { PlayerBar } from './components/PlayerBar'
 import { ToastHost } from './components/ToastHost'
+import { TranscriptHost } from './components/TranscriptHost'
 import { Icon } from './components/Icons'
 import { DiscoverView } from './views/DiscoverView'
 import { LibraryView } from './views/LibraryView'
@@ -22,6 +24,7 @@ export default function App(): JSX.Element {
   return (
     <AppProvider>
       <PlayerProvider>
+        <TestBridge />
         <Shell />
       </PlayerProvider>
     </AppProvider>
@@ -57,6 +60,7 @@ function Shell(): JSX.Element {
         </main>
       </div>
       <PlayerBar />
+      <TranscriptHost />
       <ToastHost />
     </div>
   )

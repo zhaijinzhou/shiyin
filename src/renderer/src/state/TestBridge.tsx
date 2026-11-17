@@ -1,0 +1,49 @@
+import { useEffect } from 'react'
+import { api } from '../lib/api'
+import { useApp } from './AppProvider'
+import { usePlayer } from './PlayerProvider'
+
+/**
+ * E2E 测试钩子（仅当 URL 带 `?test=1` 时挂载，生产正常流程不会出现）。
+ *
+ * 用途：`scripts/e2e-playback.mjs` 通过 Electron 主进程 executeJavaScript 驱动
+ * 真实渲染进程播放本地测试音频，验证「解码 → 播放 → seek → 暂停 → 进度落盘」。
+ * 只在测试环境启用，不暴露给普通会话；不提供文件系统或任意 IPC 能力。
+ */
+export function TestBridge(): null {
+  const app = useApp()
+  const player = usePlayer()
+  const enabled = new URLSearchParams(window.location.search).get('test') === '1'
+
+  useEffect(() => {
+    if (!enabled) return
+    const hook = {
+      ready: () => true,
+      playFirstWithAudio: (pattern: string): string | null => {
+        const episode = (app.snapshot?.episodes ?? []).find((item) => item.audioUrl.includes(pattern))
+        if (!episode) return null
+        player.playEpisode(episode.id)
+        return episode.id
+      },
+      status: () => ({
+        episodeId: player.status.episodeId,
+        playing: player.status.playing,
+        position: player.status.position,
+        duration: player.status.duration,
+        buffering: player.status.buffering,
+        error: player.status.error
+      }),
+      seek: (seconds: number) => player.seekTo(seconds),
+      pause: () => {
+        if (player.status.playing) player.toggle()
+      },
+      reloadSnapshot: () => api.getSnapshot()
+    }
+    ;(window as unknown as Record<string, unknown>).__shiyinTest = hook
+    return () => {
+      delete (window as unknown as Record<string, unknown>).__shiyinTest
+    }
+  }, [enabled, app.snapshot, player])
+
+  return null
+}

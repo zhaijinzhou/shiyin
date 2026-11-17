@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react'
+import type { TranscriptResult } from '@shared/contracts'
+import { formatDuration } from '@shared/media'
+import { useApp } from '../state/AppProvider'
+import { usePlayer } from '../state/PlayerProvider'
+import { useI18n } from '../hooks/useI18n'
+import { api, errorText } from '../lib/api'
+import { Icon } from './Icons'
+
+/** 打开逐字稿面板的全局事件（单集行 / 测试钩子 / 深链均可触发）。 */
+export const OPEN_TRANSCRIPT_EVENT = 'shiyin:open-transcript'
+
+export function openTranscript(episodeId: string): void {
+  window.dispatchEvent(new CustomEvent(OPEN_TRANSCRIPT_EVENT, { detail: { episodeId } }))
+}
+
+/**
+ * 逐字稿面板（REQ-06-004 点文字跳转 / REQ-06-006 字幕导入导出）。
+ * 字幕来源：主进程缓存 > 发布者 transcriptUrl；支持导入本地 VTT/SRT/JSON 与导出三种格式。
+ */
+export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onClose: () => void }): JSX.Element {
+  const app = useApp()
+  const player = usePlayer()
+  const { t, locale } = useI18n()
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<TranscriptResult | null>(null)
+
+  const load = async (): Promise<void> => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await api.transcripts.load({ episodeId })
+      setResult(data)
+    } catch (loadError) {
+      setError(errorText(loadError))
+      setResult(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episodeId])
+
+  const jump = (start: number): void => {
+    if (player.status.episodeId !== episodeId) {
+      player.playEpisode(episodeId)
+      window.setTimeout(() => player.seekTo(start), 700)
+    } else {
+      player.seekTo(start)
+    }
+  }
+
+  const importFile = async (): Promise<void> => {
+    const response = await app.runTask(() => api.transcripts.import({ episodeId }), { silentError: true })
+    if (!response || response.canceled) return
+    app.toast('success', t('transcript.imported', { n: response.count }))
+    void load()
+  }
+
+  const exportAs = async (format: 'srt' | 'vtt' | 'json'): Promise<void> => {
+    const response = await app.runTask(() => api.transcripts.export({ episodeId, format }), { silentError: true })
+    if (!response || response.canceled || !response.path) return
+    app.toast('success', t('transcript.exported', { n: response.count, path: response.path }))
+  }
+
+  const sourceLabel =
+    result?.source === 'cache'
+      ? t('transcript.source.cache')
+      : result?.source === 'import'
+        ? t('transcript.source.import')
+        : t('transcript.source.network')
+
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose} role="presentation">
+      <div className="modal transcript-modal" role="dialog" aria-modal="true" aria-label={t('transcript.title')} onMouseDown={(event) => event.stopPropagation()}>
+        <header className="transcript-head">
+          <div className="transcript-head-main">
+            <h3 className="modal-title">{t('transcript.title')}</h3>
+            <div className="transcript-meta">
+              {result ? (
+                <>
+                  <span className="badge badge-accent">{sourceLabel}</span>
+                  <span className="muted small">{t('transcript.cuesCount', { n: result.cues.length })}</span>
+                  <span className="muted small">{t('transcript.seekHint')}</span>
+                </>
+              ) : null}
+            </div>
+            {result ? <div className="transcript-episode">{result.podcastTitle} · {result.episodeTitle}</div> : null}
+          </div>
+          <div className="transcript-actions">
+            <button className="ghost-button small" onClick={() => void importFile()}>
+              <Icon name="downloads" size={14} />
+              {t('transcript.import')}
+            </button>
+            <details className="menu">
+              <summary className="ghost-button small">
+                <Icon name="external" size={14} />
+                {t('transcript.export')}
+              </summary>
+              <div className="menu-panel">
+                {(['srt', 'vtt', 'json'] as const).map((format) => (
+                  <button key={format} onClick={() => void exportAs(format)}>
+                    {format.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </details>
+            <button className="icon-button" onClick={onClose} aria-label={t('common.close')}>
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        </header>
+
+        <div className="transcript-body">
+          {loading ? (
+            <div className="state-panel">
+              <div className="spinner" />
+              <span>{t('transcript.loading')}</span>
+            </div>
+          ) : error ? (
+            <div className="state-panel">
+              <Icon name="playlist" size={22} />
+              <span>{t('transcript.loadFailed')}</span>
+              <span className="muted small">{error}</span>
+              <div className="button-row">
+                <button className="ghost-button small" onClick={() => void load()}>
+                  {t('common.retry')}
+                </button>
+                <button className="ghost-button small" onClick={() => void importFile()}>
+                  {t('transcript.import')}
+                </button>
+              </div>
+            </div>
+          ) : result && result.cues.length > 0 ? (
+            <div className="transcript-list">
+              {result.cues.map((cue, index) => (
+                <button key={`${cue.start}-${index}`} className="cue-row" onClick={() => jump(cue.start)}>
+                  <span className="cue-time">{formatDuration(cue.start, locale)}</span>
+                  <span className="cue-text">{cue.text}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="state-panel">
+              <span>{t('transcript.empty')}</span>
+              <button className="ghost-button small" onClick={() => void importFile()}>
+                {t('transcript.import')}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
