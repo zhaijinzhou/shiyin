@@ -79,6 +79,15 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   if (!(duration > 0)) return fail(`未拿到音频时长（duration=${duration}）`)
   log(`playing position=${position.toFixed(2)}s duration=${duration.toFixed(2)}s`)
 
+  // 3.5) 系统媒体会话（REQ-03-014）：播放中应为 playing 且带元数据标题
+  const mediaPlaying = (await window.webContents.executeJavaScript(
+    `({ state: navigator.mediaSession ? navigator.mediaSession.playbackState : null, title: navigator.mediaSession && navigator.mediaSession.metadata ? navigator.mediaSession.metadata.title : null })`,
+    true
+  )) as { state: string | null; title: string | null }
+  if (mediaPlaying.state !== 'playing') return fail(`媒体会话状态应为 playing（实际 ${mediaPlaying.state}）`)
+  if (!mediaPlaying.title) return fail('媒体会话缺少元数据标题')
+  log(`mediaSession playing title="${mediaPlaying.title}"`)
+
   // 4) seek 到 1.0 秒并在短间隔内校验（测试音频 3s，避免播完触发自动下一集）
   await window.webContents.executeJavaScript('window.__shiyinTest.seek(1.0)', true)
   await sleep(400)
@@ -98,6 +107,14 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   const persistedPosition = persisted?.progress?.positionSec ?? 0
   if (persistedPosition < 0.8) return fail(`进度未落盘（persisted=${persistedPosition}）`)
   log(`progress persisted position=${persistedPosition.toFixed(2)}s`)
+
+  // 5.5) 暂停后媒体会话应变为 paused
+  const mediaPaused = (await window.webContents.executeJavaScript(
+    `navigator.mediaSession ? navigator.mediaSession.playbackState : null`,
+    true
+  )) as string | null
+  if (mediaPaused !== 'paused') return fail(`暂停后媒体会话状态应为 paused（实际 ${mediaPaused}）`)
+  log('mediaSession paused ok')
 
   // 6) 二次启动恢复由单测/集成测试覆盖；这里校验库文件真实写入
   const raw = JSON.parse(readFileSync(store.libraryFile, 'utf8')) as {

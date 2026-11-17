@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-033 系统媒体控制：纯函数元数据 + 渲染层 Media Session
+
+- **背景**：REQ-03-014 要求系统媒体面板显示标题/封面/进度并可控制播放；Electron 无跨平台 SMTC API，Windows 上由 Chromium 的 Media Session 映射。此前元数据构造内联在 PlayerProvider，`playbackState` 未同步（SMTC 可能显示错误状态）。
+- **决策**：`shared/media-session.ts` 提供 `buildMediaSessionMetadata`（单集→标题/作者/专辑/封面，封面回退节目封面）与 `mediaSessionPlaybackState`（none/paused/playing）；PlayerProvider 用纯函数设置 `metadata`、`playbackState`、`setPositionState`、`setActionHandler`；E2E 在真实播放/暂停时断言 `navigator.mediaSession.playbackState` 与标题。
+- **后果**：元数据规则可单测；真实 SMTC 浮层/锁屏/耳机键仍需人工验收（KI-015），失败也不会阻塞播放。
+- **验证**：`tests/media-session.test.ts`（4 用例）+ `pnpm test:e2e` 新增断言（playing 带标题、暂停 paused）。
+
 ### ADR-032 目录筛选：客户端安全过滤（未知字段不参与）
 
 - **背景**：REQ-01-004 要求对搜索结果/分类列表按语言/地区/时长筛选；iTunes Search 返回 `country`，但 podcast 实体没有语言字段、没有单集时长字段（时长是单集级）。
@@ -478,6 +485,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.24 | 新增 ADR-033（系统媒体控制：纯函数元数据 + Media Session playbackState）与 `shared/media-session` |
 | 2026-11-18 | v1.23 | 新增 ADR-032（目录筛选：客户端安全过滤，未知字段不参与）与 `shared/catalog-filter` |
 | 2026-11-18 | v1.22 | 新增 ADR-031（抓取条件请求与失败退避）与 `feed/conditional-cache` |
 | 2026-11-18 | v1.21 | 新增 ADR-030（离线封面缓存：独立缓存层 + 自定义协议读取）与 `main/cover-cache` |

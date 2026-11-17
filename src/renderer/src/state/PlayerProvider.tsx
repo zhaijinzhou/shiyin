@@ -11,6 +11,7 @@ import {
 import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
 import { buildPlayerBroadcast } from '@shared/broadcast'
 import { audioSrcFor } from '@shared/media'
+import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/media-session'
 import { translate } from '@shared/i18n'
 import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
 import { api } from '../lib/api'
@@ -141,17 +142,17 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
 
   const updateMediaSession = useCallback((episode: Episode | null) => {
     if (!('mediaSession' in navigator)) return
-    if (!episode) {
+    const metadata = buildMediaSessionMetadata({
+      episode,
+      podcasts: snapshotRef.current?.podcasts ?? [],
+      appName: t('app.name')
+    })
+    if (!metadata) {
       navigator.mediaSession.metadata = null
       return
     }
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: episode.title,
-        artist: snapshotRef.current?.podcasts.find((podcast) => podcast.id === episode.podcastId)?.title ?? '',
-        album: t('app.name'),
-        artwork: episode.imageUrl ? [{ src: episode.imageUrl, sizes: '600x600' }] : []
-      })
+      navigator.mediaSession.metadata = new MediaMetadata(metadata)
     } catch (error) {
       console.error('[player] 媒体会话元数据失败', error)
     }
@@ -664,6 +665,19 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     })
     return off
   }, [next, previous, seekTo, skip, toggle])
+
+  // 系统媒体面板播放状态（Windows SMTC 依赖它区分 playing/paused/none）
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    try {
+      navigator.mediaSession.playbackState = mediaSessionPlaybackState({
+        episodeId: status.episodeId,
+        playing: status.playing
+      })
+    } catch {
+      /* 旧 Chromium 忽略 */
+    }
+  }, [status.episodeId, status.playing])
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return
