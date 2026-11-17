@@ -34,7 +34,9 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
     const query = episodeQuery.trim().toLowerCase()
     return all
       .filter((episode) => {
-        if (filter === 'unplayed' && (episode.progress?.completed || episode.archived)) return false
+        // 默认隐藏已归档（KI-007 / REQ-02-012 AC-1）：仅「已归档」筛选可见
+        if (filter !== 'archived' && episode.archived) return false
+        if (filter === 'unplayed' && episode.progress?.completed) return false
         if (filter === 'starred' && !episode.starred) return false
         if (filter === 'archived' && !episode.archived) return false
         if (!query) return true
@@ -59,11 +61,14 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
   }
 
   const counts = {
-    all: (app.snapshot?.episodes ?? []).filter((episode) => episode.podcastId === podcastId).length,
+    // 「全部」默认不含已归档（REQ-02-012 AC-1）；已归档只在对应筛选可见
+    all: (app.snapshot?.episodes ?? []).filter((episode) => episode.podcastId === podcastId && !episode.archived).length,
     unplayed: (app.snapshot?.episodes ?? []).filter(
       (episode) => episode.podcastId === podcastId && !episode.progress?.completed && !episode.archived
     ).length,
-    starred: (app.snapshot?.episodes ?? []).filter((episode) => episode.podcastId === podcastId && episode.starred).length,
+    starred: (app.snapshot?.episodes ?? []).filter(
+      (episode) => episode.podcastId === podcastId && episode.starred && !episode.archived
+    ).length,
     archived: (app.snapshot?.episodes ?? []).filter((episode) => episode.podcastId === podcastId && episode.archived).length
   }
 
@@ -118,6 +123,25 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
     void saveTags(podcast.tags.filter((item) => item !== tag))
   }
 
+  const completedUnarchived = useMemo(
+    () =>
+      (app.snapshot?.episodes ?? []).filter(
+        (episode) => episode.podcastId === podcastId && episode.progress?.completed && !episode.archived
+      ).length,
+    [app.snapshot?.episodes, podcastId]
+  )
+
+  const archivePlayed = async (): Promise<void> => {
+    const result = await app.runTask(() => api.subscriptions.archivePlayed({ podcastId }), { silentError: true })
+    if (!result) return
+    if (result.archived > 0) {
+      app.toast('success', t('podcast.bulkArchived', { n: result.archived }))
+    }
+    if (result.failed.length > 0) {
+      app.toast('error', t('podcast.bulkArchiveFailed', { n: result.failed.length, reason: result.failed[0].error }))
+    }
+  }
+
   return (
     <div className="view podcast-view">
       <button className="back-button" onClick={() => app.back()}>
@@ -161,6 +185,12 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
                   <Icon name="settings" size={16} />
                   {t('podcast.settings')}
                 </button>
+                {completedUnarchived > 0 ? (
+                  <button className="ghost-button" onClick={() => void archivePlayed()}>
+                    <Icon name="archive" size={16} />
+                    {t('podcast.bulkArchive', { n: completedUnarchived })}
+                  </button>
+                ) : null}
                 {podcast.siteUrl ? (
                   <button className="ghost-button" onClick={() => void api.app.openExternal(podcast.siteUrl)}>
                     <Icon name="external" size={15} />

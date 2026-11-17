@@ -54,6 +54,7 @@ const api: ShiYinApi = {
     update: (input) => invoke(IPC.podcastUpdate, input),
     setStarred: (input) => invoke(IPC.setStarred, input),
     setArchived: (input) => invoke(IPC.setArchived, input),
+    archivePlayed: (input) => invoke(IPC.archivePlayed, input),
     markPlayed: (input) => invoke(IPC.markPlayed, input)
   },
   folders: {

@@ -249,6 +249,11 @@ export function seedDemoLibrary(store: LibraryStore): void {
   if (techEpisodes[1]) store.saveProgress({ episodeId: techEpisodes[1].id, positionSec: techEpisodes[1].durationSec, durationSec: techEpisodes[1].durationSec, listenedSec: 900 })
   if (techEpisodes[2]) store.setStarred(techEpisodes[2].id, true)
   if (techEpisodes[3]) store.setDownload(techEpisodes[3].id, { state: 'done', filePath: 'demo-download.mp3', bytes: 26_400_000, totalBytes: 26_400_000 })
+  // 已听完但未归档：用于演示「归档已听」批量操作（REQ-02-012 AC-4）
+  if (techEpisodes[4]) {
+    store.saveProgress({ episodeId: techEpisodes[4].id, positionSec: techEpisodes[4].durationSec, durationSec: techEpisodes[4].durationSec })
+    store.setArchived(techEpisodes[4].id, false)
+  }
   const cultureEpisode = store.getEpisodesOf('pod_seed_culture')[0]
   if (cultureEpisode) store.saveProgress({ episodeId: cultureEpisode.id, positionSec: 900, durationSec: cultureEpisode.durationSec, listenedSec: 900 })
   const storyEpisode = store.getEpisodesOf('pod_seed_story')[0]

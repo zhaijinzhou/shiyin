@@ -465,6 +465,12 @@ export function registerIpcHandlers(context: IpcContext): void {
     store.flushNow()
     afterWrite()
   })
+  handle(IPC.archivePlayed, async (input: { podcastId?: string }) => {
+    const result = store.archivePlayedEpisodes(input?.podcastId ? String(input.podcastId) : undefined)
+    if (result.archived > 0) store.flushNow()
+    return result
+  })
+
   handle(IPC.setArchived, async (input: { episodeId: string; archived: boolean }) => {
     store.setArchived(String(input?.episodeId ?? ''), Boolean(input?.archived))
     store.flushNow()

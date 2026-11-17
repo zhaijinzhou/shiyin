@@ -541,6 +541,8 @@ export interface ShiYinApi {
     update(input: { podcastId: string; patch: Partial<Podcast> }): Promise<void>
     setStarred(input: { episodeId: string; starred: boolean }): Promise<void>
     setArchived(input: { episodeId: string; archived: boolean }): Promise<void>
+    /** 批量归档已听完单集（REQ-02-012 AC-4）：逐项报告成功/失败。 */
+    archivePlayed(input: { podcastId?: string }): Promise<{ archived: number; failed: Array<{ episodeId: string; error: string }> }>
     markPlayed(input: { episodeId: string; played: boolean }): Promise<void>
   }
   /** 分组（REQ-02-002）。 */
@@ -750,6 +752,7 @@ export const IPC = {
   transcriptExport: 'shiyin:transcript:export',
   setStarred: 'shiyin:ep:star',
   setArchived: 'shiyin:ep:archive',
+  archivePlayed: 'shiyin:ep:archive-played',
   markPlayed: 'shiyin:ep:played',
   progressSave: 'shiyin:progress:save',
   progressClear: 'shiyin:progress:clear',

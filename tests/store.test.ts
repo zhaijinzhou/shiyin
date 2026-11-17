@@ -298,3 +298,73 @@ describe('LibraryStore 进度 / 历史 / 队列', () => {
     expect(snapshot.paths.libraryFile).toContain('library.json')
   })
 })
+
+describe('批量归档已听完单集（REQ-02-012 AC-4）', () => {
+  it('只归档已听完且未归档的单集；重复执行幂等', () => {
+    const store = makeStore()
+    store.addPodcast(makePodcast())
+    store.updateSettings({ autoArchivePlayed: false })
+    store.mergeEpisodes('pod_1', [
+      makeEpisode('ep_done', 'pod_1'),
+      makeEpisode('ep_unplayed', 'pod_1'),
+      makeEpisode('ep_archived', 'pod_1')
+    ])
+    store.markPlayed('ep_done', true)
+    store.markPlayed('ep_archived', true)
+    store.setArchived('ep_archived', true)
+
+    const first = store.archivePlayedEpisodes('pod_1')
+    expect(first.failed).toEqual([])
+    expect(first.archived).toBe(1)
+    expect(store.getEpisode('ep_done')?.archived).toBe(true)
+    expect(store.getEpisode('ep_unplayed')?.archived).toBe(false)
+    expect(store.getEpisode('ep_archived')?.archived).toBe(true)
+
+    const second = store.archivePlayedEpisodes('pod_1')
+    expect(second.archived).toBe(0)
+    expect(second.failed).toEqual([])
+  })
+
+  it('逐项报告失败：成功项生效、失败项保持原状（AC-4）', async () => {
+    const store = makeStore()
+    store.addPodcast(makePodcast())
+    store.updateSettings({ autoArchivePlayed: false })
+    store.mergeEpisodes('pod_1', [
+      makeEpisode('ep_ok1', 'pod_1'),
+      makeEpisode('ep_fail', 'pod_1'),
+      makeEpisode('ep_ok2', 'pod_1')
+    ])
+    for (const id of ['ep_ok1', 'ep_fail', 'ep_ok2']) store.markPlayed(id, true)
+
+    const internals = store as unknown as {
+      patchEpisode: (id: string, patch: { archived?: boolean }) => Episode | null
+    }
+    const original = internals.patchEpisode.bind(store)
+    internals.patchEpisode = (id, patch) => {
+      if (id === 'ep_fail') throw new Error('模拟写入失败')
+      return original(id, patch)
+    }
+    const result = store.archivePlayedEpisodes()
+    expect(result.archived).toBe(2)
+    expect(result.failed).toHaveLength(1)
+    expect(result.failed[0]).toMatchObject({ episodeId: 'ep_fail', error: '模拟写入失败' })
+    expect(store.getEpisode('ep_ok1')?.archived).toBe(true)
+    expect(store.getEpisode('ep_ok2')?.archived).toBe(true)
+    expect(store.getEpisode('ep_fail')?.archived).toBe(false)
+  })
+
+  it('只处理指定节目（podcastId 过滤）', () => {
+    const store = makeStore()
+    store.addPodcast(makePodcast('pod_1'))
+    store.addPodcast(makePodcast('pod_2'))
+    store.updateSettings({ autoArchivePlayed: false })
+    store.mergeEpisodes('pod_1', [makeEpisode('ep_a', 'pod_1')])
+    store.mergeEpisodes('pod_2', [makeEpisode('ep_b', 'pod_2')])
+    store.markPlayed('ep_a', true)
+    store.markPlayed('ep_b', true)
+    const result = store.archivePlayedEpisodes('pod_2')
+    expect(result.archived).toBe(1)
+    expect(store.getEpisode('ep_a')?.archived).toBe(false)
+    expect(store.getEpisode('ep_b')?.archived).toBe(true)
+  })
+})

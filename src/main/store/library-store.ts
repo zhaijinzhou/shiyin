@@ -903,6 +903,33 @@ export class LibraryStore {
     return this.patchEpisode(episodeId, { archived })
   }
 
+  /**
+   * 批量归档「已听完」单集（REQ-02-012 AC-4）。
+   * 逐项处理：成功项生效、失败项保持原状并返回原因；已归档项跳过（幂等）。
+   */
+  archivePlayedEpisodes(podcastId?: string): {
+    archived: number
+    failed: Array<{ episodeId: string; error: string }>
+  } {
+    const targets = this.data.episodes.filter(
+      (episode) =>
+        (!podcastId || episode.podcastId === podcastId) && episode.progress?.completed === true && episode.archived !== true
+    )
+    const failed: Array<{ episodeId: string; error: string }> = []
+    let archived = 0
+    for (const episode of targets) {
+      try {
+        const updated = this.patchEpisode(episode.id, { archived: true })
+        if (!updated) throw new Error('单集不存在')
+        archived += 1
+      } catch (error) {
+        failed.push({ episodeId: episode.id, error: error instanceof Error ? error.message : String(error) })
+      }
+    }
+    if (archived > 0) this.markDirty()
+    return { archived, failed }
+  }
+
   markPlayed(episodeId: string, played: boolean): Episode | null {
     const episode = this.getEpisode(episodeId)
     if (!episode) return null
