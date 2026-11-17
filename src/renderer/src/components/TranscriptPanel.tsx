@@ -8,6 +8,7 @@ import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api, errorText } from '../lib/api'
 import { transcribeEpisode } from '../lib/transcribe-audio'
+import { exportAudioClip } from '../lib/export-clip'
 import { Icon } from './Icons'
 
 /** 打开逐字稿面板的全局事件（单集行 / 测试钩子 / 深链均可触发）。 */
@@ -43,6 +44,7 @@ export function TranscriptPanel({
   const [transcribing, setTranscribing] = useState(false)
   const [asrPercent, setAsrPercent] = useState(0)
   const [asrError, setAsrError] = useState<string | null>(null)
+  const [exportingClip, setExportingClip] = useState(false)
   /** 截图/调试：?cue=<秒> 指定高亮位置（无播放时也显示跟随效果）。 */
   const forcedCue = (() => {
     const raw = new URLSearchParams(window.location.search).get('cue')
@@ -87,6 +89,19 @@ export function TranscriptPanel({
     jump(startSec)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, startSec])
+
+  // 截图/调试：?picks=0,1 预选字幕句子（配合 ?quote=1 展示片段导出）
+  useEffect(() => {
+    if (!result || !selectMode) return
+    const picks = new URLSearchParams(window.location.search).get('picks')
+    if (!picks) return
+    const indexes = picks
+      .split(',')
+      .map((value) => Number(value))
+      .filter((value) => Number.isInteger(value) && value >= 0 && value < result.cues.length)
+    if (indexes.length > 0) setSelected(new Set(indexes))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, selectMode])
 
   // 深链：?quote=1 进入摘录选择模式（截图/调试用）
   useEffect(() => {
@@ -180,6 +195,40 @@ export function TranscriptPanel({
     })
   }
 
+  /** 导出选中句对应的音频片段（REQ-07-003，仅本地/已下载音频）。 */
+  const exportClip = async (): Promise<void> => {
+    if (!result || selected.size === 0 || !episode) return
+    if (!localReady) {
+      app.toast('error', t('transcript.clipLocalOnly'))
+      return
+    }
+    const indexes = [...selected].sort((a, b) => a - b)
+    const cues = indexes.map((index) => result.cues[index]).filter(Boolean)
+    if (cues.length === 0) return
+    const startSec = Math.max(0, Math.floor(cues[0].start))
+    const endSec = Math.ceil(cues[cues.length - 1].end)
+    setExportingClip(true)
+    try {
+      const response = await app.runTask(
+        () =>
+          exportAudioClip({
+            url: audioSrcFor(episode),
+            startSec,
+            endSec,
+            suggestedName: `${result.podcastTitle}-${result.episodeTitle}-${startSec}s.wav`
+          }),
+        { silentError: true }
+      )
+      if (response && !response.canceled && response.path) {
+        app.toast('success', t('transcript.clipExported', { path: response.path }))
+      }
+    } catch (clipError) {
+      app.toast('error', errorText(clipError))
+    } finally {
+      setExportingClip(false)
+    }
+  }
+
   /** 把选中句保存为引用笔记（REQ-07-002）。 */
   const saveQuote = async (): Promise<void> => {
     if (!result || selected.size === 0) return
@@ -257,9 +306,18 @@ export function TranscriptPanel({
               </button>
             ) : null}
             {selectMode ? (
-              <button className="primary-button small" disabled={selected.size === 0} onClick={() => void saveQuote()}>
-                {t('transcript.saveQuote', { n: selected.size })}
-              </button>
+              <>
+                <button
+                  className="ghost-button small"
+                  disabled={selected.size === 0 || exportingClip || !localReady}
+                  onClick={() => void exportClip()}
+                >
+                  {exportingClip ? t('transcript.exportingClip') : t('transcript.exportClip')}
+                </button>
+                <button className="primary-button small" disabled={selected.size === 0} onClick={() => void saveQuote()}>
+                  {t('transcript.saveQuote', { n: selected.size })}
+                </button>
+              </>
             ) : null}
             <button className="ghost-button small" onClick={() => void importFile()}>
               <Icon name="downloads" size={14} />
@@ -327,7 +385,7 @@ export function TranscriptPanel({
                     {selectMode ? (
                       <span className={`cue-check ${active ? 'is-checked' : ''}`}>{active ? '✓' : ''}</span>
                     ) : null}
-                    <span className="cue-time">{formatDuration(cue.start, locale)}</span>
+                    <span className="cue-time">{formatDuration(cue.start > 0 ? cue.start : 0.001, locale)}</span>
                     <span className="cue-text">{cue.text}</span>
                   </button>
                 )

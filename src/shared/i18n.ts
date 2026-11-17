@@ -622,6 +622,10 @@ const zhCN: Dict = {
   'settings.speedLimit': '下载限速',
   'settings.speedLimitHint': '所有并发下载共享总带宽；修改立即生效',
   'settings.speedLimitOption': '{value} KB/s',
+  'transcript.exportClip': '导出片段',
+  'transcript.exportingClip': '导出中…',
+  'transcript.clipExported': '音频片段已保存：{path}',
+  'transcript.clipLocalOnly': '仅本地/已下载音频可导出片段',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1241,6 +1245,10 @@ const enUS: Dict = {
   'settings.speedLimit': 'Download speed limit',
   'settings.speedLimitHint': 'Shared by all concurrent downloads; applies immediately',
   'settings.speedLimitOption': '{value} KB/s',
+  'transcript.exportClip': 'Export clip',
+  'transcript.exportingClip': 'Exporting…',
+  'transcript.clipExported': 'Clip saved: {path}',
+  'transcript.clipLocalOnly': 'Clip export requires downloaded/local audio',
   'starred.orphan': 'Show unsubscribed'
 }
 

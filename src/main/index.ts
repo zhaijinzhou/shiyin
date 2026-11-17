@@ -521,6 +521,7 @@ function createWindow(): void {
   if (process.env.SHIYIN_SCREENSHOT_QUOTE === '1') query.quote = '1'
   if (process.env.SHIYIN_SCREENSHOT_CARD === '1') query.card = '1'
   if (process.env.SHIYIN_SCREENSHOT_CUE) query.cue = process.env.SHIYIN_SCREENSHOT_CUE
+  if (process.env.SHIYIN_SCREENSHOT_PICKS) query.picks = process.env.SHIYIN_SCREENSHOT_PICKS
   if (process.env.SHIYIN_SCREENSHOT_SCROLL) query.scroll = process.env.SHIYIN_SCREENSHOT_SCROLL
   if (process.env.SHIYIN_SCREENSHOT_REGION) query.region = process.env.SHIYIN_SCREENSHOT_REGION
   if (process.env.SHIYIN_SCREENSHOT_SEARCH_RUN === '1') query.run = '1'

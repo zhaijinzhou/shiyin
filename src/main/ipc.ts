@@ -404,6 +404,22 @@ export function registerIpcHandlers(context: IpcContext): void {
     return { canceled: false, path: target }
   })
 
+  /* ---------------- 音频片段导出（REQ-07-003） ---------------- */
+  handle(IPC.clipSave, async (input: { data: Uint8Array; suggestedName?: string }) => {
+    const data = input?.data
+    if (!(data instanceof Uint8Array) || data.length === 0) throw new AppError('validation', '音频片段为空')
+    if (data.length > 200 * 1024 * 1024) throw new AppError('validation', '音频片段过大（>200MB）')
+    const safeName = (input.suggestedName ?? '音频片段.wav').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80)
+    const target = await saveAs(context.getWindow(), {
+      title: '保存音频片段',
+      defaultPath: join(app.getPath('music'), safeName.endsWith('.wav') ? safeName : `${safeName}.wav`),
+      filters: [{ name: 'WAV 音频', extensions: ['wav'] }]
+    })
+    if (!target) return { canceled: true }
+    writeFileSync(target, Buffer.from(data))
+    return { canceled: false, path: target }
+  })
+
   /* ---------------- 全文搜索（REQ-06-005） ---------------- */
   handle(IPC.searchQuery, async (input: { query: string; limitPerKind?: number }) =>
     context.search.query({ query: input?.query ?? '', limitPerKind: input?.limitPerKind })

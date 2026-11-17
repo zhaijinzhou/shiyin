@@ -89,6 +89,9 @@ const api: ShiYinApi = {
   covers: {
     resolve: (input) => invoke(IPC.coversResolve, input)
   },
+  clips: {
+    save: (input) => invoke(IPC.clipSave, input)
+  },
   search: {
     query: (input) => invoke(IPC.searchQuery, input)
   },

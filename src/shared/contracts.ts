@@ -425,6 +425,15 @@ export interface CatalogGenreCounts {
 }
 
 /* ------------------------------------------------------------------ */
+/* 音频片段导出（REQ-07-003）                                          */
+/* ------------------------------------------------------------------ */
+
+export interface ClipSaveResult {
+  canceled: boolean
+  path?: string
+}
+
+/* ------------------------------------------------------------------ */
 /* 全文搜索（REQ-06-005）                                              */
 /* ------------------------------------------------------------------ */
 
@@ -811,6 +820,10 @@ export interface ShiYinApi {
     /** 生成分享卡片图片（SVG，REQ-07-008）。 */
     exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
+  /** 音频片段导出（REQ-07-003）：渲染进程编码 WAV 后由主进程保存。 */
+  clips: {
+    save(input: { data: Uint8Array; suggestedName: string }): Promise<ClipSaveResult>
+  }
   /** 全文搜索（REQ-06-005）：本地检索节目/单集/笔记/字幕，不联网。 */
   search: {
     query(input: { query: string; limitPerKind?: number }): Promise<SearchResponse>
@@ -1002,6 +1015,7 @@ export const IPC = {
   noteSyncProviders: 'shiyin:note-sync:providers',
   asrStatus: 'shiyin:asr:status',
   searchQuery: 'shiyin:search:query',
+  clipSave: 'shiyin:clip:save',
   asrStart: 'shiyin:asr:start',
   asrPush: 'shiyin:asr:push',
   asrFinish: 'shiyin:asr:finish',
