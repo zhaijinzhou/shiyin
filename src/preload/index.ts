@@ -104,6 +104,9 @@ const api: ShiYinApi = {
     start: (input) => invoke(IPC.downloadStart, input),
     cancel: (input) => invoke(IPC.downloadCancel, input),
     remove: (input) => invoke(IPC.downloadRemove, input),
+    pause: () => invoke(IPC.downloadPause),
+    resume: () => invoke(IPC.downloadResume),
+    status: () => invoke(IPC.downloadStatus),
     openFolder: (input) => invoke(IPC.downloadReveal, input),
     pickDirectory: () => invoke(IPC.downloadPickDir)
   },

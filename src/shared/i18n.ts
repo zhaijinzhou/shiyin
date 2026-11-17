@@ -193,6 +193,8 @@ const zhCN: Dict = {
   'downloads.cleanupConfirm': '确定删除全部已下载文件吗？订阅与进度会保留。',
   'downloads.queued': '排队中',
   'downloads.paused': '已暂停',
+  'downloads.pauseAll': '暂停全部下载',
+  'downloads.resumeAll': '继续全部下载',
 
   'settings.title': '设置',
   'settings.appearance': '外观',
@@ -625,6 +627,8 @@ const enUS: Dict = {
   'downloads.cleanupConfirm': 'Delete all downloaded files? Subscriptions and progress are kept.',
   'downloads.queued': 'Queued',
   'downloads.paused': 'Paused',
+  'downloads.pauseAll': 'Pause all downloads',
+  'downloads.resumeAll': 'Resume all downloads',
 
   'settings.title': 'Settings',
   'settings.appearance': 'Appearance',

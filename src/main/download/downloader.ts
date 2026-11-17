@@ -44,6 +44,9 @@ export class DownloadManager {
   private pending: string[] = []
   private active = new Map<string, ActiveTask>()
   private disposed = false
+  private paused = false
+  /** 被暂停的任务（保留 .part，恢复时重新排队）。 */
+  private pausedQueue: string[] = []
 
   constructor(deps: DownloaderDeps) {
     this.deps = deps
@@ -58,6 +61,7 @@ export class DownloadManager {
       const episode = this.store.getEpisode(episodeId)
       if (!episode || !episode.audioUrl) continue
       if (episode.download.state === 'done' || episode.download.state === 'downloading') continue
+      if (this.pausedQueue.includes(episodeId)) continue
       if (this.pending.includes(episodeId) || this.active.has(episodeId)) continue
       this.store.setDownload(episodeId, { state: 'queued', error: null })
       this.pending.push(episodeId)
@@ -73,6 +77,12 @@ export class DownloadManager {
     const task = this.active.get(episodeId)
     if (task) {
       task.controller.abort()
+      return
+    }
+    if (this.pausedQueue.includes(episodeId)) {
+      this.pausedQueue = this.pausedQueue.filter((id) => id !== episodeId)
+      this.store.setDownload(episodeId, { state: 'none', error: null })
+      this.deps.onChange?.()
       return
     }
     this.pending = this.pending.filter((id) => id !== episodeId)
@@ -115,8 +125,38 @@ export class DownloadManager {
     return this.active.has(episodeId)
   }
 
+  /** 暂停全部下载（REQ-05-004）：中止进行中的任务但保留 .part。 */
+  pauseAll(): void {
+    if (this.paused) return
+    this.paused = true
+    for (const task of this.active.values()) task.controller.abort()
+    this.deps.onChange?.()
+  }
+
+  /** 恢复全部下载：从已有字节继续（HTTP Range）。 */
+  resumeAll(): void {
+    if (!this.paused) return
+    this.paused = false
+    const queued = this.pausedQueue
+    this.pausedQueue = []
+    for (const episodeId of queued.reverse()) {
+      this.store.setDownload(episodeId, { state: 'queued', error: null })
+      this.pending.unshift(episodeId)
+    }
+    this.deps.onChange?.()
+    this.pump()
+  }
+
+  isPaused(): boolean {
+    return this.paused
+  }
+
+  status(): { paused: boolean; active: number; pending: number } {
+    return { paused: this.paused, active: this.active.size, pending: this.pending.length + this.pausedQueue.length }
+  }
+
   private pump(): void {
-    if (this.disposed) return
+    if (this.disposed || this.paused) return
     const limit = Math.max(1, this.store.getSettings().maxConcurrentDownloads)
     while (this.active.size < limit && this.pending.length > 0) {
       const episodeId = this.pending.shift()
@@ -144,7 +184,13 @@ export class DownloadManager {
         break
       } catch (error) {
         if (controller.signal.aborted || this.disposed) {
-          this.store.setDownload(episode.id, { state: 'none', error: null })
+          if (this.paused) {
+            // 暂停：保留 .part，恢复时继续（不覆盖状态为 none）
+            this.pausedQueue.push(episode.id)
+            this.store.setDownload(episode.id, { state: 'paused', error: null })
+          } else {
+            this.store.setDownload(episode.id, { state: 'none', error: null })
+          }
           break
         }
         const message = error instanceof Error ? error.message : String(error)

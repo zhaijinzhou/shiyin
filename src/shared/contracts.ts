@@ -15,7 +15,7 @@ export type ThemeMode = 'system' | 'light' | 'dark' | 'oled'
 export type Locale = 'zh-CN' | 'en-US'
 export type Density = 'comfortable' | 'compact'
 export type SortMode = 'manual' | 'recent' | 'unplayed'
-export type DownloadState = 'none' | 'queued' | 'downloading' | 'done' | 'error'
+export type DownloadState = 'none' | 'queued' | 'downloading' | 'paused' | 'done' | 'error'
 
 /** 数据模式版本；每次结构变更必须 +1 并提供迁移（ADR-005）。 */
 export const SCHEMA_VERSION = 4
@@ -578,6 +578,11 @@ export interface ShiYinApi {
     remove(input: { episodeId: string }): Promise<void>
     openFolder(input: { episodeId: string }): Promise<void>
     pickDirectory(): Promise<string | null>
+    /** 暂停全部下载（仅停止写入，保留 .part 供恢复续传）。 */
+    pause(): Promise<void>
+    /** 恢复全部下载（从已有字节继续）。 */
+    resume(): Promise<void>
+    status(): Promise<{ paused: boolean; active: number; pending: number }>
   }
   history: {
     clear(): Promise<void>
@@ -682,6 +687,9 @@ export const IPC = {
   queueMove: 'shiyin:queue:move',
   queueClear: 'shiyin:queue:clear',
   downloadStart: 'shiyin:download:start',
+  downloadPause: 'shiyin:download:pause',
+  downloadResume: 'shiyin:download:resume',
+  downloadStatus: 'shiyin:download:status',
   downloadCancel: 'shiyin:download:cancel',
   downloadRemove: 'shiyin:download:remove',
   downloadReveal: 'shiyin:download:reveal',

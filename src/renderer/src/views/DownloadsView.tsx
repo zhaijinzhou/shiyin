@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Episode, LocalImportPick } from '@shared/contracts'
 import { LOCAL_IMPORT_PODCAST_ID } from '@shared/contracts'
 import { formatBytes, formatDuration } from '@shared/media'
@@ -22,12 +22,28 @@ export function DownloadsView(): JSX.Element {
   const [importEntries, setImportEntries] = useState<Array<{ pick: LocalImportPick; title: string; coverUrl: string }> | null>(
     null
   )
+  const [downloadsPaused, setDownloadsPaused] = useState(false)
   const snapshot = app.snapshot
+
+  useEffect(() => {
+    void api.download.status().then((status) => setDownloadsPaused(status.paused)).catch(() => undefined)
+  }, [])
+
+  const togglePauseDownloads = async (): Promise<void> => {
+    if (downloadsPaused) {
+      await app.runTask(() => api.download.resume(), { silentError: true })
+      setDownloadsPaused(false)
+    } else {
+      await app.runTask(() => api.download.pause(), { silentError: true })
+      setDownloadsPaused(true)
+    }
+  }
 
   const buckets = useMemo(() => {
     const episodes = snapshot?.episodes ?? []
     return {
       downloading: episodes.filter((episode) => episode.download.state === 'downloading' || episode.download.state === 'queued'),
+      paused: episodes.filter((episode) => episode.download.state === 'paused'),
       completed: episodes.filter((episode) => episode.download.state === 'done'),
       failed: episodes.filter((episode) => episode.download.state === 'error')
     }
@@ -101,7 +117,7 @@ export function DownloadsView(): JSX.Element {
     app.toast('success', t('toast.cleared'))
   }
 
-  const renderRow = (episode: Episode, kind: 'downloading' | 'completed' | 'failed'): JSX.Element => {
+  const renderRow = (episode: Episode, kind: 'downloading' | 'paused' | 'completed' | 'failed'): JSX.Element => {
     const live = app.downloadProgress[episode.id]
     const received = live?.received ?? episode.download.bytes
     const total = live?.total ?? episode.download.totalBytes
@@ -118,14 +134,24 @@ export function DownloadsView(): JSX.Element {
             {kind === 'completed' ? ` · ${formatBytes(episode.download.bytes)}` : ''}
             {kind === 'failed' && episode.download.error ? ` · ${episode.download.error}` : ''}
           </div>
-          {kind === 'downloading' ? (
+          {kind === 'downloading' || kind === 'paused' ? (
             <div className="episode-progress">
               <span className="episode-progress-fill" style={{ width: `${percent}%` }} />
             </div>
           ) : null}
         </div>
         <div className="download-row-actions">
-          {kind === 'downloading' ? (
+          {kind === 'paused' ? (
+            <>
+              <span className="muted small">{t('downloads.paused')}</span>
+              <button className="icon-button" onClick={() => void togglePauseDownloads()} title={t('downloads.resumeAll')}>
+                <Icon name="play" size={15} />
+              </button>
+              <button className="icon-button" onClick={() => void app.runTask(() => api.download.remove({ episodeId: episode.id }), { silentError: true })}>
+                <Icon name="trash" size={15} />
+              </button>
+            </>
+          ) : kind === 'downloading' ? (
             <>
               <span className="muted small">{episode.download.state === 'queued' ? t('downloads.queued') : `${percent}%`}</span>
               <button className="icon-button" onClick={() => void app.runTask(() => api.download.cancel({ episodeId: episode.id }), { silentError: true })}>
@@ -168,6 +194,10 @@ export function DownloadsView(): JSX.Element {
             <Icon name="plus" size={16} />
             {t('importLocal.button')}
           </button>
+          <button className="ghost-button" onClick={() => void togglePauseDownloads()}>
+            <Icon name={downloadsPaused ? 'play' : 'pause'} size={16} />
+            {downloadsPaused ? t('downloads.resumeAll') : t('downloads.pauseAll')}
+          </button>
           <button className="ghost-button" onClick={() => void pickDirectory()}>
             <Icon name="folder" size={16} />
             {t('downloads.pickDir')}
@@ -193,12 +223,12 @@ export function DownloadsView(): JSX.Element {
           <span className="stat-label">{t('downloads.downloading')}</span>
         </div>
         <div className="stat-card">
-          <span className="stat-value">{buckets.failed.length}</span>
-          <span className="stat-label">{t('downloads.failed')}</span>
+          <span className="stat-value">{buckets.paused.length}</span>
+          <span className="stat-label">{t('downloads.paused')}</span>
         </div>
       </div>
 
-      {buckets.downloading.length === 0 && buckets.completed.length === 0 && buckets.failed.length === 0 ? (
+      {buckets.downloading.length === 0 && buckets.paused.length === 0 && buckets.completed.length === 0 && buckets.failed.length === 0 ? (
         <div className="empty-state">
           <Icon name="downloads" size={40} />
           <p>{t('downloads.empty')}</p>
@@ -239,6 +269,18 @@ export function DownloadsView(): JSX.Element {
               </div>
             ))}
           </div>
+        </section>
+      ) : null}
+
+      {buckets.paused.length > 0 ? (
+        <section>
+          <div className="section-head">
+            <h2 className="section-title">{t('downloads.paused')}</h2>
+            <button className="ghost-button small" onClick={() => void togglePauseDownloads()}>
+              {t('downloads.resumeAll')}
+            </button>
+          </div>
+          {buckets.paused.map((episode) => renderRow(episode, 'paused'))}
         </section>
       ) : null}
 

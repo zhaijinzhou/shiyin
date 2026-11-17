@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-020 下载暂停/恢复：中止写入但保留 `.part`
+
+- **背景**：REQ-05-004 要求「暂停后所有任务停止写入并可恢复，恢复后不重复下载已完成部分」。
+- **备选**：A. 暂停时删除 `.part` 并恢复时重下（浪费流量）；B. 中止 fetch 但保留 `.part`，恢复时以现有字节做 Range 续传（本方案）；C. 客户端限速读取（实现复杂且依赖服务端支持）。
+- **决策**：B。`DownloadManager.pauseAll()` 中止所有进行中任务的 AbortController；`run()` 捕获中止时若处于暂停态，把任务放入 `pausedQueue` 并把单集状态置为 `paused`（`.part` 保留）；`resumeAll()` 将暂停任务重新排队并调用 `pump()`，下载时已有 `.part` 会自动带 `Range: bytes=<n>-`。并发上限仍由 `pump()` 严格保证。单任务带宽限速未实现。
+- **后果**：新增 `DownloadState.paused`；下载页与单集行需要处理该状态；暂停期间服务端可能继续向已关闭连接写少量数据，因此「是否停止」以客户端 `.part` 大小为准（测试已按此断言）。
+- **验证**：`tests/download-pause.test.ts`（真实 HTTP + 文件系统；并发 ≤ 设置、暂停后 `.part` 不增长、恢复 Range 续传且内容完整、暂停期间排队任务恢复后全部完成）。
+
 ### ADR-019 CI 门禁：GitHub Actions + 本地镜像脚本
 
 - **背景**：G5 要求可重复的门禁与评审记录；此前只有本地 `pnpm run check`（KI-027）。
@@ -374,6 +382,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.11 | 新增 ADR-020（下载暂停/恢复：保留 `.part` + Range 续传）与 `DownloadState.paused` |
 | 2026-11-18 | v1.10 | 新增 ADR-019（CI 门禁：GitHub Actions + 本地镜像）与 `.github/workflows/ci.yml`、`scripts/ci.mjs` |
 | 2026-11-18 | v1.9 | 新增 ADR-018（搜索联想：本地计算 + 显式提交）与 `shared/search-suggest`、`renderer/lib/search-history` 模块 |
 | 2026-11-18 | v1.8 | 新增 ADR-017（痕迹清理：分类扫描 + 下载清单防误删）与 `main/traces`、`download/manifest` 模块 |

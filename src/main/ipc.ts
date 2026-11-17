@@ -426,6 +426,15 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.downloads.cancel(String(input?.episodeId ?? ''))
     afterWrite()
   })
+  handle(IPC.downloadPause, async () => {
+    context.downloads.pauseAll()
+    context.broadcastSnapshot()
+  })
+  handle(IPC.downloadResume, async () => {
+    context.downloads.resumeAll()
+    context.broadcastSnapshot()
+  })
+  handle(IPC.downloadStatus, async () => context.downloads.status())
   handle(IPC.downloadRemove, async (input: { episodeId: string }) => {
     context.downloads.remove(String(input?.episodeId ?? ''))
     afterWrite()

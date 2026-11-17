@@ -140,15 +140,20 @@ export function EpisodeRow({
           <Icon name={episode.starred ? 'star-filled' : 'star'} size={16} />
         </button>
 
-        {download.state === 'downloading' || download.state === 'queued' ? (
+        {download.state === 'downloading' || download.state === 'queued' || download.state === 'paused' ? (
           <button
             className="icon-button download-progress-button"
-            onClick={() => void actions.cancelDownload()}
-            title={t('downloads.cancel')}
-            aria-label={t('downloads.cancel')}
+            onClick={() => {
+              if (download.state === 'paused') void api.download.resume()
+              else void actions.cancelDownload()
+            }}
+            title={download.state === 'paused' ? t('downloads.resumeAll') : t('downloads.cancel')}
+            aria-label={download.state === 'paused' ? t('downloads.resumeAll') : t('downloads.cancel')}
           >
-            <span className="download-percent">{download.state === 'queued' ? '…' : `${downloadPercent}%`}</span>
-            <Icon name="close" size={12} className="download-cancel-icon" />
+            <span className="download-percent">
+              {download.state === 'paused' ? '⏸' : download.state === 'queued' ? '…' : `${downloadPercent}%`}
+            </span>
+            {download.state === 'paused' ? null : <Icon name="close" size={12} className="download-cancel-icon" />}
           </button>
         ) : download.state === 'done' ? (
           <button className="icon-button is-active" onClick={() => void actions.openFolder()} title={t('downloads.openFolder')} aria-label={t('downloads.openFolder')}>
