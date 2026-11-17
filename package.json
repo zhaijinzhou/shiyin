@@ -28,7 +28,8 @@
     "dist": "electron-vite build && electron-builder --win --x64",
     "dist:dir": "electron-vite build && electron-builder --win --x64 --dir",
     "verify:dist": "node scripts/verify-dist.mjs",
-    "test:migration": "node scripts/migration-check.mjs"
+    "test:migration": "node scripts/migration-check.mjs",
+    "check:docs": "node scripts/check-docs.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"

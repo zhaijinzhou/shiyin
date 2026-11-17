@@ -95,6 +95,7 @@ pnpm run ci
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
 pnpm test:e2e     # E2E 播放冒烟（真实 Chromium 解码 + seek + 进度落盘）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
+pnpm check:docs   # 文档一致性（编号/REL/计数）
 pnpm test:migration # 打包版升级路径（schema v4 数据 → v0.2.0 迁移/备份/幂等）
 pnpm screenshot   # 用隔离数据目录启动并截取 19 张界面截图
 pnpm perf         # 实测冷启动耗时（3 次采样取中位数）

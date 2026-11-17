@@ -14,6 +14,7 @@ const pnpm = isWindows ? 'pnpm.cmd' : 'pnpm'
 
 const steps = [
   { name: 'Gate（typecheck + test + build）', command: pnpm, args: ['run', 'check'] },
+  { name: '文档一致性（编号/计数/发布说明）', command: pnpm, args: ['run', 'check:docs'] },
   { name: 'E2E 播放冒烟', command: pnpm, args: ['test:e2e'] },
   { name: 'E2E 崩溃恢复', command: pnpm, args: ['test:crash'] }
 ]
