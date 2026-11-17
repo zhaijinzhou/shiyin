@@ -127,6 +127,14 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ voiceEnhance: false })", true)
     log('voice enhance switch ok')
 
+    // 迷你播放器开关（回归：此前 IPC 注册时实例为 null 导致按钮无效）
+    const miniOpened = (await window.webContents.executeJavaScript('window.__shiyinTest.miniToggle()', true)) as boolean
+    if (!miniOpened) return fail('迷你播放器未能打开')
+    await sleep(400)
+    const miniClosed = (await window.webContents.executeJavaScript('window.__shiyinTest.miniToggle()', true)) as boolean
+    if (miniClosed) return fail('迷你播放器未能关闭')
+    log('mini player toggle ok')
+
     // 长音频（G7 M-07）：10 分钟本地音频的中点/尾部 seek 与进度
     if (expectLong) {
       await window.webContents.executeJavaScript('window.__shiyinTest.seek(300)', true)

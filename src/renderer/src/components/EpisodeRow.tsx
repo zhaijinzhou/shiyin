@@ -140,6 +140,14 @@ export function EpisodeRow({
 
       <div className="episode-actions">
         <button
+          className="ghost-button small episode-transcript-button"
+          onClick={() => openTranscript(episode.id)}
+          title={t('transcript.open')}
+          aria-label={t('transcript.open')}
+        >
+          {t('transcript.open')}
+        </button>
+        <button
           className={`icon-button ${episode.starred ? 'is-active' : ''}`}
           onClick={() => void actions.toggleStar()}
           title={episode.starred ? t('podcast.unstar') : t('podcast.star')}

@@ -5,6 +5,7 @@ import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
 import { openNote } from './NoteDialog'
+import { openTranscript } from './TranscriptPanel'
 import { api } from '../lib/api'
 import { CoverImage } from './CoverImage'
 import { Icon } from './Icons'
@@ -181,13 +182,22 @@ export function PlayerBar(): JSX.Element {
         </button>
         <button
           className="icon-button"
+          disabled={!player.status.episodeId}
+          onClick={() => player.status.episodeId && openTranscript(player.status.episodeId)}
+          aria-label={t('transcript.open')}
+          title={t('transcript.open')}
+        >
+          <Icon name="playlist" size={18} />
+        </button>
+        <button
+          className="icon-button"
           onClick={() => void api.mini.toggle()}
           aria-label={t('player.mini')}
           title={t('player.mini')}
         >
           <Icon name="mini" size={18} />
         </button>
-        <details className="menu" ref={sleepMenuRef}>
+        <details className="menu menu-up" ref={sleepMenuRef}>
           <summary
             className={`icon-button ${player.sleep.mode !== 'off' ? 'is-active' : ''}`}
             aria-label={t('player.sleep')}

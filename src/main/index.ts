@@ -337,6 +337,14 @@ async function bootstrap(): Promise<void> {
     }
   })
 
+  miniPlayer = new MiniPlayerWindow({
+    preloadPath: join(__dirname, '../preload/index.js'),
+    rendererHtmlPath: join(__dirname, '../renderer/index.html'),
+    devUrl: process.env['ELECTRON_RENDERER_URL'],
+    onCommand: (command, seekTo) => emitEvent({ type: 'command', command, seekTo }),
+    onShowMain: () => showMainWindow()
+  })
+
   registerIpcHandlers({
     store,
     catalog,
@@ -371,13 +379,6 @@ async function bootstrap(): Promise<void> {
   registerCustomProtocol()
   configureSession()
   createWindow()
-  miniPlayer = new MiniPlayerWindow({
-    preloadPath: join(__dirname, '../preload/index.js'),
-    rendererHtmlPath: join(__dirname, '../renderer/index.html'),
-    devUrl: process.env['ELECTRON_RENDERER_URL'],
-    onCommand: (command, seekTo) => emitEvent({ type: 'command', command, seekTo }),
-    onShowMain: () => showMainWindow()
-  })
   createTray()
   startRefreshScheduler()
   // 下载计划：窗口边界/电源状态变化时重新尝试（REQ-05-009）。
@@ -536,11 +537,22 @@ function createWindow(): void {
   mainWindow.on('unmaximize', scheduleWindowStateSave)
   mainWindow.on('close', saveWindowState)
 
+  let trayHintShown = false
   mainWindow.on('close', (event) => {
     if (quitting) return
     if (store.getSettings().closeToTray && tray) {
       event.preventDefault()
       mainWindow?.hide()
+      // 用户反馈「点关闭没反应」：首次隐藏到托盘时提示如何找回窗口（可通过设置关闭该行为）
+      if (!trayHintShown) {
+        trayHintShown = true
+        notify(
+          store.getSettings().locale === 'en-US' ? 'ShiYin is still running' : '拾音仍在后台运行',
+          store.getSettings().locale === 'en-US'
+            ? 'Click the tray icon to reopen, or disable "Close to tray" in Settings.'
+            : '点击任务栏托盘图标可恢复窗口；可在设置中关闭「关闭窗口时最小化到托盘」。'
+        )
+      }
     }
   })
 

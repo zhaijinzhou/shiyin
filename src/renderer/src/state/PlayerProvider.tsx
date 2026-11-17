@@ -135,6 +135,10 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const lastPositionStateAtRef = useRef(0)
   const fadeTimerRef = useRef<number | null>(null)
   const loadEpisodeRef = useRef<(id: string, options?: { autoplay?: boolean; pushStack?: boolean; skipSwitchFade?: boolean }) => void>(() => {})
+  const restoreAttemptedRef = useRef(false)
+  const pendingRestoreRef = useRef(0)
+  const localFallbackTriedRef = useRef<Set<string>>(new Set())
+  const lastLocalSaveAtRef = useRef(0)
   const switchFadeAtRef = useRef(0)
 
   statusRef.current = status
@@ -443,6 +447,11 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       }
       audioRef.current = audio
       silenceStateRef.current = INITIAL_SILENCE_STATE
+      try {
+        window.localStorage.setItem('shiyin:last-playback', JSON.stringify({ episodeId, position: resumeRef.current, updatedAt: Date.now() }))
+      } catch {
+        /* ignore */
+      }
       setStatus((current) => ({
         ...current,
         sourceKind: useProcessed ? 'local' : 'remote',
@@ -589,6 +598,32 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   }, [loadEpisode])
 
   loadEpisodeRef.current = loadEpisode
+
+  // 启动恢复上次播放（单集 + 位置）：只在首帧尝试一次；不自动播放，由用户点播放
+  useEffect(() => {
+    if (restoreAttemptedRef.current || !snapshot) return
+    restoreAttemptedRef.current = true
+    try {
+      const raw = window.localStorage.getItem('shiyin:last-playback')
+      if (!raw) return
+      const saved = JSON.parse(raw) as { episodeId?: string; position?: number }
+      if (!saved.episodeId) return
+      if (!snapshot.episodes.some((episode) => episode.id === saved.episodeId)) return
+      loadEpisode(saved.episodeId, { autoplay: false })
+      pendingRestoreRef.current = Number(saved.position) || 0
+    } catch {
+      /* 忽略损坏的记忆 */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapshot])
+
+  // 元数据就绪后精确恢复到上次位置（progress 落盘间隔内也能恢复）
+  useEffect(() => {
+    if (!status.ready || !status.episodeId || pendingRestoreRef.current <= 0) return
+    const target = pendingRestoreRef.current
+    pendingRestoreRef.current = 0
+    seekTo(target)
+  }, [status.ready, status.episodeId, seekTo])
 
   const previous = useCallback(() => {
     const audio = ensureAudio()
@@ -776,6 +811,22 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         duration: Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : current.duration
       }))
       const now = Date.now()
+      // 记住上次播放的单集/位置，供下次启动恢复（REQ-03-012 延伸需求）
+      if (now - lastLocalSaveAtRef.current >= 2000 && statusRef.current.episodeId) {
+        lastLocalSaveAtRef.current = now
+        try {
+          window.localStorage.setItem(
+            'shiyin:last-playback',
+            JSON.stringify({
+              episodeId: statusRef.current.episodeId,
+              position: audio.currentTime,
+              updatedAt: now
+            })
+          )
+        } catch {
+          /* 忽略存储失败 */
+        }
+      }
       if (now - lastSaveAtRef.current >= SAVE_INTERVAL_MS) flushProgress()
       // 媒体会话进度（系统媒体面板的进度条 / 跳动位置），每秒最多更新一次
       if ('mediaSession' in navigator && Number.isFinite(audio.duration) && audio.duration > 0 && now - lastPositionStateAtRef.current > 1000) {
@@ -811,9 +862,35 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     }
     const onError = (): void => {
       if (!isActive()) return
-      const message = t('error.audio')
+      const code = audio.error?.code ?? 0
+      let host = ''
+      try {
+        host = new URL(audio.currentSrc || audio.src).host
+      } catch {
+        host = (audio.currentSrc || audio.src || '').slice(0, 80)
+      }
+      console.error('[player] audio error', { code, host, src: audio.currentSrc || audio.src })
+      const currentId = statusRef.current.episodeId
+      const episode = currentId ? snapshotRef.current?.episodes.find((item) => item.id === currentId) : null
+      const src = audio.currentSrc || audio.src
+      const isLocal = /^shiyin-media:\/\//i.test(src)
+      // 已下载文件可能被手动删除/移动：本地协议失败时回退到在线地址重试一次
+      if (isLocal && episode?.audioUrl && !localFallbackTriedRef.current.has(episode.id)) {
+        localFallbackTriedRef.current.add(episode.id)
+        console.warn('[player] 本地文件不可用，回退在线播放', episode.id)
+        try {
+          audio.src = episode.audioUrl
+          audio.load()
+          void playAudio()
+          toast('info', t('player.localFallback'))
+          return
+        } catch (fallbackError) {
+          console.error('[player] 回退在线播放失败', fallbackError)
+        }
+      }
+      const message = t('player.errorDetailed', { code: String(code), host })
       setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
-      toast('error', `${t('player.error', { message })}`)
+      toast('error', message)
     }
 
       audio.addEventListener('loadedmetadata', onLoadedMetadata)

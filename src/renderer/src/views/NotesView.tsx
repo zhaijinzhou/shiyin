@@ -138,7 +138,7 @@ export function NotesView(): JSX.Element {
       </div>
       <div className="note-actions">
         <button className="icon-button" onClick={() => setShareTarget(note)} title={t('card.title')}>
-          <Icon name="external" size={14} />
+          <Icon name="external" size={14} /> {t('card.title')}
         </button>
         <button className="icon-button" onClick={() => setEditing(note)} title={t('notes.edit')}>
           <Icon name="settings" size={14} />

@@ -790,6 +790,26 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   white-space: nowrap;
 }
 
+.menu-up > .menu-panel {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+@keyframes menu-up-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.menu-up[open] > .menu-panel {
+  animation: menu-up-in 120ms ease;
+}
+
 .menu-panel button:hover {
   background: var(--hover);
 }
@@ -1274,6 +1294,10 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   height: 100%;
   border-radius: 999px;
   background: var(--accent);
+}
+
+.episode-transcript-button {
+  white-space: nowrap;
 }
 
 .episode-actions {

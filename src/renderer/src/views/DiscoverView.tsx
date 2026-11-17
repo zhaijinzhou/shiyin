@@ -489,6 +489,19 @@ export function DiscoverView(): JSX.Element {
               {t('discover.resultCount', { n: filteredResult.items.length })}
               {hasActiveFilters(filters) ? ` · ${t('discover.filterActiveNote')}` : ''}
             </span>
+            <button
+              className="ghost-button small"
+              onClick={() => {
+                setMode('idle')
+                setResult(null)
+                setTerm('')
+                setActiveGenreId(null)
+                setPreview(null)
+                setPeople(null)
+              }}
+            >
+              {t('discover.back')}
+            </button>
             <button className={`ghost-button small ${filterOpen ? 'is-active' : ''}`} onClick={() => setFilterOpen((value) => !value)}>
               <Icon name="search" size={14} />
               {t('discover.filter')}

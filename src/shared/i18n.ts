@@ -639,6 +639,9 @@ const zhCN: Dict = {
   'transcript.chaptersGenerated': '已生成 {n} 个章节',
   'settings.voiceEnhance': '语音增强（实验）',
   'settings.voiceEnhanceHint': '轻量 DSP：高通滤低频 + 动态压缩；非 AI 降噪，仅本地/已下载音频生效',
+  'discover.back': '返回分类',
+  'player.localFallback': '本地文件不可用，已尝试在线播放',
+  'player.errorDetailed': '播放失败（{host}，错误码 {code}）',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1275,6 +1278,9 @@ const enUS: Dict = {
   'transcript.chaptersGenerated': 'Generated {n} chapters',
   'settings.voiceEnhance': 'Voice enhance (experimental)',
   'settings.voiceEnhanceHint': 'Light DSP: high-pass + compression; not AI denoise, local/downloaded audio only',
+  'discover.back': 'Back to categories',
+  'player.localFallback': 'Local file unavailable; trying online audio',
+  'player.errorDetailed': 'Playback failed ({host}, error code {code})',
   'starred.orphan': 'Show unsubscribed'
 }
 
