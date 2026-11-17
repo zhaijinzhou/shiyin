@@ -904,6 +904,22 @@ export class LibraryStore {
     this.markDirty()
   }
 
+  /** 删除已取消订阅且无用户状态的单集（REQ-12-004 痕迹清理；显式调用）。 */
+  pruneUnsubscribedEpisodes(): number {
+    const subscribed = new Set(this.data.podcasts.map((podcast) => podcast.id))
+    const before = this.data.episodes.length
+    const removedIds = new Set<string>()
+    this.data.episodes = this.data.episodes.filter((episode) => {
+      if (subscribed.has(episode.podcastId) || hasUserState(episode)) return true
+      removedIds.add(episode.id)
+      return false
+    })
+    this.data.queue = this.data.queue.filter((ref) => !removedIds.has(ref.episodeId))
+    const removed = before - this.data.episodes.length
+    if (removed > 0) this.markDirty()
+    return removed
+  }
+
   clearHistory(): void {
     this.data.history = []
     this.markDirty()

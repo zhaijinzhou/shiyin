@@ -11,7 +11,8 @@ import {
   type PlayerCommand,
   type PlaylistRules,
   type Podcast,
-  type Settings
+  type Settings,
+  type TraceCategory
 } from '@shared/contracts'
 import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
@@ -23,6 +24,8 @@ import type { FeedService } from './feed/service'
 import type { MiniPlayerWindow } from './mini-window'
 import { AUDIO_EXTENSIONS, type LocalImportService } from './local-import'
 import type { TranscriptService } from './transcript-service'
+import type { DownloadManifest } from './download/manifest'
+import type { TraceService } from './traces'
 import type { LibraryStore } from './store/library-store'
 import { sanitizeSettingsPatch, defaultSettings } from './store/defaults'
 
@@ -53,6 +56,10 @@ export interface IpcContext {
   transcripts: TranscriptService
   /** 本地音频导入服务（REQ-05-010）。 */
   localImport: LocalImportService
+  /** 下载清单（供清理类功能使用）。 */
+  getManifest: () => DownloadManifest
+  /** 痕迹清理服务（REQ-12-004），延迟创建。 */
+  traces: () => TraceService
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -275,6 +282,19 @@ export function registerIpcHandlers(context: IpcContext): void {
     const episodes = resolvePlaylistEpisodes(store, playlist)
     clipboard.writeText(buildShareText({ episodes, podcasts: store.getPodcasts(), title: playlist.name }))
     return episodes.length
+  })
+
+  /* ---------------- 痕迹清理（REQ-12-004） ---------------- */
+  handle(IPC.tracesScan, async () => context.traces().scan())
+  handle(IPC.tracesClear, async (input: { categories: string[] }) => {
+    const allowed: TraceCategory[] = ['history', 'cache', 'tempFiles', 'transcripts', 'orphanEpisodes']
+    const categories = Array.isArray(input?.categories)
+      ? input.categories.filter((item): item is TraceCategory => (allowed as string[]).includes(String(item)))
+      : []
+    const result = await context.traces().clear(categories)
+    store.flushNow()
+    afterWrite()
+    return result
   })
 
   /* ---------------- 本地音频导入（REQ-05-010） ---------------- */

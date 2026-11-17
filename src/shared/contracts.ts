@@ -309,6 +309,24 @@ export interface TranscriptResult {
   source: 'cache' | 'network' | 'import'
 }
 
+/** 痕迹清理类别（REQ-12-004）。 */
+export type TraceCategory = 'history' | 'cache' | 'tempFiles' | 'transcripts' | 'orphanEpisodes'
+
+export interface TraceScanItem {
+  id: TraceCategory
+  count: number
+  bytes: number
+}
+
+export interface TraceScan {
+  categories: TraceScanItem[]
+}
+
+export interface TraceClearResult {
+  deleted: Array<{ id: TraceCategory; count: number; bytes: number }>
+  failures: Array<{ id: TraceCategory; path: string; error: string }>
+}
+
 /** 主进程 → 渲染进程的完整状态快照。渲染进程所有视图都从它派生。 */
 export interface LibrarySnapshot {
   schemaVersion: number
@@ -521,8 +539,12 @@ export interface ShiYinApi {
     /** 复制分享文本（Markdown 列表）到剪贴板。 */
     copyShareText(input: { playlistId: string }): Promise<number>
   }
-  /** 本地音频导入（REQ-05-010）。 */
-  localImport: {
+  /** 痕迹清理（REQ-12-004）：扫描可清理类别与占用，勾选后执行。 */
+  traces: {
+    scan(): Promise<TraceScan>
+    clear(input: { categories: TraceCategory[] }): Promise<TraceClearResult>
+  }
+  /** 本地音频导入（REQ-05-010）。 */  localImport: {
     /** 选择本地音频文件（多选），返回待导入清单。 */
     pick(): Promise<LocalImportPick[]>
     /** 复制文件入库并创建单集。 */
@@ -640,6 +662,8 @@ export const IPC = {
   playlistReorder: 'shiyin:playlist:reorder',
   localImportPick: 'shiyin:local-import:pick',
   localImportCommit: 'shiyin:local-import:commit',
+  tracesScan: 'shiyin:traces:scan',
+  tracesClear: 'shiyin:traces:clear',
   playlistExportM3u: 'shiyin:playlist:export-m3u',
   playlistCopyText: 'shiyin:playlist:copy-text',
   transcriptLoad: 'shiyin:transcript:load',

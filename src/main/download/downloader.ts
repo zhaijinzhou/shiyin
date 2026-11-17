@@ -4,6 +4,7 @@ import type { DownloadState, Episode, Podcast } from '@shared/contracts'
 import { AppError } from '../lib/errors'
 import { assertHttpUrl } from '../lib/http'
 import { USER_AGENT } from '../lib/http'
+import type { DownloadManifest } from './manifest'
 import type { LibraryStore } from '../store/library-store'
 
 /**
@@ -23,6 +24,8 @@ export interface DownloaderDeps {
   onComplete?: (episode: Episode, podcast: Podcast | undefined) => void
   onFailed?: (episode: Episode, podcast: Podcast | undefined, message: string) => void
   onChange?: () => void
+  /** 下载文件清单（REQ-12-004）。 */
+  manifest?: DownloadManifest
 }
 
 interface ActiveTask {
@@ -96,6 +99,7 @@ export class DownloadManager {
       }
     }
     this.store.setDownload(episodeId, { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null })
+    this.deps.manifest?.removeByEpisode(episodeId)
     this.deps.onChange?.()
   }
 
@@ -223,6 +227,13 @@ export class DownloadManager {
       bytes: finalSize,
       totalBytes: finalSize,
       error: null
+    })
+    // 登记到下载清单（REQ-12-004：清理孤儿文件时只删除本应用创建过的文件）
+    this.deps.manifest?.record({
+      filePath,
+      episodeId,
+      bytes: finalSize,
+      downloadedAt: this.now()
     })
     this.emitProgress(episodeId, finalSize, finalSize, 'done')
   }

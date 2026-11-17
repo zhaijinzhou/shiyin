@@ -5,8 +5,10 @@ import { pathToFileURL } from 'node:url'
 import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type Podcast } from '@shared/contracts'
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
+import { DownloadManifest } from './download/manifest'
 import { retentionFromSettings, selectRetentionEvictions } from './download/retention'
 import { runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
+import { TraceService } from './traces'
 import { LocalImportService } from './local-import'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
@@ -49,6 +51,8 @@ let feeds: FeedService
 let downloads: DownloadManager
 let transcripts: TranscriptService
 let localImport: LocalImportService
+let manifest: DownloadManifest
+let traces: TraceService
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -190,6 +194,16 @@ async function bootstrap(): Promise<void> {
   applyUiOverrides(store)
   transcripts = new TranscriptService(store, join(userData, 'data', 'transcripts'))
   localImport = new LocalImportService(store)
+  manifest = new DownloadManifest(join(userData, 'data', 'download-manifest.json'))
+  manifest.pruneMissing()
+  traces = new TraceService({
+    store,
+    transcripts,
+    manifest,
+    downloadDir: store.getSettings().downloadDir,
+    getCacheSize: () => session.defaultSession.getCacheSize(),
+    clearCache: () => session.defaultSession.clearCache()
+  })
 
   catalog = new ItunesCatalog()
   feeds = new FeedService({
@@ -219,6 +233,7 @@ async function bootstrap(): Promise<void> {
   })
 
   downloads = new DownloadManager({
+    manifest,
     store,
     onChange: () => {
       broadcastSnapshot()
@@ -252,6 +267,7 @@ async function bootstrap(): Promise<void> {
     broadcastSnapshot,
     emit: emitEvent,
     getWindow: () => mainWindow,
+    getManifest: () => manifest,
     appVersion: app.getVersion(),
     onSettingsChanged: () => {
       syncGlobalShortcuts()
@@ -259,7 +275,8 @@ async function bootstrap(): Promise<void> {
     },
     miniWindow: miniPlayer,
     transcripts,
-    localImport
+    localImport,
+    traces: () => traces
   })
 
   applyRetention()
@@ -379,6 +396,7 @@ function createWindow(): void {
   if (initialPlaylistId) query.playlistId = initialPlaylistId
   if (process.env.SHIYIN_E2E === '1') query.test = '1'
   if (process.env.SHIYIN_SCREENSHOT_TRANSCRIPT) query.transcript = process.env.SHIYIN_SCREENSHOT_TRANSCRIPT
+  if (process.env.SHIYIN_SCREENSHOT_TRACES === '1') query.traces = '1'
   if (!app.isPackaged && devUrl) {
     const search = new URLSearchParams(query).toString()
     void mainWindow.loadURL(search ? `${devUrl}?${search}` : devUrl)

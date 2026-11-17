@@ -86,6 +86,7 @@ graph TB
 | feed | `src/main/feed/{discover,rss,mapper,service,opml}.ts` | feed 地址发现、RSS/Atom 解析、领域映射、订阅/刷新/OPML | UI 文案 |
 | 下载 | `src/main/download/downloader.ts` | 并发队列、`.part` 落盘、Range 续传、路径校验 | 下载调度策略（v0.2） |
 | 下载保留 | `src/main/download/retention.ts` | 纯函数策略：保留最近 N 集、总空间上限、保护正在播放 | 实际删文件（由 DownloadManager 执行） |
+| 痕迹清理 | `src/main/traces.ts`、`src/main/download/manifest.ts` | 扫描 5 类痕迹与占用；下载清单只登记本应用创建的文件，孤儿文件按清单安全清理 | 用户下载目录中的非应用文件（不扫描不删除） |
 | 本地导入 | `src/main/local-import.ts` | 多选音频 → 复制到 `<downloadDir>/Imported/` → 固定「本地导入」节目的单集（`isLocalImport`）；启动检测文件缺失 | 在线订阅源（不复制） |
 | 字幕 | `src/shared/transcript.ts`、`src/main/transcript-service.ts` | VTT/SRT/JSON 解析与格式化（纯函数）、抓取发布者字幕、本地导入缓存、导出 | 语音转写（实验批，未实现） |
 | 数据仓 | `src/main/store/{library-store,stats,defaults}.ts` | JSON 原子持久化、迁移/备份、领域状态变更、统计口径 | 网络 |
@@ -244,6 +245,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-017 痕迹清理：分类扫描 + 下载清单防误删
+
+- **背景**：REQ-12-004 要求清理播放历史、缓存、临时文件与取消订阅残留，且不能误删用户文件、失败要报告。下载目录可由用户改成任意路径，直接扫描「不在库中的文件」并删除是危险的。
+- **备选**：A. 全目录扫描删除未引用文件（会误删用户文件）；B. 维护「本应用创建的文件清单」，只清理清单中的孤儿（本方案）；C. 只清 `.part` 与缓存（能力不足）。
+- **决策**：B + C 组合。`DownloadManifest`（`<userData>/data/download-manifest.json`）在下载完成时登记、删除文件时同步移除；启动时对账清理缺失记录。清理对话框 5 类：`history`（正式）/`cache`（可重建）/`tempFiles`（`.part` + 清单孤儿）/`transcripts`（可重建）/`orphanEpisodes`（正式，仅无进度/未收藏/未归档）。默认勾选可重建项，逐项报告失败。
+- **后果**：老版本安装没有清单，因此旧孤儿文件不会被自动清理（只能清 `.part` 与新清单孤儿），安全优先；`cache` 是按 Chromium 缓存整体清理。
+- **验证**：`tests/traces.test.ts`（6 用例：清单记录/移除/对账/孤儿判定、5 类扫描、选择性清理、残留单集保留有状态项）。
+
 ### ADR-016 本地音频导入：复制入库 + 固定聚合节目 + 启动缺失检测
 
 - **背景**：REQ-05-010 要求把本地 mp3/m4a 当单集入队，支持标题/封面，且文件被外部移动/删除时标记「文件缺失」而不是静默消失。
@@ -349,6 +358,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.8 | 新增 ADR-017（痕迹清理：分类扫描 + 下载清单防误删）与 `main/traces`、`download/manifest` 模块 |
 | 2026-11-18 | v1.7 | 新增 ADR-016（本地音频导入）与 `main/local-import` 模块；补渲染进程崩溃恢复（REQ-15-006）实现说明 |
 | 2026-11-18 | v1.6 | 新增 ADR-015（字幕/逐字稿：统一 Cue 模型 + 独立缓存目录）与字幕服务模块；补 E2E 测试钩子说明 |
 | 2026-11-18 | v1.5 | 新增 ADR-014（下载保留策略）与 `main/download/retention` 模块；补批量下载与按节目占用统计说明 |

@@ -76,6 +76,10 @@ const api: ShiYinApi = {
     exportM3u: (input) => invoke(IPC.playlistExportM3u, input),
     copyShareText: (input) => invoke(IPC.playlistCopyText, input)
   },
+  traces: {
+    scan: () => invoke(IPC.tracesScan),
+    clear: (input) => invoke(IPC.tracesClear, input)
+  },
   localImport: {
     pick: () => invoke(IPC.localImportPick),
     commit: (input) => invoke(IPC.localImportCommit, input)

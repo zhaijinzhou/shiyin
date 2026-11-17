@@ -30,7 +30,7 @@ interface CacheFile {
 
 export class TranscriptService {
   private readonly store: LibraryStore
-  private readonly cacheDir: string
+  readonly cacheDir: string
 
   constructor(store: LibraryStore, cacheDir: string) {
     this.store = store

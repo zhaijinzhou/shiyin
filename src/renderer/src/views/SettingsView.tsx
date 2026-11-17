@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Density, Locale, ThemeMode } from '@shared/contracts'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api } from '../lib/api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { TracesDialog } from '../components/TracesDialog'
 import { Icon } from '../components/Icons'
 
 const ACCENTS = ['#6c8cff', '#22c55e', '#f97316', '#ec4899', '#14b8a6', '#a855f7']
@@ -17,8 +18,11 @@ export function SettingsView(): JSX.Element {
   const { t } = useI18n()
   const settings = app.settings
   const [confirmTraces, setConfirmTraces] = useState(false)
+  // 深链：?traces=1 直接打开清理痕迹对话框（截图/调试用）
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('traces') === '1') setConfirmTraces(true)
+  }, [])
   const [confirmReset, setConfirmReset] = useState(false)
-  const [clearHistory, setClearHistory] = useState(true)
 
   const update = async (patch: Record<string, unknown>): Promise<void> => {
     await app.runTask(() => api.settings.update(patch as never), { silentError: true })
@@ -41,10 +45,6 @@ export function SettingsView(): JSX.Element {
     if (result && !result.canceled && result.path) app.toast('success', t('toast.exported', { path: result.path }))
   }
 
-  const clearTraces = async (): Promise<void> => {
-    setConfirmTraces(false)
-    await app.runTask(() => api.data.clearTraces({ history: clearHistory, caches: true }), { successToast: t('toast.cleared') })
-  }
 
   const resetSettings = async (): Promise<void> => {
     setConfirmReset(false)
@@ -294,21 +294,7 @@ export function SettingsView(): JSX.Element {
         </div>
       </div>
 
-      <ConfirmDialog
-        open={confirmTraces}
-        title={t('settings.clearTraces')}
-        message={t('settings.clearTracesConfirm')}
-        danger
-        confirmLabel={t('settings.clearTraces')}
-        cancelLabel={t('common.cancel')}
-        onConfirm={() => void clearTraces()}
-        onCancel={() => setConfirmTraces(false)}
-      >
-        <label className="checkbox-field">
-          <input type="checkbox" checked={clearHistory} onChange={(event) => setClearHistory(event.target.checked)} />
-          <span>{t('settings.includeHistory')}</span>
-        </label>
-      </ConfirmDialog>
+      <TracesDialog open={confirmTraces} onClose={() => setConfirmTraces(false)} />
 
       <ConfirmDialog
         open={confirmReset}
