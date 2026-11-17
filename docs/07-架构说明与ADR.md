@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-047 原生转写运行时打包：extraResources 携带 sherpa-onnx（不含模型）
+
+- **问题**：`sherpa-onnx-node` 是原生模块（`.node` + `onnxruntime.dll` 等），pnpm 符号链接结构下作为 production dependency 交给 electron-builder 不可靠；直接放入 asar 也会因原生模块无法从 asar 加载而失败。
+- **决策**：新增 `scripts/prepare-sherpa-resources.mjs`，把 JS 包与 Windows x64 原生二进制复制到 `resources/sherpa/`（约 22MB），electron-builder 以 `extraResources` 原样放入安装包 `resources/sherpa/`；`loadSherpa()` 先尝试 `require('sherpa-onnx-node')`（开发环境），失败则回退 `join(process.resourcesPath, 'sherpa', 'sherpa-onnx-node', 'sherpa-onnx.js')`。**语音模型不打包**（仍按 D-076 首次使用下载）。
+- **构建链**：`pnpm dist` / `dist:dir` 先执行资源准备；`resources/sherpa/` 加入 `.gitignore`；新增 `pnpm dist:asr:selftest` 从打包目录加载原生模块并识别真实语音，`SHIYIN_E2E_EXE=<打包 exe> pnpm test:e2e:asr` 可对打包应用跑完整 E2E。
+- **验证（2026-11-18）**：`dist:dir` 产出的 `resources/sherpa` 原生模块加载成功并识别出「欢迎收听时音播客客户端。今天我们来聊一聊本地语音转写。」；**打包应用**（`release/win-unpacked/ShiYin.exe`）跑 `--asr` E2E 全 PASS（播放/均衡器/转写 6 段 10 句/缓存/seek/落盘）；`pnpm dist` 产出 NSIS 94.2MB / portable 82.2MB（较 v0.3.1 首次构建 +~10MB，来自原生运行时）。
+- **注意**：v0.3.1 产物已因本轮重打包而变化，历史哈希失效（见 docs/14 重打包说明）；下一次版本化发布应更新发布说明哈希。
+
 ### ADR-046 语音模型分发：首次使用时下载 + SHA256 校验 + 原子落盘
 
 - **决策（产品负责人 2026-11-18，Q-018）**：模型约 240MB **不随安装包分发**；首次使用时由设置页「本地转写」下载到 `<userData>/models/sensevoice/`，安装包保持 ~84MB。
@@ -588,6 +596,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.38 | 新增 ADR-047（原生转写运行时 extraResources 打包，不含模型）与 `prepare-sherpa-resources`/`dist-asr-selftest` |
 | 2026-11-18 | v1.37 | 新增 ADR-046（语音模型首次使用下载 + SHA256 校验 + 原子落盘）与 `main/transcribe/model-download` |
 | 2026-11-18 | v1.36 | 新增 ADR-045（本地转写流水线：渲染层解码 → 分块 PCM → 主进程 VAD+识别 → 字幕缓存）与 `main/transcribe/service`、`shared/asr` |
 | 2026-11-18 | v1.35 | 新增 ADR-044（跳过静音：Analyser RMS + 阈值/最短静音 + 时间轴连续）与 `shared/silence`；设置白名单回归修复 |

@@ -25,8 +25,8 @@
     "ci": "node scripts/ci.mjs",
     "screenshot": "node scripts/screenshot.mjs",
     "perf": "node scripts/perf.mjs",
-    "dist": "electron-vite build && electron-builder --win --x64",
-    "dist:dir": "electron-vite build && electron-builder --win --x64 --dir",
+    "dist": "node scripts/prepare-sherpa-resources.mjs && electron-vite build && electron-builder --win --x64",
+    "dist:dir": "node scripts/prepare-sherpa-resources.mjs && electron-vite build && electron-builder --win --x64 --dir",
     "verify:dist": "node scripts/verify-dist.mjs",
     "test:migration": "node scripts/migration-check.mjs",
     "check:docs": "node scripts/check-docs.mjs",
@@ -38,7 +38,8 @@
     "test:e2e:local": "node scripts/e2e-playback.mjs --local",
     "asr:poc3": "node scripts/asr-poc3.mjs",
     "test:e2e:asr": "node scripts/e2e-playback.mjs --asr",
-    "asr:model:verify": "node scripts/asr-model-verify.mjs"
+    "asr:model:verify": "node scripts/asr-model-verify.mjs",
+    "dist:asr:selftest": "node scripts/dist-asr-selftest.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"

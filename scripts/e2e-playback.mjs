@@ -11,7 +11,10 @@ import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import electronPath from 'electron'
+import electronPathImport from 'electron'
+
+const customExe = process.env.SHIYIN_E2E_EXE?.trim() || null
+const electronPath = customExe || electronPathImport
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const asrMode = process.argv.includes('--asr')
@@ -19,7 +22,7 @@ const localMode = process.argv.includes('--local') || asrMode
 const mainEntry = join(root, 'out', 'main', 'index.js')
 const userDataDir = join(root, '.tmp', asrMode ? 'e2e-userdata-asr' : localMode ? 'e2e-userdata-local' : 'e2e-userdata')
 
-if (!existsSync(mainEntry)) {
+if (!customExe && !existsSync(mainEntry)) {
   console.error('[e2e] 缺少 out/main/index.js，请先运行 pnpm build')
   process.exit(1)
 }
@@ -107,7 +110,7 @@ delete baseEnv.ELECTRON_RUN_AS_NODE
 delete baseEnv.NODE_OPTIONS
 delete baseEnv.SHIYIN_SCREENSHOT
 
-const child = spawn(electronPath, [root], {
+const child = spawn(electronPath, customExe ? [] : [root], {
   env: {
     ...baseEnv,
     SHIYIN_USER_DATA: userDataDir,

@@ -9,3 +9,4 @@ coverage/
 .vite/
 *.local
 .tmp/
+resources/sherpa/

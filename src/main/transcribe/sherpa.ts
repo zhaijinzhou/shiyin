@@ -61,13 +61,25 @@ let sherpaModule: SherpaStatic | null | undefined
 /** 惰性加载原生模块；缺失/加载失败返回 null（不抛异常）。 */
 export function loadSherpa(): SherpaStatic | null {
   if (sherpaModule !== undefined) return sherpaModule
+  const require = createRequire(import.meta.url)
   try {
-    const require = createRequire(import.meta.url)
     sherpaModule = require('sherpa-onnx-node') as SherpaStatic
+    return sherpaModule
   } catch {
+    // 打包版：原生模块以 extraResources 放在 <resources>/sherpa（见 ADR-047）
+    try {
+      const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
+      if (resourcesPath) {
+        const bundled = join(resourcesPath, 'sherpa', 'sherpa-onnx-node', 'sherpa-onnx.js')
+        sherpaModule = require(bundled) as SherpaStatic
+        return sherpaModule
+      }
+    } catch {
+      /* fallthrough */
+    }
     sherpaModule = null
+    return sherpaModule
   }
-  return sherpaModule
 }
 
 export function getAsrStatus(input: { userData: string; modelDir?: string; env?: NodeJS.ProcessEnv }): AsrStatus {

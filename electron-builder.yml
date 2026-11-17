@@ -16,6 +16,10 @@ files:
   - package.json
   - '!**/*.map'
 extraResources:
+  # 原生 sherpa-onnx 运行时（Windows x64；不含语音模型，见 ADR-047）
+  - from: resources/sherpa
+    to: sherpa
+
   - from: resources/icon.png
     to: icon.png
   - from: resources/tray.png
