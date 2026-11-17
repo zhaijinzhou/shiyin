@@ -1,12 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast, type Settings } from '@shared/contracts'
+import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type PlayerCommand, type Podcast, type Settings } from '@shared/contracts'
 import { localizeError } from './lib/errors'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
 import type { FeedService } from './feed/service'
+import type { MiniPlayerWindow } from './mini-window'
 import type { LibraryStore } from './store/library-store'
 import { sanitizeSettingsPatch, defaultSettings } from './store/defaults'
 
@@ -31,6 +32,8 @@ export interface IpcContext {
   appVersion: string
   /** 设置变更后的副作用（如重新注册全局快捷键）。 */
   onSettingsChanged?: (settings: Settings) => void
+  /** 迷你播放器窗口（REQ-03-015）。 */
+  miniWindow?: MiniPlayerWindow | null
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -308,6 +311,31 @@ export function registerIpcHandlers(context: IpcContext): void {
     const target = String(input?.path ?? '')
     if (!isAllowedLocalFile(store, target, [app.getPath('userData')])) return
     shell.showItemInFolder(target)
+  })
+
+  /* ---------------- 迷你播放器 / 播放器状态广播 ---------------- */
+  ipcMain.on(IPC.playerPublish, (_event, state: PlayerBroadcast) => {
+    if (!state || typeof state !== 'object') return
+    context.miniWindow?.push(state)
+  })
+  handle<undefined, PlayerBroadcast | null>(IPC.playerGetLast, () => context.miniWindow?.getLast() ?? null)
+  handle<undefined, boolean>(IPC.miniToggle, () => context.miniWindow?.toggle() ?? false)
+  handle<undefined, boolean>(IPC.miniIsOpen, () => context.miniWindow?.isOpen() ?? false)
+  ipcMain.on(IPC.miniShowMain, () => {
+    context.miniWindow?.showMain()
+  })
+  ipcMain.on(IPC.miniClose, () => {
+    context.miniWindow?.close()
+  })
+  ipcMain.on(IPC.miniCommand, (_event, payload: { command?: PlayerCommand; seekTo?: number }) => {
+    const allowed: PlayerCommand[] = ['play-pause', 'next', 'prev', 'seek-forward', 'seek-back', 'seek-to', 'show-main']
+    if (!payload || typeof payload.command !== 'string' || !allowed.includes(payload.command)) return
+    if (payload.command === 'show-main') {
+      context.miniWindow?.showMain()
+      return
+    }
+    const seekTo = typeof payload.seekTo === 'number' && Number.isFinite(payload.seekTo) ? payload.seekTo : undefined
+    context.miniWindow?.dispatchCommand(payload.command, seekTo)
   })
 
   ipcMain.handle(IPC.winMinimize, () => {

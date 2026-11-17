@@ -2,12 +2,13 @@ import { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, nativeIma
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast } from '@shared/contracts'
+import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type Podcast } from '@shared/contracts'
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
 import { isAllowedLocalFile } from './lib/paths'
+import { MiniPlayerWindow } from './mini-window'
 import { seedDemoLibrary, shouldSeed } from './seed'
 import { LibraryStore } from './store/library-store'
 
@@ -37,6 +38,7 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let miniPlayer: MiniPlayerWindow | null = null
 let store: LibraryStore
 let catalog: ItunesCatalog
 let feeds: FeedService
@@ -203,12 +205,20 @@ async function bootstrap(): Promise<void> {
     emit: emitEvent,
     getWindow: () => mainWindow,
     appVersion: app.getVersion(),
-    onSettingsChanged: () => syncGlobalShortcuts()
+    onSettingsChanged: () => syncGlobalShortcuts(),
+    miniWindow: miniPlayer
   })
 
   registerCustomProtocol()
   configureSession()
   createWindow()
+  miniPlayer = new MiniPlayerWindow({
+    preloadPath: join(__dirname, '../preload/index.js'),
+    rendererHtmlPath: join(__dirname, '../renderer/index.html'),
+    devUrl: process.env['ELECTRON_RENDERER_URL'],
+    onCommand: (command, seekTo) => emitEvent({ type: 'command', command, seekTo }),
+    onShowMain: () => showMainWindow()
+  })
   createTray()
   startRefreshScheduler()
   syncGlobalShortcuts()
@@ -330,6 +340,20 @@ function createWindow(): void {
 
 async function captureScreenshot(target: string): Promise<void> {
   try {
+    // 迷你播放器专用截图：只截迷你窗口，注入演示播放状态
+    if (process.env.SHIYIN_SCREENSHOT_MINI === '1' && miniPlayer) {
+      miniPlayer.push(demoBroadcast())
+      miniPlayer.open()
+      await new Promise((resolveSleep) => setTimeout(resolveSleep, 2000))
+      const miniWindow = miniPlayer.getWindow()
+      if (miniWindow) {
+        const miniImage = await miniWindow.webContents.capturePage()
+        writeFileSync(target, miniImage.toPNG())
+        console.log(`[screenshot] 已保存 ${target}`)
+      }
+      return
+    }
+
     if (!mainWindow) return
     const image = await mainWindow.webContents.capturePage()
     writeFileSync(target, image.toPNG())
@@ -339,6 +363,30 @@ async function captureScreenshot(target: string): Promise<void> {
   } finally {
     quitting = true
     app.quit()
+  }
+}
+
+/** 截图脚本用的演示播放状态（不产生真实播放，仅用于渲染迷你窗口）。 */
+function demoBroadcast(): PlayerBroadcast {
+  const settings = store.getSettings()
+  const podcast = store.getPodcasts()[0]
+  const episode = podcast ? store.getEpisodesOf(podcast.id)[0] : undefined
+  return {
+    hasEpisode: Boolean(episode),
+    episodeId: episode?.id ?? null,
+    title: episode?.title ?? '还没有正在播放的单集',
+    podcastTitle: podcast?.title ?? '',
+    imageUrl: episode?.imageUrl ?? podcast?.imageUrl ?? '',
+    playing: Boolean(episode),
+    buffering: false,
+    position: 1234,
+    duration: episode?.durationSec ?? 2880,
+    rate: settings.playbackRate,
+    muted: settings.muted,
+    error: null,
+    theme: settings.theme,
+    locale: settings.locale,
+    accent: settings.accent
   }
 }
 
@@ -373,6 +421,8 @@ function createTray(): void {
       { label: '播放 / 暂停', click: () => emitEvent({ type: 'command', command: 'play-pause' }) },
       { label: '上一集', click: () => emitEvent({ type: 'command', command: 'prev' }) },
       { label: '下一集', click: () => emitEvent({ type: 'command', command: 'next' }) },
+      { type: 'separator' },
+      { label: '迷你播放器', click: () => miniPlayer?.toggle() },
       { type: 'separator' },
       {
         label: '退出',
@@ -458,6 +508,11 @@ app.on('before-quit', () => {
     globalShortcut.unregisterAll()
   } catch (error) {
     console.error('[main] 注销全局快捷键失败', error)
+  }
+  try {
+    miniPlayer?.destroy()
+  } catch (error) {
+    console.error('[main] 销毁迷你播放器失败', error)
   }
   try {
     downloads?.dispose()

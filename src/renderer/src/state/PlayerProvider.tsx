@@ -9,6 +9,7 @@ import {
   type ReactNode
 } from 'react'
 import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
+import { buildPlayerBroadcast } from '@shared/broadcast'
 import { audioSrcFor } from '@shared/media'
 import { translate } from '@shared/i18n'
 import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
@@ -427,6 +428,31 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   }, [sleep.mode, applySleepState, pausePlayback])
 
   /* -------------------------------------------------------------- */
+  /* 播放状态广播（迷你播放器 REQ-03-015，ADR-010）                   */
+  /* -------------------------------------------------------------- */
+
+  useEffect(() => {
+    const publish = (): void => {
+      const data = snapshotRef.current
+      const current = statusRef.current
+      const currentSettings = settingsRef.current
+      const episode = current.episodeId && data ? data.episodes.find((item) => item.id === current.episodeId) ?? null : null
+      const podcast = episode && data ? data.podcasts.find((item) => item.id === episode.podcastId) ?? null : null
+      api.player.publish(
+        buildPlayerBroadcast({
+          episode,
+          podcast,
+          status: current,
+          settings: currentSettings
+        })
+      )
+    }
+    publish()
+    const timer = window.setInterval(publish, 700)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  /* -------------------------------------------------------------- */
   /* 音频事件绑定                                                    */
   /* -------------------------------------------------------------- */
 
@@ -631,10 +657,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         case 'seek-back':
           skip(-settingsRef.current.skipBackSec)
           break
+        case 'seek-to':
+          if (typeof event.seekTo === 'number' && Number.isFinite(event.seekTo)) seekTo(event.seekTo)
+          break
       }
     })
     return off
-  }, [next, previous, skip, toggle])
+  }, [next, previous, seekTo, skip, toggle])
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return

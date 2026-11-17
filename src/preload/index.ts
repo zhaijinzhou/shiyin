@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type AppEvent, type LibrarySnapshot, type ShiYinApi } from '@shared/contracts'
+import {
+  IPC,
+  type AppEvent,
+  type LibrarySnapshot,
+  type PlayerBroadcast,
+  type PlayerCommand,
+  type ShiYinApi
+} from '@shared/contracts'
 
 /**
  * preload 桥（ADR-004）：渲染进程唯一的特权入口。
@@ -89,6 +96,24 @@ const api: ShiYinApi = {
     toggleMaximize: () => invoke<boolean>(IPC.winToggleMaximize),
     close: () => ipcRenderer.send(IPC.winClose),
     isMaximized: () => invoke<boolean>(IPC.winIsMaximized)
+  },
+  player: {
+    publish: (state: PlayerBroadcast) => ipcRenderer.send(IPC.playerPublish, state),
+    getLast: () => invoke<PlayerBroadcast | null>(IPC.playerGetLast),
+    onBroadcast: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, state: PlayerBroadcast): void => listener(state)
+      ipcRenderer.on(IPC.playerPush, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.playerPush, handler)
+      }
+    },
+    command: (command: PlayerCommand, seekTo?: number) => ipcRenderer.send(IPC.miniCommand, { command, seekTo })
+  },
+  mini: {
+    toggle: () => invoke<boolean>(IPC.miniToggle),
+    isOpen: () => invoke<boolean>(IPC.miniIsOpen),
+    showMain: () => ipcRenderer.send(IPC.miniShowMain),
+    close: () => ipcRenderer.send(IPC.miniClose)
   },
   onSnapshot: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, snapshot: LibrarySnapshot): void => listener(snapshot)

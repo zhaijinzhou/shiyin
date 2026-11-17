@@ -33,6 +33,7 @@ export type IconName =
   | 'maximize'
   | 'restore'
   | 'moon'
+  | 'mini'
   | 'wave'
 
 const PATHS: Record<IconName, JSX.Element> = {
@@ -191,6 +192,13 @@ const PATHS: Record<IconName, JSX.Element> = {
   moon: (
     <>
       <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+    </>
+  ),
+  mini: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M8 10.5v3l3-1.5-3-1.5Z" fill="currentColor" stroke="none" />
+      <path d="M13.5 11h4M13.5 13.5h3" />
     </>
   )
 }

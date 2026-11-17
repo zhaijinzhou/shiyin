@@ -112,6 +112,9 @@ const zhCN: Dict = {
 
   'player.noTrack': '还没有正在播放的单集',
   'player.sleep': '睡眠定时',
+  'player.mini': '迷你播放器',
+  'mini.openMain': '打开主窗口',
+  'mini.noEpisode': '还没有正在播放的单集',
   'sleep.off': '关闭',
   'sleep.15': '15 分钟',
   'sleep.30': '30 分钟',
@@ -404,6 +407,9 @@ const enUS: Dict = {
 
   'player.noTrack': 'Nothing playing yet',
   'player.sleep': 'Sleep timer',
+  'player.mini': 'Mini player',
+  'mini.openMain': 'Open main window',
+  'mini.noEpisode': 'Nothing playing yet',
   'sleep.off': 'Off',
   'sleep.15': '15 minutes',
   'sleep.30': '30 minutes',

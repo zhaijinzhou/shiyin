@@ -87,7 +87,8 @@ graph TB
 | 下载 | `src/main/download/downloader.ts` | 并发队列、`.part` 落盘、Range 续传、路径校验 | 下载调度策略（v0.2） |
 | 数据仓 | `src/main/store/{library-store,stats,defaults}.ts` | JSON 原子持久化、迁移/备份、领域状态变更、统计口径 | 网络 |
 | 网络 | `src/main/lib/http.ts` | 超时/体积上限/重试/编码识别/错误分类 | 业务解析 |
-| 主进程外壳 | `src/main/index.ts` | 窗口、托盘、通知、定时刷新、协议、生命周期 | 业务规则 |
+| 主进程外壳 | `src/main/index.ts` | 窗口、托盘、通知、定时刷新、协议、生命周期、全局媒体键 | 业务规则 |
+| 迷你播放器窗口 | `src/main/mini-window.ts` | 无边框置顶小窗生命周期、播放状态缓存/推送、命令转发 | 音频播放（由主窗口独占） |
 | preload | `src/preload/index.ts` | 白名单 API、错误前缀清理 | 任何业务 |
 | 渲染状态 | `src/renderer/src/state/{AppProvider,PlayerProvider}.tsx` | 快照订阅、导航、Toast、播放引擎 | 直接读写磁盘 |
 | 视图 | `src/renderer/src/views/*` | 发现/订阅库/节目/队列/历史/下载/设置 | 业务持久化 |
@@ -235,6 +236,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-010 迷你播放器：主窗口独占音频 + 跨窗口状态广播
+
+- **背景**：REQ-03-015 需要桌面小窗常驻且不占主界面，而音频播放必须只有一个事实来源，否则会出现双声道/进度双写。
+- **备选**：A. 迷你窗口复制一份 `<audio>` 并同步播放（容易漂移、双请求、进度双写）；B. 迷你窗口只做「遥控器」，主窗口独占音频并广播状态（本方案）；C. 主进程用原生音频（需重写播放器与编解码，成本高）。
+- **决策**：B。主窗口播放器每 700ms 通过 `player:publish` 上报 `PlayerBroadcast`，主进程缓存并推给迷你窗口（`player:push`）；迷你窗口命令经 `mini:command` 由主进程转成 `command` 事件交给主窗口执行；`seek-to` 携带秒数。
+- **后果**：迷你窗口无需 Library 快照即可渲染（拿到的是窄接口状态）；新增命令必须同时改 `PlayerCommand`、主进程白名单与主窗口 switch；窗口可见性不持久化（重启不自动弹出）。
+- **验证**：`shared/broadcast.ts` 纯函数 4 个单测；`screenshots/09-mini.png` 为真实 Electron 迷你窗口截图（注入演示播放状态）。
+
 ### ADR-009 测试策略：单元 + 真实 HTTP 集成 + 截图冒烟
 
 - **背景**：无浏览器 E2E 框架；需要可复现证据且能覆盖下载/续传这种真实 I/O 行为。
@@ -282,4 +291,5 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.1 | 新增 ADR-010（迷你播放器跨窗口架构）与 `main/mini-window` 模块；补全局媒体键、睡眠定时、自动下载接线说明 |
 | 2026-11-17 | v1.0 | 初版：v0.1.0 架构、8 条 ADR、安全与数据设计 |

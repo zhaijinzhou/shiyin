@@ -269,6 +269,39 @@ export interface FeedPreview {
 }
 
 /* ------------------------------------------------------------------ */
+/* 播放器 → 迷你播放器 的跨窗口状态                                     */
+/* ------------------------------------------------------------------ */
+
+/** 迷你播放器可用的控制命令（由迷你窗口发出，主窗口执行）。 */
+export type PlayerCommand =
+  | 'play-pause'
+  | 'next'
+  | 'prev'
+  | 'seek-forward'
+  | 'seek-back'
+  | 'seek-to'
+  | 'show-main'
+
+/** 主窗口播放器广播给迷你播放器的状态（REQ-03-015）。 */
+export interface PlayerBroadcast {
+  hasEpisode: boolean
+  episodeId: string | null
+  title: string
+  podcastTitle: string
+  imageUrl: string
+  playing: boolean
+  buffering: boolean
+  position: number
+  duration: number
+  rate: number
+  muted: boolean
+  error: string | null
+  theme: ThemeMode
+  locale: Locale
+  accent: string
+}
+
+/* ------------------------------------------------------------------ */
 /* 事件                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -276,7 +309,7 @@ export type AppEvent =
   | { type: 'snapshot'; snapshot: LibrarySnapshot }
   | { type: 'download-progress'; episodeId: string; received: number; total: number; state: DownloadState }
   | { type: 'toast'; level: 'info' | 'success' | 'error'; message: string }
-  | { type: 'command'; command: 'play-pause' | 'next' | 'prev' | 'seek-forward' | 'seek-back' }
+  | { type: 'command'; command: PlayerCommand; seekTo?: number }
   | { type: 'busy'; busy: boolean; label?: string }
 
 /* ------------------------------------------------------------------ */
@@ -359,6 +392,21 @@ export interface ShiYinApi {
     close(): void
     isMaximized(): Promise<boolean>
   }
+  /** 主窗口播放器向主进程广播状态（供迷你播放器订阅）。 */
+  player: {
+    publish(state: PlayerBroadcast): void
+    getLast(): Promise<PlayerBroadcast | null>
+    onBroadcast(listener: (state: PlayerBroadcast) => void): () => void
+    /** 迷你窗口发送控制命令（主进程转发给主窗口执行）。 */
+    command(command: PlayerCommand, seekTo?: number): void
+  }
+  /** 迷你播放器窗口控制。 */
+  mini: {
+    toggle(): Promise<boolean>
+    isOpen(): Promise<boolean>
+    showMain(): void
+    close(): void
+  }
   onSnapshot(listener: (snapshot: LibrarySnapshot) => void): () => void
   onEvent(listener: (event: AppEvent) => void): () => void
 }
@@ -408,7 +456,15 @@ export const IPC = {
   winMinimize: 'shiyin:win:minimize',
   winToggleMaximize: 'shiyin:win:toggle-maximize',
   winClose: 'shiyin:win:close',
-  winIsMaximized: 'shiyin:win:is-maximized'
+  winIsMaximized: 'shiyin:win:is-maximized',
+  playerPublish: 'shiyin:player:publish',
+  playerPush: 'shiyin:player:push',
+  playerGetLast: 'shiyin:player:last',
+  miniToggle: 'shiyin:mini:toggle',
+  miniShowMain: 'shiyin:mini:show-main',
+  miniClose: 'shiyin:mini:close',
+  miniIsOpen: 'shiyin:mini:is-open',
+  miniCommand: 'shiyin:mini:command'
 } as const
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC]
