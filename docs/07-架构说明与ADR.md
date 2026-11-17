@@ -111,7 +111,8 @@ graph LR
 
 | 领域对象 | 唯一事实来源 | 更新者 | 关键不变量 |
 |---|---|---|---|
-| `Podcast` | `library.json` `podcasts[]` | feed 服务（元数据）、用户（排序/标签/刷新间隔） | `id = podcastIdForFeed(feedUrl)`，与抓取次数无关 |
+| `Podcast` | `library.json` `podcasts[]` | feed 服务（元数据）、用户（排序/标签/分组/刷新间隔） | `id = podcastIdForFeed(feedUrl)`，与抓取次数无关；`folderId` 必须指向存在的分组或 `null` |
+| `Folder` | `library.json` `folders[]` | 用户（创建/重命名/移动/折叠） | 最多 5 级；`parentId` 不得指向自身子孙；删除分组时子分组与节目上移，不删除订阅 |
 | `Episode` | `library.json` `episodes[]` | feed 服务（内容字段）、播放器（progress）、下载器（download） | `id` 由 guid/音频地址/标题+时间派生，跨刷新稳定；抓取合并只更新内容字段，不覆盖用户状态 |
 | `Progress` | `Episode.progress` | `PlayerProvider` → `progress.save` IPC | 位置、时长单调可信；从未播放为 `null`（不写 0 进度） |
 | `DownloadInfo` | `Episode.download` | `DownloadManager` | `state === 'done'` 时 `filePath` 必须存在且位于下载目录内 |
@@ -141,6 +142,7 @@ graph LR
 - **备份**：仅在「读到的数据 schemaVersion < 当前版本」时备份当前文件到 `backups/`，保留 5 份；更高版本数据直接拒绝启动以免降级破坏（提示升级应用）。
 - **恢复**：`library.json` 解析失败 → 保留 `library.corrupt-*` 现场 → 尝试最近的 `backups/` → 都失败则空库启动（并在 UI 提示，不静默删数据）。
 - **迁移**：`LibraryStore.migrate()` 负责字段归一化；新增字段必须给默认值，版本号 +1；**禁止**在原地改变已有字段语义。
+- **v1 → v2（ADR-011）**：新增 `folders[]` 与 `Podcast.folderId`；旧库读取时自动迁移为「全部未分组」，迁移前写入 `backups/`，迁移后立即落盘；悬空 `folderId` 自动修正为 `null`。有单测覆盖（`tests/folders.test.ts`）。
 - **退出**：`before-quit` 中 `downloads.dispose()` + `store.flushNow()`。
 - **反例（明确不做）**：回滚应用版本时不会自动回滚数据；因此禁止在不知道前向兼容性的情况下提高 schema。
 
@@ -236,6 +238,15 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-011 数据模式 v2：分组模型与迁移
+
+- **背景**：REQ-02-002 需要多级分组与折叠，REQ-02-003 需要多标签；v1 数据只有扁平 `Podcast.tags`，无分组概念。
+- **备选**：A. 用 `tags` 模拟分组（无法表达层级、删除语义混乱）；B. 新增 `Folder` 实体 + `Podcast.folderId`，一个节目最多属于一个分组（本方案）；C. 多对多「节目-分组」关联表（表达力强但 UI 复杂、用户认知成本高）。
+- **决策**：B。分组最多 5 级；删除分组时子分组与节目上移到父级（根级删除则变未分组），绝不连带删除订阅；标签保持多对多（单节目 20 个上限）。
+- **迁移**：schema v1 → v2 自动迁移 + 备份 + 立即落盘；未知更高版本拒绝启动。
+- **后果**：OPML 导入导出保留分组层级（嵌套 outline，用 `/` 连接路径）；`Snapshot` 增加 `folders[]`；手动拖拽排序（含分组内节目）仍未实现（KI-010）。
+- **验证**：`tests/folders.test.ts` 10 个用例（CRUD、深度/成环拒绝、删除上移、v1→v2 迁移、悬空引用修正、标签归一化）；`tests/opml.test.ts` 嵌套分组往返；集成测试覆盖 OPML 分组导入。
+
 ### ADR-010 迷你播放器：主窗口独占音频 + 跨窗口状态广播
 
 - **背景**：REQ-03-015 需要桌面小窗常驻且不占主界面，而音频播放必须只有一个事实来源，否则会出现双声道/进度双写。
@@ -291,5 +302,6 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.2 | 新增 ADR-011（schema v2 分组模型与迁移）与 `Folder` 领域对象；补 OPML 分组层级与标签归一化规则 |
 | 2026-11-18 | v1.1 | 新增 ADR-010（迷你播放器跨窗口架构）与 `main/mini-window` 模块；补全局媒体键、睡眠定时、自动下载接线说明 |
 | 2026-11-17 | v1.0 | 初版：v0.1.0 架构、8 条 ADR、安全与数据设计 |

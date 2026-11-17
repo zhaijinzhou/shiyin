@@ -11,6 +11,7 @@ export interface OpmlEntry {
   title: string
   feedUrl: string
   htmlUrl: string
+  /** 所属分组路径（外→内，以 `/` 连接）；根级为空串。 */
   category: string
 }
 
@@ -18,6 +19,8 @@ export interface OpmlParseResult {
   entries: OpmlEntry[]
   /** 无法识别或缺少 xmlUrl 的 outline 数量。 */
   skipped: number
+  /** 解析到的分组路径集合（外→内），用于导入时预建分组。 */
+  categories: string[][]
 }
 
 const parser = new XMLParser({
@@ -42,52 +45,63 @@ interface OutlineNode {
 
 export function parseOpml(xml: string): OpmlParseResult {
   const trimmed = (xml ?? '').replace(/^\uFEFF/, '').trim()
-  if (!trimmed) return { entries: [], skipped: 0 }
+  if (!trimmed) return { entries: [], skipped: 0, categories: [] }
   let root: unknown
   try {
     root = parser.parse(trimmed)
   } catch {
-    return { entries: [], skipped: 0 }
+    return { entries: [], skipped: 0, categories: [] }
   }
   const body = isNode(root) && isNode(root.opml) && isNode(root.opml.body) ? root.opml.body : null
-  if (!body) return { entries: [], skipped: 0 }
+  if (!body) return { entries: [], skipped: 0, categories: [] }
 
   const entries: OpmlEntry[] = []
+  const categories: string[][] = []
+  const categoryKeys = new Set<string>()
   let skipped = 0
   const seen = new Set<string>()
 
-  const walk = (node: OutlineNode, parentCategory: string): void => {
+  const rememberCategory = (path: string[]): void => {
+    if (path.length === 0) return
+    const key = path.join('/')
+    if (categoryKeys.has(key)) return
+    categoryKeys.add(key)
+    categories.push(path)
+  }
+
+  const walk = (node: OutlineNode, parentPath: string[]): void => {
     const feedUrl = (node['@_xmlUrl'] ?? '').trim()
     const ownCategory = (node['@_category'] ?? '').trim()
     const label = (node['@_text'] ?? node['@_title'] ?? '').trim()
-    // 容器节点（没有 xmlUrl）用它的显示名作为子节点的文件夹名
-    const folderName = feedUrl ? '' : label
-    const category = ownCategory || parentCategory
+    // 容器节点（没有 xmlUrl）的显示名就是分组名；@_category 也当作分组路径
+    const path = feedUrl
+      ? [...parentPath, ...(ownCategory ? ownCategory.split('/').filter(Boolean) : [])]
+      : [...parentPath, ...(label ? [label] : []), ...(ownCategory ? ownCategory.split('/').filter(Boolean) : [])]
     if (feedUrl) {
       if (/^https?:\/\//i.test(feedUrl) && !seen.has(feedUrl)) {
         seen.add(feedUrl)
+        rememberCategory(path)
         entries.push({
           title: label,
           feedUrl,
           htmlUrl: (node['@_htmlUrl'] ?? '').trim(),
-          category
+          category: path.join('/')
         })
       } else {
         skipped += 1
       }
     }
     const children = node.outline === undefined ? [] : Array.isArray(node.outline) ? node.outline : [node.outline]
-    const childCategory = ownCategory || folderName || parentCategory
     for (const child of children) {
-      if (isNode(child)) walk(child as OutlineNode, childCategory)
+      if (isNode(child)) walk(child as OutlineNode, path)
     }
   }
 
   const outlines = body.outline === undefined ? [] : Array.isArray(body.outline) ? body.outline : [body.outline]
   for (const outline of outlines) {
-    if (isNode(outline)) walk(outline as OutlineNode, '')
+    if (isNode(outline)) walk(outline as OutlineNode, [])
   }
-  return { entries, skipped }
+  return { entries, skipped, categories }
 }
 
 function escapeXml(value: string): string {
@@ -104,10 +118,23 @@ export interface OpmlExportPodcast {
   feedUrl: string
   siteUrl: string
   itunesId: string | null
+  folderId: string | null
 }
 
-export function buildOpml(podcasts: OpmlExportPodcast[], options: { title?: string; createdAt?: number } = {}): string {
+export interface OpmlExportFolder {
+  id: string
+  name: string
+  parentId: string | null
+  sortIndex: number
+}
+
+export function buildOpml(
+  input: { podcasts: OpmlExportPodcast[]; folders?: OpmlExportFolder[] },
+  options: { title?: string; createdAt?: number } = {}
+): string {
   const createdAt = new Date(options.createdAt ?? Date.now()).toUTCString()
+  const folders = [...(input.folders ?? [])].sort((a, b) => a.sortIndex - b.sortIndex)
+  const podcasts = input.podcasts
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<opml version="2.0">',
@@ -117,7 +144,8 @@ export function buildOpml(podcasts: OpmlExportPodcast[], options: { title?: stri
     '  </head>',
     '  <body>'
   ]
-  for (const podcast of podcasts) {
+
+  const podcastOutline = (podcast: OpmlExportPodcast, indent: string): string => {
     const attributes = [
       `text="${escapeXml(podcast.title)}"`,
       `title="${escapeXml(podcast.title)}"`,
@@ -125,8 +153,27 @@ export function buildOpml(podcasts: OpmlExportPodcast[], options: { title?: stri
       `xmlUrl="${escapeXml(podcast.feedUrl)}"`
     ]
     if (podcast.siteUrl) attributes.push(`htmlUrl="${escapeXml(podcast.siteUrl)}"`)
-    lines.push(`    <outline ${attributes.join(' ')}/>`)
+    return `${indent}<outline ${attributes.join(' ')}/>`
   }
+
+  const renderFolder = (folder: OpmlExportFolder, indent: string): void => {
+    lines.push(`${indent}<outline text="${escapeXml(folder.name)}">`)
+    const inner = `${indent}  `
+    for (const child of folders.filter((item) => item.parentId === folder.id)) renderFolder(child, inner)
+    for (const podcast of podcasts.filter((item) => item.folderId === folder.id)) {
+      lines.push(podcastOutline(podcast, inner))
+    }
+    lines.push(`${indent}</outline>`)
+  }
+
+  for (const folder of folders.filter((item) => !item.parentId || !folders.some((parent) => parent.id === item.parentId))) {
+    renderFolder(folder, '    ')
+  }
+  // 未分组节目保留在根级，保证其他客户端也能读
+  for (const podcast of podcasts.filter((item) => !item.folderId)) {
+    lines.push(podcastOutline(podcast, '    '))
+  }
+
   lines.push('  </body>', '</opml>', '')
   return lines.join('\n')
 }

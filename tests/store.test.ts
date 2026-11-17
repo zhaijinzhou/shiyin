@@ -41,6 +41,7 @@ function makePodcast(id = 'pod_1'): Podcast {
     lastFetchedAt: 1,
     lastEpisodeAt: 0,
     sortIndex: 1,
+    folderId: null,
     tags: [],
     podcasting2: { chapters: false, transcripts: false, funding: false },
     fetchIntervalMin: 0,
@@ -89,7 +90,7 @@ describe('LibraryStore 持久化', () => {
 
     expect(existsSync(first.libraryFile)).toBe(true)
     const raw = JSON.parse(readFileSync(first.libraryFile, 'utf8')) as { schemaVersion: number; podcasts: unknown[] }
-    expect(raw.schemaVersion).toBe(1)
+    expect(raw.schemaVersion).toBe(2)
     expect(raw.podcasts).toHaveLength(1)
 
     const second = new LibraryStore({ dataDir: dir, downloadDir: join(dir, 'dl'), appVersion: '0.1.0', now: () => 2000 })

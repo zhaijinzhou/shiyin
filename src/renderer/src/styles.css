@@ -1358,6 +1358,157 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   margin-top: 0;
 }
 
+/* 分组树（REQ-02-002） -------------------------------------------------- */
+
+.folder-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.folder-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.folder-section .folder-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.folder-section.depth-1,
+.folder-section.depth-2,
+.folder-section.depth-3,
+.folder-section.depth-4 {
+  margin-left: 18px;
+  padding-left: 12px;
+  border-left: 1px dashed var(--border-strong);
+}
+
+.folder-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.folder-collapse {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--text-faint);
+  transition: transform var(--transition), background var(--transition), color var(--transition);
+}
+
+.folder-collapse:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.folder-collapse.collapsed {
+  transform: rotate(-90deg);
+}
+
+.folder-icon {
+  color: var(--accent);
+  display: inline-flex;
+}
+
+.folder-name {
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+
+.folder-menu > summary {
+  width: 26px;
+  height: 26px;
+}
+
+.folder-empty-hint {
+  color: var(--text-faint);
+  font-size: 0.8rem;
+  padding: 6px 4px 2px;
+}
+
+.ungrouped-section .folder-head {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.chip-tag {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+/* 标签编辑（REQ-02-003） ------------------------------------------------- */
+
+.tag-field {
+  align-items: flex-start;
+}
+
+.tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  min-width: 200px;
+  flex: 1;
+}
+
+.tag-editor input {
+  flex: 1;
+  min-width: 120px;
+  border: none;
+  background: transparent;
+  padding: 3px 2px;
+  font-size: 0.84rem;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+  font-size: 0.74rem;
+}
+
+.tag-chip button {
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.tag-chip button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.dialog-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  font-size: 0.9rem;
+}
+
 /* 筛选 tabs ------------------------------------------------------------ */
 
 .filter-tabs {

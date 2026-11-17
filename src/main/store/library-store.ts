@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import {
   SCHEMA_VERSION,
   type Episode,
+  type Folder,
   type HistoryEntry,
   type LibrarySnapshot,
   type LibraryStats,
@@ -11,7 +12,7 @@ import {
   type QueueRef,
   type Settings
 } from '@shared/contracts'
-import { historyIdFor } from '../lib/id'
+import { historyIdFor, newFolderId } from '../lib/id'
 import { defaultSettings } from './defaults'
 import { computeStats } from './stats'
 
@@ -28,6 +29,7 @@ export interface LibraryData {
   schemaVersion: number
   podcasts: Podcast[]
   episodes: Episode[]
+  folders: Folder[]
   queue: QueueRef[]
   history: HistoryEntry[]
   settings: Settings
@@ -44,6 +46,11 @@ const FLUSH_DEBOUNCE_MS = 400
 const MAX_HISTORY = 2000
 const MAX_EPISODES_PER_PODCAST = 1500
 const BACKUP_KEEP = 5
+/** 分组最大嵌套深度（含根层）：太深对界面和认知都是负担。 */
+export const MAX_FOLDER_DEPTH = 5
+const MAX_FOLDER_NAME = 60
+const MAX_TAG_LENGTH = 40
+const MAX_TAGS_PER_PODCAST = 20
 /** 剩余 ≤5 秒视为听完（与 95% 进度任一满足，见 docs/11 D-003）。 */
 const COMPLETED_MARGIN_SEC = 5
 const COMPLETED_RATIO = 0.95
@@ -77,6 +84,7 @@ export class LibraryStore {
       schemaVersion: SCHEMA_VERSION,
       podcasts: [],
       episodes: [],
+      folders: [],
       queue: [],
       history: [],
       settings: defaultSettings(this.downloadDirDefault)
@@ -92,6 +100,8 @@ export class LibraryStore {
     if (loaded) {
       this.data = loaded
       this.pruneOrphanEpisodes()
+      // 迁移/清理发生后立即落盘，保证下次启动读到的就是新结构
+      if (this.dirty) this.flushNow()
       return
     }
     const fromBackup = this.tryRestoreFromBackup()
@@ -167,14 +177,25 @@ export class LibraryStore {
     }
     if (version < SCHEMA_VERSION) {
       this.backupCurrentFile()
+      this.dirty = true
     }
     const settings: Settings = {
       ...defaultSettings(this.downloadDirDefault),
       ...(typeof source.settings === 'object' && source.settings !== null ? source.settings : {})
     }
+    const podcasts = Array.isArray(source.podcasts) ? source.podcasts.map((podcast) => normalizePodcast(podcast)) : []
+    // v1 → v2：新增 folders[] 与 podcast.folderId（ADR-011）；旧数据按「全部未分组」迁移
+    const folders = version >= 2 && Array.isArray(source.folders)
+      ? source.folders.map((folder) => normalizeFolder(folder)).filter((folder) => folder.id && folder.name)
+      : []
+    const folderIds = new Set(folders.map((folder) => folder.id))
+    for (const podcast of podcasts) {
+      if (podcast.folderId && !folderIds.has(podcast.folderId)) podcast.folderId = null
+    }
     return {
       schemaVersion: SCHEMA_VERSION,
-      podcasts: Array.isArray(source.podcasts) ? source.podcasts.map((podcast) => normalizePodcast(podcast)) : [],
+      podcasts,
+      folders,
       episodes: Array.isArray(source.episodes) ? source.episodes.map((episode) => normalizeEpisode(episode)) : [],
       queue: Array.isArray(source.queue) ? source.queue.filter(isQueueRef) : [],
       history: Array.isArray(source.history) ? source.history.filter(isHistoryEntry).slice(0, MAX_HISTORY) : [],
@@ -254,6 +275,7 @@ export class LibraryStore {
       schemaVersion: this.data.schemaVersion,
       podcasts: [...this.data.podcasts].sort((a, b) => a.sortIndex - b.sortIndex),
       episodes,
+      folders: [...this.data.folders].sort((a, b) => a.sortIndex - b.sortIndex),
       queue: [...this.data.queue],
       history: [...this.data.history].sort((a, b) => b.startedAt - a.startedAt),
       settings: { ...this.data.settings },
@@ -340,6 +362,128 @@ export class LibraryStore {
       if (index !== undefined) podcast.sortIndex = index
     }
     this.markDirty()
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 分组（REQ-02-002）                                             */
+  /* -------------------------------------------------------------- */
+
+  getFolders(): Folder[] {
+    return this.data.folders
+  }
+
+  getFolder(folderId: string): Folder | undefined {
+    return this.data.folders.find((folder) => folder.id === folderId)
+  }
+
+  private folderDepth(folderId: string | null): number {
+    let depth = 0
+    let cursor = folderId
+    const guard = new Set<string>()
+    while (cursor) {
+      if (guard.has(cursor)) break
+      guard.add(cursor)
+      const folder = this.getFolder(cursor)
+      if (!folder) break
+      depth += 1
+      cursor = folder.parentId
+    }
+    return depth
+  }
+
+  addFolder(input: { name: string; parentId: string | null }): Folder {
+    const name = normalizeFolderName(input.name)
+    if (!name) throw new Error('分组名不能为空')
+    const parentId = input.parentId && this.getFolder(input.parentId) ? input.parentId : null
+    if (this.folderDepth(parentId) + 1 > MAX_FOLDER_DEPTH) {
+      throw new Error(`分组最多支持 ${MAX_FOLDER_DEPTH} 级`)
+    }
+    const siblings = this.data.folders.filter((folder) => folder.parentId === parentId)
+    const folder: Folder = {
+      id: newFolderId(),
+      name,
+      parentId,
+      sortIndex: siblings.reduce((max, item) => Math.max(max, item.sortIndex), 0) + 1,
+      collapsed: false,
+      createdAt: this.now()
+    }
+    this.data.folders.push(folder)
+    this.markDirty()
+    return folder
+  }
+
+  renameFolder(folderId: string, name: string): void {
+    const folder = this.getFolder(folderId)
+    if (!folder) return
+    const normalized = normalizeFolderName(name)
+    if (!normalized) return
+    folder.name = normalized
+    this.markDirty()
+  }
+
+  /**
+   * 删除分组：子分组与节目都上移到父级（父级为空则变为未分组），
+   * 绝不连带删除订阅或单集（数据安全原则）。
+   */
+  removeFolder(folderId: string): void {
+    const folder = this.getFolder(folderId)
+    if (!folder) return
+    const parentId = folder.parentId
+    for (const child of this.data.folders) {
+      if (child.parentId === folderId) child.parentId = parentId
+    }
+    for (const podcast of this.data.podcasts) {
+      if (podcast.folderId === folderId) podcast.folderId = parentId
+    }
+    this.data.folders = this.data.folders.filter((item) => item.id !== folderId)
+    this.markDirty()
+  }
+
+  setFolderCollapsed(folderId: string, collapsed: boolean): void {
+    const folder = this.getFolder(folderId)
+    if (!folder) return
+    folder.collapsed = collapsed
+    this.markDirty()
+  }
+
+  /** 移动分组（含改父级与同级排序）；拒绝形成环或超过深度上限。 */
+  moveFolder(folderId: string, parentId: string | null): void {
+    const folder = this.getFolder(folderId)
+    if (!folder) return
+    const targetParent = parentId && this.getFolder(parentId) ? parentId : null
+    // 不能移动到自己的子孙下
+    let cursor = targetParent
+    const guard = new Set<string>()
+    while (cursor) {
+      if (cursor === folderId) return
+      if (guard.has(cursor)) return
+      guard.add(cursor)
+      cursor = this.getFolder(cursor)?.parentId ?? null
+    }
+    if (this.folderDepth(targetParent) + 1 > MAX_FOLDER_DEPTH) return
+    folder.parentId = targetParent
+    const siblings = this.data.folders.filter((item) => item.parentId === targetParent && item.id !== folderId)
+    folder.sortIndex = siblings.reduce((max, item) => Math.max(max, item.sortIndex), 0) + 1
+    this.markDirty()
+  }
+
+  assignPodcastFolder(podcastId: string, folderId: string | null): void {
+    const podcast = this.getPodcast(podcastId)
+    if (!podcast) return
+    podcast.folderId = folderId && this.getFolder(folderId) ? folderId : null
+    this.markDirty()
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 标签（REQ-02-003）                                             */
+  /* -------------------------------------------------------------- */
+
+  setPodcastTags(podcastId: string, tags: string[]): string[] {
+    const podcast = this.getPodcast(podcastId)
+    if (!podcast) return []
+    podcast.tags = normalizeTags(tags)
+    this.markDirty()
+    return podcast.tags
   }
 
   /* -------------------------------------------------------------- */
@@ -634,6 +778,7 @@ function normalizePodcast(input: unknown): Podcast {
     lastFetchedAt: Number(source.lastFetchedAt ?? 0),
     lastEpisodeAt: Number(source.lastEpisodeAt ?? 0),
     sortIndex: Number(source.sortIndex ?? 0),
+    folderId: typeof source.folderId === 'string' && source.folderId ? source.folderId : null,
     tags: Array.isArray(source.tags) ? source.tags.map(String) : [],
     podcasting2: {
       chapters: Boolean(source.podcasting2?.chapters),
@@ -693,6 +838,39 @@ function normalizeEpisode(input: unknown): Episode {
 
 function isQueueRef(value: unknown): value is QueueRef {
   return typeof value === 'object' && value !== null && typeof (value as QueueRef).episodeId === 'string'
+}
+
+function normalizeFolder(input: unknown): Folder {
+  const source = (typeof input === 'object' && input !== null ? input : {}) as Partial<Folder>
+  return {
+    id: String(source.id ?? ''),
+    name: normalizeFolderName(String(source.name ?? '')),
+    parentId: typeof source.parentId === 'string' && source.parentId ? source.parentId : null,
+    sortIndex: Number(source.sortIndex ?? 0),
+    collapsed: Boolean(source.collapsed),
+    createdAt: Number(source.createdAt ?? 0)
+  }
+}
+
+/** 分组名：去首尾空白、压缩空白、限长。 */
+export function normalizeFolderName(input: string): string {
+  return (input ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_FOLDER_NAME)
+}
+
+/** 标签：去空白、去重（大小写不敏感）、限长、限量。 */
+export function normalizeTags(input: string[]): string[] {
+  const output: string[] = []
+  const seen = new Set<string>()
+  for (const raw of input) {
+    const value = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TAG_LENGTH)
+    if (!value) continue
+    const key = value.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    output.push(value)
+    if (output.length >= MAX_TAGS_PER_PODCAST) break
+  }
+  return output
 }
 
 /** 单集是否带「需要跨取消订阅保留」的用户状态（收藏/进度/归档/下载）。 */

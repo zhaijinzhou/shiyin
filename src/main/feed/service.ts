@@ -249,6 +249,7 @@ export class FeedService {
       lastFetchedAt: now,
       lastEpisodeAt: parsed.episodes.reduce((max, episode) => Math.max(max, episode.pubDate), 0),
       sortIndex: 0,
+      folderId: null,
       tags: [],
       podcasting2: parsed.podcasting2,
       fetchIntervalMin: 0,
@@ -267,32 +268,84 @@ export class FeedService {
 
   exportOpml(): string {
     return buildOpml(
-      this.store.getPodcasts().map((podcast) => ({
-        title: podcast.title,
-        feedUrl: podcast.feedUrl,
-        siteUrl: podcast.siteUrl,
-        itunesId: podcast.itunesId
-      })),
+      {
+        podcasts: this.store.getPodcasts().map((podcast) => ({
+          title: podcast.title,
+          feedUrl: podcast.feedUrl,
+          siteUrl: podcast.siteUrl,
+          itunesId: podcast.itunesId,
+          folderId: podcast.folderId
+        })),
+        folders: this.store.getFolders().map((folder) => ({
+          id: folder.id,
+          name: folder.name,
+          parentId: folder.parentId,
+          sortIndex: folder.sortIndex
+        }))
+      },
       { createdAt: this.now() }
     )
   }
 
-  async importOpml(xml: string): Promise<{ imported: number; failed: Array<{ title: string; reason: string }> }> {
+  async importOpml(xml: string): Promise<{
+    imported: number
+    failed: Array<{ title: string; reason: string }>
+    foldersCreated: number
+  }> {
     const parsed = parseOpml(xml)
     if (parsed.entries.length === 0) throw new AppError('invalidFeed', 'OPML 中没有可导入的订阅')
     const existing = new Set(this.store.getPodcasts().map((podcast) => podcast.feedUrl))
     let imported = 0
+    let foldersCreated = 0
     const failed: Array<{ title: string; reason: string }> = []
+
+    /** 按路径逐级创建/查找分组，返回最深一级的 id。 */
+    const ensureFolderPath = (names: string[]): string | null => {
+      let parentId: string | null = null
+      for (const name of names) {
+        const found = this.store.getFolders().find((folder) => folder.parentId === parentId && folder.name === name)
+        if (found) {
+          parentId = found.id
+          continue
+        }
+        try {
+          const created = this.store.addFolder({ name, parentId })
+          parentId = created.id
+          foldersCreated += 1
+        } catch {
+          // 超出深度上限时退回上一级，不阻断导入
+          break
+        }
+      }
+      return parentId
+    }
+
+    // 先建目录，避免每个订阅重复创建
+    const categoryFolders = new Map<string, string | null>()
+    for (const path of parsed.categories) {
+      const key = path.join('/')
+      if (!categoryFolders.has(key)) categoryFolders.set(key, ensureFolderPath(path))
+    }
+
     await mapWithConcurrency(parsed.entries, 3, async (entry) => {
-      if (existing.has(entry.feedUrl)) return
-      try {
-        await this.subscribe({ feedUrl: entry.feedUrl })
-        imported += 1
-      } catch (error) {
-        failed.push({ title: entry.title || entry.feedUrl, reason: error instanceof Error ? error.message : String(error) })
+      let subscribedId: string | null = null
+      if (!existing.has(entry.feedUrl)) {
+        try {
+          const result = await this.subscribe({ feedUrl: entry.feedUrl })
+          imported += 1
+          subscribedId = result.podcast.id
+        } catch (error) {
+          failed.push({ title: entry.title || entry.feedUrl, reason: error instanceof Error ? error.message : String(error) })
+        }
+      } else {
+        subscribedId = this.store.findPodcastByFeed(entry.feedUrl)?.id ?? null
+      }
+      if (subscribedId && entry.category) {
+        const folderId = categoryFolders.get(entry.category) ?? ensureFolderPath(entry.category.split('/'))
+        if (folderId) this.store.assignPodcastFolder(subscribedId, folderId)
       }
     })
     this.store.flushNow()
-    return { imported, failed }
+    return { imported, failed, foldersCreated }
   }
 }

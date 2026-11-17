@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Episode } from '@shared/contracts'
+import type { Episode, Folder } from '@shared/contracts'
 import { formatRelativeDate } from '@shared/media'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -23,8 +23,10 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
   const [keepFiles, setKeepFiles] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [tagInput, setTagInput] = useState('')
 
   const podcast = app.snapshot?.podcasts.find((item) => item.id === podcastId)
+  const folderOptions = useMemo(() => flattenFolders(app.snapshot?.folders ?? []), [app.snapshot?.folders])
 
   const episodes = useMemo<Episode[]>(() => {
     const all = (app.snapshot?.episodes ?? []).filter((episode) => episode.podcastId === podcastId)
@@ -86,6 +88,22 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
     await app.runTask(() => api.subscriptions.update({ podcastId: podcast.id, patch }), { silentError: true })
   }
 
+  const saveTags = async (tags: string[]): Promise<void> => {
+    await app.runTask(() => api.tags.set({ podcastId: podcast.id, tags }))
+  }
+
+  const addTag = (): void => {
+    const value = tagInput.replace(/\s+/g, ' ').trim()
+    if (!value) return
+    setTagInput('')
+    if (podcast.tags.some((tag) => tag.toLowerCase() === value.toLowerCase())) return
+    void saveTags([...podcast.tags, value])
+  }
+
+  const removeTag = (tag: string): void => {
+    void saveTags(podcast.tags.filter((item) => item !== tag))
+  }
+
   return (
     <div className="view podcast-view">
       <button className="back-button" onClick={() => app.back()}>
@@ -104,6 +122,11 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
             {podcast.categories.slice(0, 3).map((category) => (
               <span key={category} className="chip chip-static">
                 {category}
+              </span>
+            ))}
+            {podcast.tags.map((tag) => (
+              <span key={tag} className="chip chip-static chip-tag">
+                #{tag}
               </span>
             ))}
             {podcast.podcasting2.chapters ? <span className="chip chip-static">{t('common.chapters')}</span> : null}
@@ -184,6 +207,50 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
               ))}
             </select>
           </label>
+          <label className="field">
+            <span>{t('podcast.folder')}</span>
+            <select
+              value={podcast.folderId ?? ''}
+              onChange={(event) =>
+                void app.runTask(() =>
+                  api.folders.assign({ podcastId: podcast.id, folderId: event.target.value || null })
+                )
+              }
+            >
+              <option value="">{t('podcast.ungrouped')}</option>
+              {folderOptions.map(({ folder, depth }) => (
+                <option key={folder.id} value={folder.id}>
+                  {`${'　'.repeat(depth)}${folder.name}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="field tag-field">
+            <span>{t('podcast.tags')}</span>
+            <div className="tag-editor">
+              {podcast.tags.map((tag) => (
+                <span key={tag} className="tag-chip">
+                  {tag}
+                  <button onClick={() => removeTag(tag)} aria-label={t('podcast.removeTag')} title={t('podcast.removeTag')}>
+                    <Icon name="close" size={10} />
+                  </button>
+                </span>
+              ))}
+              <input
+                type="text"
+                value={tagInput}
+                placeholder={t('podcast.addTag')}
+                onChange={(event) => setTagInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    addTag()
+                  }
+                }}
+                onBlur={addTag}
+              />
+            </div>
+          </div>
         </section>
       ) : null}
 
@@ -271,4 +338,26 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
       </ConfirmDialog>
     </div>
   )
+}
+
+/** 展开分组树为「缩进列表」，供下拉选择使用。 */
+function flattenFolders(folders: Folder[]): Array<{ folder: Folder; depth: number }> {
+  const output: Array<{ folder: Folder; depth: number }> = []
+  const byParent = new Map<string | null, Folder[]>()
+  for (const folder of folders) {
+    const key = folder.parentId ?? null
+    const list = byParent.get(key) ?? []
+    list.push(folder)
+    byParent.set(key, list)
+  }
+  for (const list of byParent.values()) list.sort((a, b) => a.sortIndex - b.sortIndex)
+  const walk = (parentId: string | null, depth: number): void => {
+    if (depth > 6) return
+    for (const folder of byParent.get(parentId) ?? []) {
+      output.push({ folder, depth })
+      walk(folder.id, depth + 1)
+    }
+  }
+  walk(null, 0)
+  return output
 }

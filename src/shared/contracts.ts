@@ -18,7 +18,7 @@ export type SortMode = 'manual' | 'recent' | 'unplayed'
 export type DownloadState = 'none' | 'queued' | 'downloading' | 'done' | 'error'
 
 /** 数据模式版本；每次结构变更必须 +1 并提供迁移（ADR-005）。 */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /** 应用稳定标识。 */
 export const APP_ID = 'com.shiyin.podcast'
@@ -33,6 +33,21 @@ export interface Podcasting2Flags {
   chapters: boolean
   transcripts: boolean
   funding: boolean
+}
+
+/**
+ * 分组（文件夹，REQ-02-002）。
+ * 支持多级：`parentId` 为 null 表示根分组；删除分组不会删除节目，而是移回父级/未分组。
+ */
+export interface Folder {
+  id: string
+  name: string
+  parentId: string | null
+  /** 手动排序序号，越小越靠前。 */
+  sortIndex: number
+  /** 是否在订阅库中折叠。 */
+  collapsed: boolean
+  createdAt: number
 }
 
 export interface Podcast {
@@ -55,6 +70,8 @@ export interface Podcast {
   lastEpisodeAt: number
   /** 手动排序序号，越小越靠前。 */
   sortIndex: number
+  /** 所属分组；null = 未分组（REQ-02-002）。 */
+  folderId: string | null
   tags: string[]
   podcasting2: Podcasting2Flags
   /** 自动刷新间隔（分钟），0 表示只在手动刷新时抓取。 */
@@ -178,6 +195,7 @@ export interface LibrarySnapshot {
   schemaVersion: number
   podcasts: Podcast[]
   episodes: Episode[]
+  folders: Folder[]
   queue: QueueRef[]
   history: HistoryEntry[]
   settings: Settings
@@ -348,6 +366,19 @@ export interface ShiYinApi {
     setArchived(input: { episodeId: string; archived: boolean }): Promise<void>
     markPlayed(input: { episodeId: string; played: boolean }): Promise<void>
   }
+  /** 分组（REQ-02-002）。 */
+  folders: {
+    create(input: { name: string; parentId: string | null }): Promise<Folder>
+    rename(input: { folderId: string; name: string }): Promise<void>
+    remove(input: { folderId: string }): Promise<void>
+    toggleCollapsed(input: { folderId: string; collapsed: boolean }): Promise<void>
+    move(input: { folderId: string; parentId: string | null; toIndex?: number }): Promise<void>
+    assign(input: { podcastId: string; folderId: string | null }): Promise<void>
+  }
+  /** 标签（REQ-02-003）。 */
+  tags: {
+    set(input: { podcastId: string; tags: string[] }): Promise<void>
+  }
   progress: {
     save(input: ProgressSaveInput): Promise<void>
     clear(input: { episodeId: string }): Promise<void>
@@ -376,7 +407,13 @@ export interface ShiYinApi {
   }
   data: {
     exportOpml(): Promise<{ canceled: boolean; path?: string }>
-    importOpml(): Promise<{ canceled: boolean; imported: number; failed: Array<{ title: string; reason: string }> }>
+    importOpml(): Promise<{
+      canceled: boolean
+      imported: number
+      failed: Array<{ title: string; reason: string }>
+      /** 导入时新建的分组数（REQ-02-002）。 */
+      foldersCreated?: number
+    }>
     exportLibrary(): Promise<{ canceled: boolean; path?: string }>
     clearTraces(input: { history: boolean; caches: boolean; downloads?: boolean }): Promise<void>
   }
@@ -427,6 +464,13 @@ export const IPC = {
   reorder: 'shiyin:sub:reorder',
   setSort: 'shiyin:sub:set-sort',
   podcastUpdate: 'shiyin:sub:update',
+  folderCreate: 'shiyin:folder:create',
+  folderRename: 'shiyin:folder:rename',
+  folderRemove: 'shiyin:folder:remove',
+  folderToggle: 'shiyin:folder:toggle',
+  folderMove: 'shiyin:folder:move',
+  folderAssign: 'shiyin:folder:assign',
+  tagsSet: 'shiyin:tag:set',
   setStarred: 'shiyin:ep:star',
   setArchived: 'shiyin:ep:archive',
   markPlayed: 'shiyin:ep:played',

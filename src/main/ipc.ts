@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } fro
 import { join } from 'node:path'
 import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type PlayerCommand, type Podcast, type Settings } from '@shared/contracts'
 import { localizeError } from './lib/errors'
+import { AppError } from './lib/errors'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
@@ -124,6 +125,48 @@ export function registerIpcHandlers(context: IpcContext): void {
     const podcastId = String(input?.podcastId ?? '')
     const allowed = pickPodcastPatch(input?.patch ?? {})
     store.updatePodcast(podcastId, allowed)
+    store.flushNow()
+    afterWrite()
+  })
+
+  /* ---------------- 分组 / 标签（REQ-02-002 / 02-003） ---------------- */
+  handle(IPC.folderCreate, async (input: { name: string; parentId: string | null }) => {
+    try {
+      const folder = store.addFolder({ name: String(input?.name ?? ''), parentId: input?.parentId ?? null })
+      store.flushNow()
+      afterWrite()
+      return folder
+    } catch (error) {
+      throw new AppError('validation', error instanceof Error ? error.message : String(error))
+    }
+  })
+  handle(IPC.folderRename, async (input: { folderId: string; name: string }) => {
+    store.renameFolder(String(input?.folderId ?? ''), String(input?.name ?? ''))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.folderRemove, async (input: { folderId: string }) => {
+    store.removeFolder(String(input?.folderId ?? ''))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.folderToggle, async (input: { folderId: string; collapsed: boolean }) => {
+    store.setFolderCollapsed(String(input?.folderId ?? ''), Boolean(input?.collapsed))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.folderMove, async (input: { folderId: string; parentId: string | null }) => {
+    store.moveFolder(String(input?.folderId ?? ''), input?.parentId ?? null)
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.folderAssign, async (input: { podcastId: string; folderId: string | null }) => {
+    store.assignPodcastFolder(String(input?.podcastId ?? ''), input?.folderId ?? null)
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.tagsSet, async (input: { podcastId: string; tags: string[] }) => {
+    store.setPodcastTags(String(input?.podcastId ?? ''), Array.isArray(input?.tags) ? input.tags.map(String) : [])
     store.flushNow()
     afterWrite()
   })

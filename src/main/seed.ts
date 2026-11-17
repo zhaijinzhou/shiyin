@@ -176,6 +176,7 @@ export function seedDemoLibrary(store: LibraryStore): void {
       lastFetchedAt: now - (podcastIndex + 1) * 3600_000,
       lastEpisodeAt: now - seed.episodes[0].daysAgo * DAY,
       sortIndex: podcastIndex + 1,
+      folderId: null,
       tags: seed.categories.slice(0, 1),
       podcasting2: { chapters: podcastIndex % 2 === 0, transcripts: podcastIndex % 3 === 0, funding: false },
       fetchIntervalMin: 0,
@@ -230,5 +231,16 @@ export function seedDemoLibrary(store: LibraryStore): void {
   store.addToQueue(queue)
 
   store.updateSettings({ theme: 'dark', locale: 'zh-CN' })
+
+  // 演示分组（REQ-02-002）：两级结构，便于验证折叠与统计
+  const techFolder = store.addFolder({ name: '科技与商业', parentId: null })
+  const cultureFolder = store.addFolder({ name: '人文与故事', parentId: null })
+  const lifeFolder = store.addFolder({ name: '生活放松', parentId: null })
+  const weeklyFolder = store.addFolder({ name: '每周更新', parentId: techFolder.id })
+  for (const id of ['pod_seed_tech', 'pod_seed_business']) store.assignPodcastFolder(id, weeklyFolder.id)
+  store.assignPodcastFolder('pod_seed_design', techFolder.id)
+  for (const id of ['pod_seed_culture', 'pod_seed_story']) store.assignPodcastFolder(id, cultureFolder.id)
+  store.assignPodcastFolder('pod_seed_sleep', lifeFolder.id)
+
   store.flushNow()
 }

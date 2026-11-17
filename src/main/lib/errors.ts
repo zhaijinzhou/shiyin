@@ -20,6 +20,7 @@ export type ErrorCode =
   | 'audio'
   | 'storage'
   | 'unsupported'
+  | 'validation'
   | 'unknown'
 
 export class AppError extends Error {
@@ -47,6 +48,7 @@ const CODE_KEYS: Record<ErrorCode, string> = {
   audio: 'error.audio',
   storage: 'error.unknown',
   unsupported: 'error.unknown',
+  validation: 'error.validation',
   unknown: 'error.unknown'
 }
 

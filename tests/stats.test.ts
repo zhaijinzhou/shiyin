@@ -10,6 +10,7 @@ function emptyData(): LibraryData {
     schemaVersion: 1,
     podcasts: [],
     episodes: [],
+    folders: [],
     queue: [],
     history: [],
     settings: {} as LibraryData['settings']

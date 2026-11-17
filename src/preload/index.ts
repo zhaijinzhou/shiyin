@@ -54,6 +54,17 @@ const api: ShiYinApi = {
     setArchived: (input) => invoke(IPC.setArchived, input),
     markPlayed: (input) => invoke(IPC.markPlayed, input)
   },
+  folders: {
+    create: (input) => invoke(IPC.folderCreate, input),
+    rename: (input) => invoke(IPC.folderRename, input),
+    remove: (input) => invoke(IPC.folderRemove, input),
+    toggleCollapsed: (input) => invoke(IPC.folderToggle, input),
+    move: (input) => invoke(IPC.folderMove, input),
+    assign: (input) => invoke(IPC.folderAssign, input)
+  },
+  tags: {
+    set: (input) => invoke(IPC.tagsSet, input)
+  },
   progress: {
     save: (input) => invoke(IPC.progressSave, input),
     clear: (input) => invoke(IPC.progressClear, input)

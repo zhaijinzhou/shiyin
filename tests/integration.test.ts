@@ -212,6 +212,31 @@ describe('FeedService 订阅与刷新（真实 HTTP）', () => {
     expect(exported).toContain(`${baseUrl}/feed.xml`)
     expect(exported).toContain('集成测试节目')
   })
+
+  it('OPML 导入按分组路径创建分组并挂载节目（REQ-02-002 / 02-004）', async () => {
+    feedVersion = 1
+    const store = makeStore()
+    const service = new FeedService({ store, catalog: new ItunesCatalog() })
+    const xml = `<?xml version="1.0"?><opml version="2.0"><body>
+      <outline text="科技">
+        <outline text="每周更新">
+          <outline text="集成测试" type="rss" xmlUrl="${baseUrl}/feed.xml"/>
+        </outline>
+      </outline>
+    </body></opml>`
+    const result = await service.importOpml(xml)
+    expect(result.imported).toBe(1)
+    expect(result.foldersCreated).toBe(2)
+    const folders = store.getFolders()
+    expect(folders.map((folder) => folder.name).sort()).toEqual(['每周更新', '科技'])
+    const weekly = folders.find((folder) => folder.name === '每周更新')
+    const tech = folders.find((folder) => folder.name === '科技')
+    expect(weekly?.parentId).toBe(tech?.id)
+    expect(store.getPodcasts()[0].folderId).toBe(weekly?.id)
+    const exported = service.exportOpml()
+    expect(exported).toMatch(/<outline text="科技">/)
+    expect(exported).toMatch(/<outline text="每周更新">/)
+  })
 })
 
 describe('DownloadManager 下载与断点续传（真实文件系统）', () => {
@@ -280,6 +305,7 @@ describe('DownloadManager 下载与断点续传（真实文件系统）', () => 
       lastFetchedAt: 0,
       lastEpisodeAt: 0,
       sortIndex: 1,
+      folderId: null,
       tags: [],
       podcasting2: { chapters: false, transcripts: false, funding: false },
       fetchIntervalMin: 0,

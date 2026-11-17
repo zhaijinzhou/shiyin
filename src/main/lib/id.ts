@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 /**
  * 稳定 ID 生成（ADR-005）。
@@ -70,4 +70,9 @@ export function episodeIdFor(input: {
 
 export function historyIdFor(episodeId: string, startedAt: number): string {
   return `his_${hash(`${episodeId}|${startedAt}`)}`
+}
+
+/** 分组 ID：随机 UUID 派生（分组由用户创建，不需要稳定映射到外部对象）。 */
+export function newFolderId(): string {
+  return `fld_${randomUUID().replace(/-/g, '').slice(0, 16)}`
 }
