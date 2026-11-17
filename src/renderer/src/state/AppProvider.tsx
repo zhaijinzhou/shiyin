@@ -65,6 +65,7 @@ const FALLBACK_SETTINGS: Settings = {
   maxConcurrentDownloads: 2,
   autoDownloadNew: false,
   autoArchivePlayed: true,
+  autoContinueNext: true,
   refreshIntervalMin: 0,
   notifications: true,
   closeToTray: true,

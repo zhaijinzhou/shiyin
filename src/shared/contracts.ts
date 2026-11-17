@@ -261,6 +261,8 @@ export interface Settings {
   autoDownloadNew: boolean
   /** 听完自动归档（REQ-02-012）。 */
   autoArchivePlayed: boolean
+  /** 队列为空时自动续播同节目下一集（REQ-03-007）。 */
+  autoContinueNext: boolean
   /** 全局默认刷新间隔（分钟），0 = 不自动刷新。 */
   refreshIntervalMin: number
   notifications: boolean

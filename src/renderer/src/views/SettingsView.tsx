@@ -169,6 +169,9 @@ export function SettingsView(): JSX.Element {
                 ))}
               </select>
             </Row>
+            <Row label={t('settings.autoContinueNext')} hint={t('settings.autoContinueNextHint')}>
+              <Toggle checked={settings.autoContinueNext} onChange={(value) => void update({ autoContinueNext: value })} />
+            </Row>
             <Row label={t('settings.autoArchive')}>
               <Toggle checked={settings.autoArchivePlayed} onChange={(value) => void update({ autoArchivePlayed: value })} />
             </Row>

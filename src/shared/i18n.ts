@@ -567,6 +567,11 @@ const zhCN: Dict = {
   'downloads.orphanDeleteFailed': '{n} 个孤儿文件未能删除',
   'downloads.cleanupPartial': '{n} 个文件删除失败（记录已保留）',
   'downloads.storageLoading': '正在统计存储占用…',
+  'settings.autoContinueNext': '队列为空时自动续播',
+  'settings.autoContinueNextHint': '播放结束后自动续上同节目的下一集（未听完的较旧一集）；关闭后队列空即停止',
+  'player.autoNext': '智能续播',
+  'player.queueEmpty': '队列已空，已停止播放',
+  'player.noAutoContinue': '队列与同节目都没有可续播的单集，已停止',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1131,6 +1136,11 @@ const enUS: Dict = {
   'downloads.orphanDeleteFailed': '{n} orphan files could not be deleted',
   'downloads.cleanupPartial': '{n} files failed to delete (records kept)',
   'downloads.storageLoading': 'Calculating storage usage…',
+  'settings.autoContinueNext': 'Auto-continue when queue is empty',
+  'settings.autoContinueNextHint': 'Play the next (older, unplayed) episode of the same show; when off, stop at queue end',
+  'player.autoNext': 'Auto-continued',
+  'player.queueEmpty': 'Queue is empty, playback stopped',
+  'player.noAutoContinue': 'No episode left to continue, playback stopped',
   'starred.orphan': 'Show unsubscribed'
 }
 

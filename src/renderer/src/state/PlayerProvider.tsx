@@ -12,6 +12,7 @@ import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
 import { buildPlayerBroadcast } from '@shared/broadcast'
 import { audioSrcFor } from '@shared/media'
 import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/media-session'
+import { findAutoContinueEpisode } from '@shared/auto-continue'
 import { translate } from '@shared/i18n'
 import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
 import { api } from '../lib/api'
@@ -36,6 +37,8 @@ export interface PlayerStatus {
   duration: number
   buffering: boolean
   ready: boolean
+  /** 当前单集是否由「智能续播」自动加入（REQ-03-007）。 */
+  autoNext: boolean
   rate: number
   volume: number
   muted: boolean
@@ -88,7 +91,8 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     rate: settings.playbackRate,
     volume: settings.volume,
     muted: settings.muted,
-    error: null
+    error: null,
+    autoNext: false
   })
   const [sleep, setSleep] = useState<SleepState>({ mode: 'off', presetMinutes: null, remainingSec: 0, label: '' })
 
@@ -187,6 +191,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
 
   const loadEpisode = useCallback(
     (episodeId: string, options: { autoplay?: boolean; pushStack?: boolean } = {}) => {
+    setStatus((current) => ({ ...current, autoNext: false }))
       const data = snapshotRef.current
       const episode = data?.episodes.find((item) => item.id === episodeId)
       if (!episode) return
@@ -291,18 +296,20 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       loadEpisode(upcoming.episodeId, { autoplay: true })
       return
     }
-    // 队列空时尝试同节目按发布时间倒序的「下一集」（较旧一集）；不循环回绕
+    // 队列空：按设置「自动续播同节目下一集」（REQ-03-007）；不循环回绕
     const current = statusRef.current.episodeId
     if (!current) return
-    const episode = data.episodes.find((item) => item.id === current)
-    if (!episode) return
-    const ordered = data.episodes
-      .filter((item) => item.podcastId === episode.podcastId && !item.archived)
-      .sort((a, b) => b.pubDate - a.pubDate)
-    const index = ordered.findIndex((item) => item.id === episode.id)
-    if (index < 0) return
-    const candidate = ordered[index + 1]
-    if (candidate) loadEpisode(candidate.id, { autoplay: true })
+    if (!settingsRef.current.autoContinueNext) {
+      toast('info', t('player.queueEmpty'))
+      return
+    }
+    const candidate = findAutoContinueEpisode(data.episodes, current)
+    if (!candidate) {
+      toast('info', t('player.noAutoContinue'))
+      return
+    }
+    loadEpisode(candidate.id, { autoplay: true })
+    setStatus((currentStatus) => ({ ...currentStatus, autoNext: true }))
   }, [loadEpisode])
 
   const previous = useCallback(() => {

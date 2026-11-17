@@ -2076,6 +2076,13 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   margin-left: 6px;
 }
 
+/* 智能续播标记（REQ-03-007） ------------------------------------------- */
+
+.player-auto-next {
+  margin-left: 8px;
+  flex: none;
+}
+
 /* 存储明细（REQ-05-007） ------------------------------------------------ */
 
 .storage-group {
