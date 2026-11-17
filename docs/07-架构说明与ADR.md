@@ -254,6 +254,7 @@ graph LR
 - **内存约束**：POC3 一次性保留所有 VAD 段样本时 RSS 增长明显（148s 音频 Δ385MB，含模型/运行时）；集成实现必须**逐段处理并释放样本**，不累积全量音频。
 - **模型分发（未决 Q-018）**：SenseVoice 模型约 240MB，暂不内置；预留 `<userData>/models/sensevoice` 或设置项指定目录，缺失时功能置灰并给出说明。实验批在用户批准模型分发方式前不进入正式发布。
 - **验证**：`tests/transcribe-service.test.ts`（6 用例：切段偏移/合并、进度单调、空音频、取消、识别器异常、非法输入）；POC3 长音频 RTF 0.039 通过。
+- **落地（2026-11-18，流式骨架）**：`main/transcribe/streaming.ts` 实现内存有界的 `TranscriptionSession`（push 分块→即时识别闭合段→finish 合并，样本识别后即释放）；`main/transcribe/sherpa.ts` 提供惰性加载的 `SherpaVad`/`SherpaRecognizer` 与流式 `SherpaStreamingVad`/`SherpaStreamingRecognizer` 适配器，以及 `getAsrStatus`（模型/原生可用性）与 IPC `asr.status`。真实模型冒烟（本机 32.1s 中文音频）：状态 available、批式 VAD 6 段、流式 8s 识别出「今天我们来聊一聊本地语音转写」，加载+识别约 1.1s。
 
 ### ADR-044 跳过静音：Analyser RMS 检测 + 阈值/最短静音 + 时间轴连续
 

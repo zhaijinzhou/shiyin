@@ -423,6 +423,20 @@ export interface CatalogGenreCounts {
 }
 
 /* ------------------------------------------------------------------ */
+/* 本地转写（REQ-06-001/06-002，实验批）                                */
+/* ------------------------------------------------------------------ */
+
+export type AsrUnavailableReason = 'model-missing' | 'native-missing' | 'init-failed'
+
+export interface AsrStatus {
+  available: boolean
+  reason?: AsrUnavailableReason
+  modelDir: string
+  native: boolean
+  message?: string
+}
+
+/* ------------------------------------------------------------------ */
 /* 第三方笔记同步（REQ-07-005 / Q-007：接口预留）                       */
 /* ------------------------------------------------------------------ */
 
@@ -745,6 +759,10 @@ export interface ShiYinApi {
     /** 生成分享卡片图片（SVG，REQ-07-008）。 */
     exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
+  /** 本地转写（REQ-06-001/06-002，实验批）：模型/原生可用性。 */
+  asr: {
+    status(): Promise<AsrStatus>
+  }
   /** 第三方笔记同步（REQ-07-005，接口预留）：当前不联网、不存凭据。 */
   noteSync: {
     providers(): Promise<NoteSyncProviderInfo[]>
@@ -913,6 +931,7 @@ export const IPC = {
   notesExportCard: 'shiyin:notes:export-card',
   coversResolve: 'shiyin:covers:resolve',
   noteSyncProviders: 'shiyin:note-sync:providers',
+  asrStatus: 'shiyin:asr:status',
   noteSyncExport: 'shiyin:note-sync:export',
   tracesScan: 'shiyin:traces:scan',
   tracesClear: 'shiyin:traces:clear',

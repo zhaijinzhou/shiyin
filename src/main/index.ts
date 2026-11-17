@@ -311,7 +311,8 @@ async function bootstrap(): Promise<void> {
     localImport,
     traces: () => traces,
     covers: coverCache,
-    noteSync
+    noteSync,
+    asr: { userData }
   })
 
   applyRetention()
