@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, Tray, nativeImage, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, nativeImage, net, protocol, session, shell } from 'electron'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -202,7 +202,8 @@ async function bootstrap(): Promise<void> {
     broadcastSnapshot,
     emit: emitEvent,
     getWindow: () => mainWindow,
-    appVersion: app.getVersion()
+    appVersion: app.getVersion(),
+    onSettingsChanged: () => syncGlobalShortcuts()
   })
 
   registerCustomProtocol()
@@ -210,6 +211,7 @@ async function bootstrap(): Promise<void> {
   createWindow()
   createTray()
   startRefreshScheduler()
+  syncGlobalShortcuts()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -304,11 +306,15 @@ function createWindow(): void {
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   const initialView = process.env.SHIYIN_SCREENSHOT_VIEW || process.env.SHIYIN_INITIAL_VIEW
+  const initialPodcastId = process.env.SHIYIN_SCREENSHOT_PODCAST
+  const query: Record<string, string> = {}
+  if (initialView) query.view = initialView
+  if (initialPodcastId) query.podcastId = initialPodcastId
   if (!app.isPackaged && devUrl) {
-    const url = initialView ? `${devUrl}?view=${encodeURIComponent(initialView)}` : devUrl
-    void mainWindow.loadURL(url)
-  } else if (initialView) {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'), { query: { view: initialView } })
+    const search = new URLSearchParams(query).toString()
+    void mainWindow.loadURL(search ? `${devUrl}?${search}` : devUrl)
+  } else if (Object.keys(query).length > 0) {
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'), { query })
   } else {
     void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
@@ -381,6 +387,41 @@ function createTray(): void {
 }
 
 /* ------------------------------------------------------------------ */
+/* 全局媒体键（REQ-11-002）                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 注册系统级媒体键，转发为与播放器相同的 command 事件。
+ * 默认关闭（避免抢占其他播放器）；可在设置中开启。注册失败时记录日志，
+ * 不阻断启动（例如被 Spotify 等占用）。
+ */
+function syncGlobalShortcuts(): void {
+  try {
+    globalShortcut.unregisterAll()
+  } catch (error) {
+    console.error('[shortcut] 注销失败', error)
+  }
+  if (!store.getSettings().globalShortcuts) return
+  const bindings: Array<[string, AppEvent & { type: 'command' }]> = [
+    ['MediaPlayPause', { type: 'command', command: 'play-pause' }],
+    ['MediaNextTrack', { type: 'command', command: 'next' }],
+    ['MediaPreviousTrack', { type: 'command', command: 'prev' }],
+    ['MediaStop', { type: 'command', command: 'play-pause' }]
+  ]
+  let registered = 0
+  for (const [accelerator, event] of bindings) {
+    try {
+      const ok = globalShortcut.register(accelerator, () => emitEvent(event))
+      if (ok) registered += 1
+      else console.warn(`[shortcut] 注册失败（可能被占用）：${accelerator}`)
+    } catch (error) {
+      console.error(`[shortcut] 注册异常：${accelerator}`, error)
+    }
+  }
+  console.log(`[shortcut] 已注册 ${registered}/${bindings.length} 个全局媒体键`)
+}
+
+/* ------------------------------------------------------------------ */
 /* 定时刷新（REQ-02-007 基础版：全局间隔，不做 WiFi 限制——桌面端无意义）*/
 /* ------------------------------------------------------------------ */
 
@@ -412,6 +453,11 @@ app.on('before-quit', () => {
   if (refreshTimer) {
     clearInterval(refreshTimer)
     refreshTimer = null
+  }
+  try {
+    globalShortcut.unregisterAll()
+  } catch (error) {
+    console.error('[main] 注销全局快捷键失败', error)
   }
   try {
     downloads?.dispose()

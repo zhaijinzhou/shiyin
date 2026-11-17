@@ -195,6 +195,9 @@ export function SettingsView(): JSX.Element {
             <Row label={t('settings.closeToTray')}>
               <Toggle checked={settings.closeToTray} onChange={(value) => void update({ closeToTray: value })} />
             </Row>
+            <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
+              <Toggle checked={settings.globalShortcuts} onChange={(value) => void update({ globalShortcuts: value })} />
+            </Row>
           </Section>
 
           <Section title={t('settings.data')}>

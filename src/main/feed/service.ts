@@ -232,6 +232,7 @@ export class FeedService {
   }): Podcast {
     const now = this.now()
     const { parsed } = input
+    const settings = this.store.getSettings()
     return {
       id: input.podcastId,
       title: parsed.title,
@@ -251,7 +252,8 @@ export class FeedService {
       tags: [],
       podcasting2: parsed.podcasting2,
       fetchIntervalMin: 0,
-      autoDownload: false,
+      // 全局「自动下载新单集」作为新订阅的默认值（REQ-05-003，可被节目级设置覆盖）
+      autoDownload: settings.autoDownloadNew,
       autoDownloadLimit: 1,
       lastError: null,
       failureCount: 0,

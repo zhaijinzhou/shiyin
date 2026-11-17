@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast } from '@shared/contracts'
+import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast, type Settings } from '@shared/contracts'
 import { localizeError } from './lib/errors'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
@@ -29,6 +29,8 @@ export interface IpcContext {
   emit(event: AppEvent): void
   getWindow(): BrowserWindow | null
   appVersion: string
+  /** 设置变更后的副作用（如重新注册全局快捷键）。 */
+  onSettingsChanged?: (settings: Settings) => void
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -233,6 +235,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     const settings = store.updateSettings(patch)
     store.flushNow()
     afterWrite()
+    context.onSettingsChanged?.(settings)
     return settings
   })
   handle(IPC.settingsReset, async () => {
@@ -240,6 +243,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     store.updateSettings(defaults)
     store.flushNow()
     afterWrite()
+    context.onSettingsChanged?.(defaults)
     return defaults
   })
 

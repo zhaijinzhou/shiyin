@@ -20,6 +20,7 @@ export function defaultSettings(downloadDir: string): Settings {
     refreshIntervalMin: 0,
     notifications: true,
     closeToTray: true,
+    globalShortcuts: false,
     searchCountry: 'auto',
     episodeSortDesc: true,
     librarySort: 'recent'
@@ -57,6 +58,7 @@ export function sanitizeSettingsPatch(patch: Partial<Settings>): Partial<Setting
   }
   if (typeof patch.notifications === 'boolean') output.notifications = patch.notifications
   if (typeof patch.closeToTray === 'boolean') output.closeToTray = patch.closeToTray
+  if (typeof patch.globalShortcuts === 'boolean') output.globalShortcuts = patch.globalShortcuts
   if (patch.searchCountry && ['cn', 'us', 'auto'].includes(patch.searchCountry)) output.searchCountry = patch.searchCountry
   if (typeof patch.episodeSortDesc === 'boolean') output.episodeSortDesc = patch.episodeSortDesc
   if (patch.librarySort && ['manual', 'recent', 'unplayed'].includes(patch.librarySort)) {

@@ -33,7 +33,8 @@ const views = [
   { view: 'queue', file: '04-queue.png' },
   { view: 'library', file: '05-library-light.png', theme: 'light' },
   { view: 'settings', file: '06-settings-en.png', locale: 'en-US' },
-  { view: 'starred', file: '07-starred.png' }
+  { view: 'starred', file: '07-starred.png' },
+  { view: 'podcast', file: '08-podcast.png', podcastId: 'pod_seed_tech' }
 ]
 
 const baseEnv = { ...process.env }
@@ -54,7 +55,8 @@ const runOnce = (view, output, extra = {}) =>
         SHIYIN_USER_DATA: userDataDir,
         // 每次截图都显式指定界面维度，保证可复现（不继承上一次运行留下的设置）
         SHIYIN_THEME: extra.theme ?? 'dark',
-        SHIYIN_LOCALE: extra.locale ?? 'zh-CN'
+        SHIYIN_LOCALE: extra.locale ?? 'zh-CN',
+        ...(extra.podcastId ? { SHIYIN_SCREENSHOT_PODCAST: extra.podcastId } : {})
       },
       stdio: 'inherit',
       windowsHide: false
@@ -67,6 +69,6 @@ for (const item of views) {
   const target = join(outDir, item.file)
   process.stdout.write(`[screenshot] ${item.view} -> ${target}\n`)
   // eslint-disable-next-line no-await-in-loop
-  await runOnce(item.view, target, { theme: item.theme, locale: item.locale })
+  await runOnce(item.view, target, { theme: item.theme, locale: item.locale, podcastId: item.podcastId })
 }
 process.stdout.write('[screenshot] 完成\n')

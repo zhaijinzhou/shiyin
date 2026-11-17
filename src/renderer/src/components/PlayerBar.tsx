@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatDuration } from '@shared/media'
+import { SLEEP_PRESETS } from '@shared/sleep'
 import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -21,6 +22,15 @@ export function PlayerBar(): JSX.Element {
 
   const [dragValue, setDragValue] = useState<number | null>(null)
   const sliderRef = useRef<HTMLInputElement | null>(null)
+  const sleepMenuRef = useRef<HTMLDetailsElement | null>(null)
+
+  const chooseSleep = useCallback(
+    (preset: number | 'end' | 'off') => {
+      player.setSleepTimer(preset)
+      if (sleepMenuRef.current) sleepMenuRef.current.open = false
+    },
+    [player]
+  )
 
   const duration = status.duration || currentEpisode?.durationSec || 0
   const displayPosition = dragValue ?? status.position
@@ -158,6 +168,26 @@ export function PlayerBar(): JSX.Element {
           onChange={(event) => player.setVolume(Number(event.target.value))}
           aria-label={t('player.volume')}
         />
+        <details className="menu" ref={sleepMenuRef}>
+          <summary
+            className={`icon-button ${player.sleep.mode !== 'off' ? 'is-active' : ''}`}
+            aria-label={t('player.sleep')}
+            title={t('player.sleep')}
+          >
+            <Icon name="moon" size={18} />
+            {player.sleep.mode !== 'off' ? <span className="sleep-badge">{player.sleep.label}</span> : null}
+          </summary>
+          <div className="menu-panel" role="menu">
+            {SLEEP_PRESETS.map((preset) => (
+              <button key={String(preset.minutes)} role="menuitem" onClick={() => chooseSleep(preset.minutes)}>
+                {t(preset.labelKey)}
+              </button>
+            ))}
+            <button role="menuitem" onClick={() => chooseSleep('off')}>
+              {t('sleep.off')}
+            </button>
+          </div>
+        </details>
         <button className="icon-button" onClick={() => navigate({ name: 'queue' })} aria-label={t('player.queue')} title={t('player.queue')}>
           <Icon name="queue" size={19} />
           {snapshot && snapshot.queue.length > 0 ? <span className="icon-badge">{snapshot.queue.length}</span> : null}

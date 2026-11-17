@@ -11,6 +11,7 @@ import {
 import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
 import { audioSrcFor } from '@shared/media'
 import { translate } from '@shared/i18n'
+import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
 import { api } from '../lib/api'
 import { useApp } from './AppProvider'
 
@@ -37,13 +38,21 @@ export interface PlayerStatus {
   volume: number
   muted: boolean
   error: string | null
-  /** 睡眠定时剩余秒数（v0.2 启用，这里保留字段避免契约反复变更）。 */
-  sleepRemaining: number
+}
+
+export interface SleepState {
+  mode: SleepTimerMode
+  /** 用户选择的预设（分钟数或 end）；off 时为 null。 */
+  presetMinutes: number | 'end' | null
+  remainingSec: number
+  /** 供 UI 直接展示的本地化文案。 */
+  label: string
 }
 
 interface PlayerContextValue {
   status: PlayerStatus
   currentEpisode: Episode | null
+  sleep: SleepState
   playEpisode: (episodeId: string, options?: { autoplay?: boolean }) => void
   toggle: () => void
   seekTo: (seconds: number) => void
@@ -54,6 +63,7 @@ interface PlayerContextValue {
   setVolume: (volume: number) => void
   toggleMute: () => void
   stop: () => void
+  setSleepTimer: (preset: number | 'end' | 'off') => void
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null)
@@ -76,9 +86,9 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     rate: settings.playbackRate,
     volume: settings.volume,
     muted: settings.muted,
-    error: null,
-    sleepRemaining: 0
+    error: null
   })
+  const [sleep, setSleep] = useState<SleepState>({ mode: 'off', presetMinutes: null, remainingSec: 0, label: '' })
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const statusRef = useRef(status)
@@ -91,10 +101,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const lastSaveAtRef = useRef(0)
   const playedStackRef = useRef<string[]>([])
   const suppressStackPushRef = useRef(false)
+  const sleepRef = useRef(sleep)
+  const lastPositionStateAtRef = useRef(0)
 
   statusRef.current = status
   snapshotRef.current = snapshot
   settingsRef.current = settings
+  sleepRef.current = sleep
 
   const currentEpisode = useMemo<Episode | null>(() => {
     if (!snapshot || !status.episodeId) return null
@@ -350,6 +363,69 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     updateMediaSession(null)
   }, [flushProgress, updateMediaSession])
 
+  /** 明确暂停（供睡眠定时等系统动作使用，不改当前单集）。 */
+  const pausePlayback = useCallback(
+    (reason: 'sleep' | 'manual') => {
+      const audio = audioRef.current
+      if (!audio) return
+      if (!audio.paused) audio.pause()
+      flushProgress()
+      setStatus((current) => ({ ...current, playing: false }))
+      if (reason === 'sleep') toast('info', t('toast.sleepReached'))
+    },
+    [flushProgress, t, toast]
+  )
+
+  /* -------------------------------------------------------------- */
+  /* 睡眠定时（REQ-03-010）                                          */
+  /* -------------------------------------------------------------- */
+
+  const applySleepState = useCallback(
+    (mode: SleepTimerMode, presetMinutes: number | 'end' | null, remainingSec: number) => {
+      setSleep({
+        mode,
+        presetMinutes,
+        remainingSec,
+        label: sleepStatusLabel(mode, remainingSec, presetMinutes, locale)
+      })
+    },
+    [locale]
+  )
+
+  const setSleepTimer = useCallback(
+    (preset: number | 'end' | 'off') => {
+      if (preset === 'off') {
+        applySleepState('off', null, 0)
+        return
+      }
+      if (preset === 'end') {
+        applySleepState('endOfEpisode', 'end', 0)
+        toast('info', t('toast.sleepSet', { t: t('sleep.endOfEpisode') }))
+        return
+      }
+      const seconds = minutesToSeconds(preset)
+      applySleepState('timer', preset, seconds)
+      toast('info', t('toast.sleepSet', { t: formatSleepRemaining(seconds) }))
+    },
+    [applySleepState, t, toast]
+  )
+
+  useEffect(() => {
+    if (sleep.mode !== 'timer') return undefined
+    const timer = window.setInterval(() => {
+      const current = sleepRef.current
+      if (current.mode !== 'timer') return
+      const remaining = Math.max(0, current.remainingSec - 1)
+      if (remaining > 0) {
+        applySleepState('timer', current.presetMinutes, remaining)
+        return
+      }
+      applySleepState('off', null, 0)
+      pausePlayback('sleep')
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [sleep.mode, applySleepState, pausePlayback])
+
   /* -------------------------------------------------------------- */
   /* 音频事件绑定                                                    */
   /* -------------------------------------------------------------- */
@@ -385,6 +461,19 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       }))
       const now = Date.now()
       if (now - lastSaveAtRef.current >= SAVE_INTERVAL_MS) flushProgress()
+      // 媒体会话进度（系统媒体面板的进度条 / 跳动位置），每秒最多更新一次
+      if ('mediaSession' in navigator && Number.isFinite(audio.duration) && audio.duration > 0 && now - lastPositionStateAtRef.current > 1000) {
+        lastPositionStateAtRef.current = now
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: audio.duration,
+            playbackRate: audio.playbackRate,
+            position: Math.min(position, audio.duration)
+          })
+        } catch {
+          /* 部分 Chromium 版本不支持 */
+        }
+      }
     }
 
     const onWaiting = (): void => setStatus((current) => ({ ...current, buffering: true }))
@@ -395,6 +484,12 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : statusRef.current.duration
       flushProgress({ position: duration, duration })
       setStatus((current) => ({ ...current, playing: false, position: duration }))
+      // 「本集结束」睡眠定时：到集尾停住，不自动续播
+      if (sleepRef.current.mode === 'endOfEpisode') {
+        applySleepState('off', null, 0)
+        toast('info', t('toast.sleepReached'))
+        return
+      }
       next()
     }
     const onError = (): void => {
@@ -422,7 +517,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       audio.removeEventListener('ended', onEnded)
       audio.removeEventListener('error', onError)
     }
-  }, [ensureAudio, flushProgress, next, playAudio, t, toast])
+  }, [applySleepState, ensureAudio, flushProgress, next, playAudio, t, toast])
 
   /* 退出前尽力保存一次（主进程退出时还会 flushNow） */
   useEffect(() => {
@@ -462,11 +557,11 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
           break
         case 'ArrowLeft':
           event.preventDefault()
-          skip(-10)
+          skip(-settingsRef.current.skipBackSec)
           break
         case 'ArrowRight':
           event.preventDefault()
-          skip(10)
+          skip(settingsRef.current.skipForwardSec)
           break
         case 'j':
         case 'J':
@@ -541,7 +636,6 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     return off
   }, [next, previous, skip, toggle])
 
-  /* 媒体键 / SMTC 动作处理 */
   useEffect(() => {
     if (!('mediaSession' in navigator)) return
     const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
@@ -549,8 +643,14 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       ['pause', () => toggle()],
       ['nexttrack', () => next()],
       ['previoustrack', () => previous()],
-      ['seekbackward', () => skip(-settingsRef.current.skipBackSec)],
-      ['seekforward', () => skip(settingsRef.current.skipForwardSec)]
+      ['seekbackward', (details) => skip(-(details.seekOffset ?? settingsRef.current.skipBackSec))],
+      ['seekforward', (details) => skip(details.seekOffset ?? settingsRef.current.skipForwardSec)],
+      [
+        'seekto',
+        (details) => {
+          if (typeof details.seekTime === 'number') seekTo(details.seekTime)
+        }
+      ]
     ]
     for (const [action, handler] of handlers) {
       try {
@@ -568,12 +668,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         }
       }
     }
-  }, [next, previous, skip, toggle])
+  }, [next, previous, seekTo, skip, toggle])
 
   const value = useMemo<PlayerContextValue>(
     () => ({
       status,
       currentEpisode,
+      sleep,
       playEpisode,
       toggle,
       seekTo,
@@ -583,9 +684,25 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       setRate,
       setVolume,
       toggleMute,
-      stop
+      stop,
+      setSleepTimer
     }),
-    [status, currentEpisode, playEpisode, toggle, seekTo, skip, next, previous, setRate, setVolume, toggleMute, stop]
+    [
+      status,
+      currentEpisode,
+      sleep,
+      playEpisode,
+      toggle,
+      seekTo,
+      skip,
+      next,
+      previous,
+      setRate,
+      setVolume,
+      toggleMute,
+      stop,
+      setSleepTimer
+    ]
   )
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>

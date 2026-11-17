@@ -171,6 +171,22 @@ describe('FeedService 订阅与刷新（真实 HTTP）', () => {
     expect(stillThere?.id).toBe(originalId)
   })
 
+  it('全局「自动下载新单集」作为新订阅默认值（REQ-05-003）', async () => {
+    feedVersion = 1
+    const store = makeStore()
+    store.updateSettings({ autoDownloadNew: true })
+    const service = new FeedService({ store, catalog: new ItunesCatalog() })
+    const { podcast } = await service.subscribe({ feedUrl: `${baseUrl}/feed.xml` })
+    expect(store.getPodcast(podcast.id)?.autoDownload).toBe(true)
+
+    // 关闭全局开关后新订阅不应自动下载
+    const store2 = makeStore()
+    store2.updateSettings({ autoDownloadNew: false })
+    const service2 = new FeedService({ store: store2, catalog: new ItunesCatalog() })
+    const second = await service2.subscribe({ feedUrl: `${baseUrl}/feed.xml` })
+    expect(store2.getPodcast(second.podcast.id)?.autoDownload).toBe(false)
+  })
+
   it('抓取失败时记录 lastError 并累加 failureCount', async () => {
     const store = makeStore()
     const service = new FeedService({ store, catalog: new ItunesCatalog() })

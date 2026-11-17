@@ -149,6 +149,8 @@ export interface Settings {
   notifications: boolean
   /** 关闭窗口时最小化到托盘而不是退出（REQ-11-001）。 */
   closeToTray: boolean
+  /** 注册系统级媒体键（播放/暂停/上下集）全局快捷键（REQ-11-002）。 */
+  globalShortcuts: boolean
   /** 搜索时使用的目录地区。 */
   searchCountry: 'cn' | 'us' | 'auto'
   /** 单集列表默认排序。 */
