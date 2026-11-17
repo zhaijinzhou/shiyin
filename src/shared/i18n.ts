@@ -500,6 +500,13 @@ const zhCN: Dict = {
   'stats.empty': '还没有收听记录。播放任意单集后，这里会生成统计。',
   'stats.yearLine': '{time} · {shows} 个节目 · {sessions} 次收听',
   'stats.footnote': '统计只在本机生成，用于「年度回顾」类展示；清理播放历史后统计会同步减少。',
+  'card.title': '分享卡片',
+  'card.save': '保存图片',
+  'card.saved': '已保存到 {path}',
+  'card.hint': '卡片只包含你的笔记文本与出处，不含音频内容；保存为 SVG 图片，可直接分享。',
+  'card.sourceMissing': '来源单集已不存在，无法生成分享卡片。',
+  'card.themeDark': '深色卡片',
+  'card.themeLight': '浅色卡片',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -997,6 +1004,13 @@ const enUS: Dict = {
   'stats.empty': 'No listening history yet. Play an episode to start building stats.',
   'stats.yearLine': '{time} · {shows} shows · {sessions} sessions',
   'stats.footnote': 'Generated locally for year-in-review style views; clearing history shrinks stats accordingly.',
+  'card.title': 'Share card',
+  'card.save': 'Save image',
+  'card.saved': 'Saved to {path}',
+  'card.hint': 'The card only contains your note text and source info — no audio. Saved as an SVG image ready to share.',
+  'card.sourceMissing': 'The source episode no longer exists, so a share card cannot be generated.',
+  'card.themeDark': 'Dark card',
+  'card.themeLight': 'Light card',
   'starred.orphan': 'Show unsubscribed'
 }
 

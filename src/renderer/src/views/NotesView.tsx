@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Note } from '@shared/contracts'
 import { formatDuration, formatRelativeDate } from '@shared/media'
 import { useApp } from '../state/AppProvider'
@@ -7,6 +7,7 @@ import { useI18n } from '../hooks/useI18n'
 import { api } from '../lib/api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { NoteDialog } from '../components/NoteDialog'
+import { ShareCardDialog } from '../components/ShareCardDialog'
 import { Icon } from '../components/Icons'
 
 /**
@@ -28,6 +29,15 @@ export function NotesView(): JSX.Element {
   const [tagFilter, setTagFilter] = useState('')
   const [editing, setEditing] = useState<Note | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Note | null>(null)
+  const [shareTarget, setShareTarget] = useState<Note | null>(null)
+
+  // 深链：?card=1 打开第一条（优先摘录）笔记的分享卡片（截图/调试用）
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('card') !== '1') return
+    const first = notes.find((note) => note.quoteText) ?? notes[0]
+    if (first) setShareTarget(first)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes.length])
 
   const podcastById = useMemo(() => new Map(podcasts.map((podcast) => [podcast.id, podcast])), [podcasts])
   const episodeById = useMemo(() => new Map(episodes.map((episode) => [episode.id, episode])), [episodes])
@@ -127,6 +137,9 @@ export function NotesView(): JSX.Element {
         </div>
       </div>
       <div className="note-actions">
+        <button className="icon-button" onClick={() => setShareTarget(note)} title={t('card.title')}>
+          <Icon name="external" size={14} />
+        </button>
         <button className="icon-button" onClick={() => setEditing(note)} title={t('notes.edit')}>
           <Icon name="settings" size={14} />
         </button>
@@ -229,6 +242,8 @@ export function NotesView(): JSX.Element {
         note={editing}
         onClose={() => setEditing(null)}
       />
+
+      {shareTarget ? <ShareCardDialog note={shareTarget} onClose={() => setShareTarget(null)} /> : null}
 
       <ConfirmDialog
         open={deleteTarget !== null}

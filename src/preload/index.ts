@@ -80,7 +80,8 @@ const api: ShiYinApi = {
     create: (input) => invoke(IPC.notesCreate, input),
     update: (input) => invoke(IPC.notesUpdate, input),
     remove: (input) => invoke(IPC.notesRemove, input),
-    exportMarkdown: (input) => invoke(IPC.notesExportMarkdown, input)
+    exportMarkdown: (input) => invoke(IPC.notesExportMarkdown, input),
+    exportCard: (input) => invoke(IPC.notesExportCard, input)
   },
   traces: {
     scan: () => invoke(IPC.tracesScan),

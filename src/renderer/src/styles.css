@@ -2013,6 +2013,33 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   margin-left: 6px;
 }
 
+/* 分享卡片（REQ-07-008） ------------------------------------------------ */
+
+.share-card-modal {
+  width: min(560px, calc(100vw - 56px));
+}
+
+.share-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.share-card-preview {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0;
+}
+
+.share-card-preview img {
+  width: min(420px, 100%);
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
 /* 收听统计（REQ-14-001） ------------------------------------------------ */
 
 .stats-year-card {

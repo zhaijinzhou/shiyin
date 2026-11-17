@@ -18,6 +18,7 @@ import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
 import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '@shared/notes'
+import { buildShareCardSvg } from '@shared/share-card'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
@@ -358,6 +359,30 @@ export function registerIpcHandlers(context: IpcContext): void {
     writeFileSync(`${target}.tmp`, content, 'utf8')
     renameSync(`${target}.tmp`, target)
     return { canceled: false, path: target, count: notes.length }
+  })
+
+  handle(IPC.notesExportCard, async (input: { noteId: string; theme?: 'dark' | 'light' }) => {
+    const note = store.getNote(String(input?.noteId ?? ''))
+    if (!note) throw new AppError('validation', '笔记不存在')
+    const episode = store.getEpisode(note.episodeId)
+    if (!episode) throw new AppError('validation', '来源单集已不存在，无法生成分享卡片')
+    const svg = buildShareCardSvg({
+      note,
+      episode,
+      podcast: store.getPodcast(episode.podcastId),
+      theme: input?.theme === 'light' ? 'light' : 'dark',
+      accent: store.getSettings().accent,
+      exportedAt: new Date().toISOString()
+    })
+    const target = await saveAs(context.getWindow(), {
+      title: '保存分享卡片',
+      defaultPath: join(app.getPath('documents'), `拾音卡片-${dateStamp()}.svg`),
+      filters: [{ name: 'SVG 图片', extensions: ['svg'] }]
+    })
+    if (!target) return { canceled: true }
+    writeFileSync(`${target}.tmp`, svg, 'utf8')
+    renameSync(`${target}.tmp`, target)
+    return { canceled: false, path: target }
   })
 
   /* ---------------- 痕迹清理（REQ-12-004） ---------------- */

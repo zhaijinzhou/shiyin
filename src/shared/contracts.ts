@@ -581,6 +581,8 @@ export interface ShiYinApi {
     remove(input: { noteId: string }): Promise<void>
     /** 导出 Markdown（episodeId 缺省导出全部笔记）。 */
     exportMarkdown(input: { episodeId?: string }): Promise<{ canceled: boolean; path?: string; count: number }>
+    /** 生成分享卡片图片（SVG，REQ-07-008）。 */
+    exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
   /** 痕迹清理（REQ-12-004）：扫描可清理类别与占用，勾选后执行。 */
   traces: {
@@ -722,6 +724,7 @@ export const IPC = {
   notesUpdate: 'shiyin:notes:update',
   notesRemove: 'shiyin:notes:remove',
   notesExportMarkdown: 'shiyin:notes:export-markdown',
+  notesExportCard: 'shiyin:notes:export-card',
   tracesScan: 'shiyin:traces:scan',
   tracesClear: 'shiyin:traces:clear',
   playlistExportM3u: 'shiyin:playlist:export-m3u',
