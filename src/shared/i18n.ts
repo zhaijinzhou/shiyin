@@ -479,6 +479,11 @@ const zhCN: Dict = {
   'notes.exportEpisode': '导出该集',
   'notes.playFromFirst': '从该集第一条笔记播放',
   'notes.exported': '已导出 {n} 条笔记到 {path}',
+  'transcript.selectMode': '选择片段',
+  'transcript.exitSelect': '退出选择',
+  'transcript.saveQuote': '保存摘录（{n} 句）',
+  'transcript.quoteSaved': '已保存摘录笔记',
+  'notes.quoteStale': '引用可能已失效',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -955,6 +960,11 @@ const enUS: Dict = {
   'notes.exportEpisode': 'Export this episode',
   'notes.playFromFirst': 'Play from first note',
   'notes.exported': 'Exported {n} notes to {path}',
+  'transcript.selectMode': 'Select cues',
+  'transcript.exitSelect': 'Exit selection',
+  'transcript.saveQuote': 'Save quote ({n} cues)',
+  'transcript.quoteSaved': 'Quote note saved',
+  'notes.quoteStale': 'Quote may be stale',
   'starred.orphan': 'Show unsubscribed'
 }
 

@@ -71,6 +71,14 @@ export function NotesView(): JSX.Element {
     )
   }, [notes, player.status.episodeId, player.status.position])
 
+  /** 引用失效：单集时长明显短于引用结束时间（媒体更新导致时间轴变化）。 */
+  const isQuoteStale = (note: Note): boolean => {
+    if (!note.quoteText) return false
+    const episode = episodeById.get(note.episodeId)
+    if (!episode || episode.durationSec <= 0) return false
+    return (note.quoteEndSec ?? note.positionSec) > episode.durationSec + 5
+  }
+
   const jump = (note: Note): void => {
     const episode = episodeById.get(note.episodeId)
     if (!episode) return
@@ -102,6 +110,12 @@ export function NotesView(): JSX.Element {
         {formatDuration(note.positionSec, locale)}
       </button>
       <div className="note-body">
+        {note.quoteText ? (
+          <blockquote className="note-quote">
+            {note.quoteText}
+            {isQuoteStale(note) ? <span className="chip chip-static chip-warn">{t('notes.quoteStale')}</span> : null}
+          </blockquote>
+        ) : null}
         <p className="note-text">{note.text}</p>
         <div className="note-meta">
           {note.tags.map((tag) => (

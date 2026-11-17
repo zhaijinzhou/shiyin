@@ -82,6 +82,27 @@ describe('formatEpisodeNotesMarkdown（REQ-07-004）', () => {
     expect(empty).toContain('_（没有笔记）_')
   })
 
+
+  it('引用笔记在 Markdown 中以 blockquote 输出范围与原文（REQ-07-002）', () => {
+    const markdown = formatEpisodeNotesMarkdown({
+      podcast,
+      episode: episode('e1'),
+      notes: [
+        note('n1', {
+          positionSec: 495,
+          text: '这是摘录内容',
+          tags: ['摘录'],
+          quoteText: '这是摘录内容',
+          quoteStartSec: 495,
+          quoteEndSec: 513
+        })
+      ],
+      exportedAt: 'x'
+    })
+    expect(markdown).toContain('#t=495')
+    expect(markdown).toContain('> 引用（8:15–8:33）：这是摘录内容')
+  })
+
   it('标题中的引号/换行被 YAML 转义', () => {
     const weird = { ...episode('e2'), title: '他说"你好"\n第二行' }
     const markdown = formatEpisodeNotesMarkdown({ podcast, episode: weird, notes: [], exportedAt: 'x' })

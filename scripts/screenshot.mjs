@@ -46,7 +46,7 @@ const views = [
   { view: 'settings', file: '21-settings-downloads.png', settingsSection: 'downloads' },
   { view: 'library', file: '22-library-capability.png', capability: 'chapters' },
   { view: 'notes', file: '23-notes.png' },
-  { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first' }
+  { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true }
 ]
 
 const baseEnv = { ...process.env }
@@ -72,7 +72,13 @@ const runOnce = (view, output, extra = {}) =>
         ...(extra.mini ? { SHIYIN_SCREENSHOT_MINI: '1' } : {}),
         ...(extra.librarySort ? { SHIYIN_LIBRARY_SORT: extra.librarySort } : {}),
         ...(extra.playlistId ? { SHIYIN_SCREENSHOT_PLAYLIST: extra.playlistId } : {}),
-        ...(extra.transcript ? { SHIYIN_SCREENSHOT_TRANSCRIPT: extra.transcript, SHIYIN_SEED_TRANSCRIPT: '1' } : {}),
+        ...(extra.transcript
+          ? {
+              SHIYIN_SCREENSHOT_TRANSCRIPT: extra.transcript,
+              SHIYIN_SEED_TRANSCRIPT: '1',
+              ...(extra.quote ? { SHIYIN_SCREENSHOT_QUOTE: '1' } : {})
+            }
+          : {}),
         ...(extra.traces ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SCREENSHOT_TRACES: '1' } : {}),
         ...(extra.search ? { SHIYIN_SCREENSHOT_SEARCH: extra.search } : {}),
         ...(extra.settingsSection ? { SHIYIN_SCREENSHOT_SECTION: extra.settingsSection } : {}),
@@ -97,6 +103,7 @@ for (const item of views) {
     librarySort: item.librarySort,
     playlistId: item.playlistId,
     transcript: item.transcript,
+    quote: item.quote,
     traces: item.traces,
     search: item.search,
     settingsSection: item.settingsSection,

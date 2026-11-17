@@ -220,6 +220,11 @@ export interface Note {
   positionSec: number
   text: string
   tags: string[]
+  /** 摘录自逐字稿的原文（REQ-07-002）；普通笔记为空。 */
+  quoteText?: string
+  /** 摘录起始/结束时间（秒），用于回跳与失效检测。 */
+  quoteStartSec?: number
+  quoteEndSec?: number
   createdAt: number
   updatedAt: number
 }
@@ -568,6 +573,9 @@ export interface ShiYinApi {
       positionSec: number
       text: string
       tags?: string[]
+      quoteText?: string
+      quoteStartSec?: number
+      quoteEndSec?: number
     }): Promise<Note>
     update(input: { noteId: string; text?: string; tags?: string[]; positionSec?: number }): Promise<void>
     remove(input: { noteId: string }): Promise<void>

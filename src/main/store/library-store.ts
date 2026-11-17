@@ -611,7 +611,15 @@ export class LibraryStore {
     return this.data.notes.find((note) => note.id === noteId)
   }
 
-  createNote(input: { episodeId: string; positionSec: number; text: string; tags?: string[] }): Note {
+  createNote(input: {
+    episodeId: string
+    positionSec: number
+    text: string
+    tags?: string[]
+    quoteText?: string
+    quoteStartSec?: number
+    quoteEndSec?: number
+  }): Note {
     const episode = this.getEpisode(input.episodeId)
     if (!episode) throw new Error('单集不存在，无法记录笔记')
     const text = normalizeNoteText(input.text)
@@ -624,6 +632,15 @@ export class LibraryStore {
       positionSec: Math.max(0, Math.round(input.positionSec || 0)),
       text,
       tags: normalizeNoteTags(input.tags ?? []),
+      quoteText: input.quoteText ? String(input.quoteText).trim().slice(0, 2000) : undefined,
+      quoteStartSec:
+        typeof input.quoteStartSec === 'number' && Number.isFinite(input.quoteStartSec)
+          ? Math.max(0, Math.round(input.quoteStartSec))
+          : undefined,
+      quoteEndSec:
+        typeof input.quoteEndSec === 'number' && Number.isFinite(input.quoteEndSec)
+          ? Math.max(0, Math.round(input.quoteEndSec))
+          : undefined,
       createdAt: now,
       updatedAt: now
     }
@@ -1297,6 +1314,9 @@ export function normalizeNote(input: unknown): Note {
     positionSec: Math.max(0, Number(source.positionSec ?? 0)),
     text: String(source.text ?? ''),
     tags: Array.isArray(source.tags) ? source.tags.map(String) : [],
+    quoteText: source.quoteText ? String(source.quoteText) : undefined,
+    quoteStartSec: typeof source.quoteStartSec === 'number' ? source.quoteStartSec : undefined,
+    quoteEndSec: typeof source.quoteEndSec === 'number' ? source.quoteEndSec : undefined,
     createdAt: Number(source.createdAt ?? 0),
     updatedAt: Number(source.updatedAt ?? 0)
   }

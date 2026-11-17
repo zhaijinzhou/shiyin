@@ -118,6 +118,28 @@ describe('时间戳笔记 CRUD（REQ-07-001）', () => {
     expect(normalizeNoteTags(Array.from({ length: 12 }, (_, index) => `t${index}`))).toHaveLength(8)
   })
 
+
+  it('引用笔记：保存逐字稿摘录的时间范围并持久化（REQ-07-002）', () => {
+    const store = makeStore()
+    store.addPodcast(podcast())
+    store.mergeEpisodes('p1', [episode('e1')])
+    const note = store.createNote({
+      episodeId: 'e1',
+      positionSec: 495,
+      text: '这是摘录内容',
+      tags: ['摘录'],
+      quoteText: '这是摘录内容',
+      quoteStartSec: 495,
+      quoteEndSec: 512.6
+    })
+    expect(note.quoteText).toBe('这是摘录内容')
+    expect(note.quoteStartSec).toBe(495)
+    expect(note.quoteEndSec).toBe(513)
+    const reloaded = store.snapshot().notes[0]
+    expect(reloaded.quoteEndSec).toBe(513)
+    expect(reloaded.quoteStartSec).toBe(495)
+  })
+
   it('取消订阅后笔记仍保留，且带笔记的单集不被清理', () => {
     const store = makeStore()
     store.addPodcast(podcast())

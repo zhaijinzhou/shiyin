@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-024 引用笔记：复用 Note 的可选引用字段（不升 schema）
+
+- **背景**：REQ-07-002 要求「在逐字稿里划句，保留上下文与时间，可回跳；媒体更新导致定位失效时标注引用已失效并保留原文」。
+- **备选**：A. 新增 `segments` 表与独立高亮实体（依赖逐句时间戳稳定 ID，成本高）；B. 在既有 `Note` 上增加可选 `quoteText/quoteStartSec/quoteEndSec`，用时间范围表达高亮（本方案）；C. 保存整段逐字稿快照（数据膨胀）。
+- **决策**：B。逐字稿面板提供「选择片段」模式，勾选若干句后以 `positionSec=首句起点` 创建「摘录」笔记，引用原文与起止秒一并保存；笔记视图/导出以 blockquote 呈现。失效检测为启发式：`quoteEndSec > episode.durationSec + 5` 时显示「引用可能已失效」但保留原文。可选字段为增量，schema 维持 v5。
+- **后果**：逐字稿更新但单集时长不变时无法自动识别失效（KI-031 已记录）；不依赖逐句稳定 ID，因此不要求转写能力。
+- **验证**：`tests/notes.test.ts`（引用字段持久化）与 `tests/notes-format.test.ts`（Markdown 引用块与范围）+ 逐字稿选择模式截图（18-transcript.png 更新）。
+
 ### ADR-023 时间戳笔记：独立于单集的 Note 实体 + schema v5
 
 - **背景**：REQ-07-001 要求「在某秒写笔记，点笔记回到那一秒」，且「删除单集后笔记保留并标注来源不可用」。
@@ -407,6 +415,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.15 | 新增 ADR-024（引用笔记：Note 可选引用字段，不升 schema）与逐字稿选句交互 |
 | 2026-11-18 | v1.14 | 新增 ADR-023（时间戳笔记：独立 Note 实体 + schema v5）与 `shared/notes`、`renderer/notes` 模块 |
 | 2026-11-18 | v1.13 | 新增 ADR-022（Podcasting 2.0 能力过滤）与 `shared/library-filter` 模块 |
 | 2026-11-18 | v1.12 | 新增 ADR-021（下载计划：纯函数求值 + powerMonitor + pump 门禁）与 `main/download/schedule` 模块 |

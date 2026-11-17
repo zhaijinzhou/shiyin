@@ -1811,9 +1811,11 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   justify-content: space-between;
   gap: 12px;
   align-items: flex-start;
+  flex-wrap: wrap;
 }
 
 .transcript-head-main {
+  flex: 1 1 220px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1839,7 +1841,9 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   display: flex;
   gap: 6px;
   align-items: flex-start;
-  flex: 0 0 auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
 }
 
 .transcript-body {
@@ -1968,6 +1972,46 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   white-space: nowrap;
 }
 
+
+/* 摘录笔记（REQ-07-002） ------------------------------------------------ */
+
+.cue-check {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
+.cue-check.is-checked {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.cue-row.is-selected {
+  background: var(--accent-soft);
+}
+
+.note-quote {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.note-quote .chip {
+  margin-left: 6px;
+}
 
 /* 笔记（REQ-07-001 / 07-006 / 07-007） -------------------------------- */
 

@@ -50,7 +50,13 @@ function formatNoteLine(note: Note): string {
   const time = formatDuration(note.positionSec, 'zh-CN')
   const tags = note.tags.length > 0 ? ` ${note.tags.map((tag) => `#${tag}`).join(' ')}` : ''
   const text = note.text.replace(/\n/g, ' ').trim()
-  return `- [${time}](${timestampLink(note.positionSec)}) ${text}${tags}`
+  const line = `- [${time}](${timestampLink(note.positionSec)}) ${text}${tags}`
+  if (note.quoteText) {
+    const start = formatDuration(note.quoteStartSec ?? note.positionSec, 'zh-CN')
+    const end = formatDuration(note.quoteEndSec ?? note.positionSec, 'zh-CN')
+    return `${line}\n  > 引用（${start}–${end}）：${note.quoteText.replace(/\n/g, ' ').trim()}`
+  }
+  return line
 }
 
 /** 单集笔记导出为 Markdown（含 front-matter 与时间戳链接）。 */

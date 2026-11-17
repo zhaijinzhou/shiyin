@@ -286,13 +286,26 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   /* ---------------- 时间戳笔记（REQ-07-001 / 07-004） ---------------- */
-  handle(IPC.notesCreate, async (input: { episodeId: string; positionSec: number; text: string; tags?: string[] }) => {
+  handle(
+    IPC.notesCreate,
+    async (input: {
+      episodeId: string
+      positionSec: number
+      text: string
+      tags?: string[]
+      quoteText?: string
+      quoteStartSec?: number
+      quoteEndSec?: number
+    }) => {
     try {
       const note = store.createNote({
         episodeId: String(input?.episodeId ?? ''),
         positionSec: Number(input?.positionSec ?? 0),
         text: String(input?.text ?? ''),
-        tags: Array.isArray(input?.tags) ? input.tags.map(String) : []
+        tags: Array.isArray(input?.tags) ? input.tags.map(String) : [],
+        quoteText: input?.quoteText ? String(input.quoteText) : undefined,
+        quoteStartSec: typeof input?.quoteStartSec === 'number' ? input.quoteStartSec : undefined,
+        quoteEndSec: typeof input?.quoteEndSec === 'number' ? input.quoteEndSec : undefined
       })
       store.flushNow()
       afterWrite()
@@ -300,7 +313,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     } catch (error) {
       throw new AppError('validation', error instanceof Error ? error.message : String(error))
     }
-  })
+  }
+  )
   handle(IPC.notesUpdate, async (input: { noteId: string; text?: string; tags?: string[]; positionSec?: number }) => {
     store.updateNote(String(input?.noteId ?? ''), {
       text: input?.text,

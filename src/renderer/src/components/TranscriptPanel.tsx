@@ -25,6 +25,8 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<TranscriptResult | null>(null)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
 
   const load = async (): Promise<void> => {
     setLoading(true)
@@ -45,6 +47,11 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episodeId])
 
+  // 深链：?quote=1 进入摘录选择模式（截图/调试用）
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('quote') === '1') setSelectMode(true)
+  }, [])
+
   const jump = (start: number): void => {
     if (player.status.episodeId !== episodeId) {
       player.playEpisode(episodeId)
@@ -59,6 +66,43 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
     if (!response || response.canceled) return
     app.toast('success', t('transcript.imported', { n: response.count }))
     void load()
+  }
+
+  const toggleCue = (index: number): void => {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(index)) next.delete(index)
+      else next.add(index)
+      return next
+    })
+  }
+
+  /** 把选中句保存为引用笔记（REQ-07-002）。 */
+  const saveQuote = async (): Promise<void> => {
+    if (!result || selected.size === 0) return
+    const indexes = [...selected].sort((a, b) => a - b)
+    const cues = indexes.map((index) => result.cues[index]).filter(Boolean)
+    if (cues.length === 0) return
+    const quoteText = cues.map((cue) => cue.text).join(' ').slice(0, 2000)
+    const startSec = Math.floor(cues[0].start)
+    const endSec = Math.ceil(cues[cues.length - 1].end)
+    const created = await app.runTask(
+      () =>
+        api.notes.create({
+          episodeId,
+          positionSec: startSec,
+          text: quoteText,
+          tags: ['摘录'],
+          quoteText,
+          quoteStartSec: startSec,
+          quoteEndSec: endSec
+        }),
+      { successToast: t('transcript.quoteSaved') }
+    )
+    if (created) {
+      setSelectMode(false)
+      setSelected(new Set())
+    }
   }
 
   const exportAs = async (format: 'srt' | 'vtt' | 'json'): Promise<void> => {
@@ -92,6 +136,23 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
             {result ? <div className="transcript-episode">{result.podcastTitle} · {result.episodeTitle}</div> : null}
           </div>
           <div className="transcript-actions">
+            {result && result.cues.length > 0 ? (
+              <button
+                className={`ghost-button small ${selectMode ? 'is-active' : ''}`}
+                onClick={() => {
+                  setSelectMode((value) => !value)
+                  setSelected(new Set())
+                }}
+              >
+                <Icon name="note" size={14} />
+                {selectMode ? t('transcript.exitSelect') : t('transcript.selectMode')}
+              </button>
+            ) : null}
+            {selectMode ? (
+              <button className="primary-button small" disabled={selected.size === 0} onClick={() => void saveQuote()}>
+                {t('transcript.saveQuote', { n: selected.size })}
+              </button>
+            ) : null}
             <button className="ghost-button small" onClick={() => void importFile()}>
               <Icon name="downloads" size={14} />
               {t('transcript.import')}
@@ -137,12 +198,22 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
             </div>
           ) : result && result.cues.length > 0 ? (
             <div className="transcript-list">
-              {result.cues.map((cue, index) => (
-                <button key={`${cue.start}-${index}`} className="cue-row" onClick={() => jump(cue.start)}>
-                  <span className="cue-time">{formatDuration(cue.start, locale)}</span>
-                  <span className="cue-text">{cue.text}</span>
-                </button>
-              ))}
+              {result.cues.map((cue, index) => {
+                const active = selected.has(index)
+                return (
+                  <button
+                    key={`${cue.start}-${index}`}
+                    className={`cue-row ${selectMode && active ? 'is-selected' : ''}`}
+                    onClick={() => (selectMode ? toggleCue(index) : jump(cue.start))}
+                  >
+                    {selectMode ? (
+                      <span className={`cue-check ${active ? 'is-checked' : ''}`}>{active ? '✓' : ''}</span>
+                    ) : null}
+                    <span className="cue-time">{formatDuration(cue.start, locale)}</span>
+                    <span className="cue-text">{cue.text}</span>
+                  </button>
+                )
+              })}
             </div>
           ) : (
             <div className="state-panel">
