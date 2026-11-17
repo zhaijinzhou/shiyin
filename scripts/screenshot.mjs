@@ -43,6 +43,7 @@ const views = [
   { view: 'downloads', file: '14-downloads.png' },
   { view: 'settings', file: '19-traces.png', traces: true },
   { view: 'discover', file: '20-search-suggest.png', search: '科技知道' },
+  { view: 'settings', file: '21-settings-downloads.png', settingsSection: 'downloads' },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first' }
 ]
 
@@ -71,7 +72,8 @@ const runOnce = (view, output, extra = {}) =>
         ...(extra.playlistId ? { SHIYIN_SCREENSHOT_PLAYLIST: extra.playlistId } : {}),
         ...(extra.transcript ? { SHIYIN_SCREENSHOT_TRANSCRIPT: extra.transcript, SHIYIN_SEED_TRANSCRIPT: '1' } : {}),
         ...(extra.traces ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SCREENSHOT_TRACES: '1' } : {}),
-        ...(extra.search ? { SHIYIN_SCREENSHOT_SEARCH: extra.search } : {})
+        ...(extra.search ? { SHIYIN_SCREENSHOT_SEARCH: extra.search } : {}),
+        ...(extra.settingsSection ? { SHIYIN_SCREENSHOT_SECTION: extra.settingsSection } : {})
       },
       stdio: 'inherit',
       windowsHide: false
@@ -93,7 +95,8 @@ for (const item of views) {
     playlistId: item.playlistId,
     transcript: item.transcript,
     traces: item.traces,
-    search: item.search
+    search: item.search,
+    settingsSection: item.settingsSection
   })
 }
 process.stdout.write('[screenshot] 完成\n')

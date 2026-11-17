@@ -23,10 +23,26 @@ export function DownloadsView(): JSX.Element {
     null
   )
   const [downloadsPaused, setDownloadsPaused] = useState(false)
+  const [scheduleBlock, setScheduleBlock] = useState<{ enabled: boolean; allowed: boolean; reason: string }>({
+    enabled: false,
+    allowed: true,
+    reason: 'disabled'
+  })
   const snapshot = app.snapshot
 
   useEffect(() => {
-    void api.download.status().then((status) => setDownloadsPaused(status.paused)).catch(() => undefined)
+    const refresh = (): void => {
+      void api.download
+        .status()
+        .then((status) => {
+          setDownloadsPaused(status.paused)
+          setScheduleBlock(status.schedule)
+        })
+        .catch(() => undefined)
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 15_000)
+    return () => window.clearInterval(timer)
   }, [])
 
   const togglePauseDownloads = async (): Promise<void> => {
@@ -208,6 +224,13 @@ export function DownloadsView(): JSX.Element {
           </button>
         </div>
       </header>
+
+      {scheduleBlock.enabled && !scheduleBlock.allowed ? (
+        <div className="schedule-banner">
+          <Icon name="clock" size={16} />
+          <span>{t(`downloads.schedule.${scheduleBlock.reason}`)}</span>
+        </div>
+      ) : null}
 
       <div className="stat-grid">
         <div className="stat-card">

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, nativeImage, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, nativeImage, net, powerMonitor, protocol, session, shell } from 'electron'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -7,6 +7,7 @@ import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
 import { DownloadManifest } from './download/manifest'
 import { retentionFromSettings, selectRetentionEvictions } from './download/retention'
+import { evaluateDownloadSchedule } from './download/schedule'
 import { runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
 import { TraceService } from './traces'
 import { LocalImportService } from './local-import'
@@ -234,6 +235,26 @@ async function bootstrap(): Promise<void> {
 
   downloads = new DownloadManager({
     manifest,
+    scheduleGuard: () => {
+      const settings = store.getSettings()
+      if (!settings.downloadScheduleEnabled) return null
+      let onBatteryPower: boolean | null = null
+      try {
+        onBatteryPower = powerMonitor.isOnBatteryPower()
+      } catch {
+        onBatteryPower = null
+      }
+      const evaluation = evaluateDownloadSchedule(
+        {
+          enabled: true,
+          startHour: settings.downloadScheduleStartHour,
+          endHour: settings.downloadScheduleEndHour,
+          requireCharging: settings.downloadScheduleRequireCharging
+        },
+        { now: new Date(), onBatteryPower }
+      )
+      return { allowed: evaluation.allowed, reason: evaluation.reason }
+    },
     store,
     onChange: () => {
       broadcastSnapshot()
@@ -272,6 +293,8 @@ async function bootstrap(): Promise<void> {
     onSettingsChanged: () => {
       syncGlobalShortcuts()
       applyRetention()
+      // 下载计划可能因设置变化而放开/收紧，立即重试排队任务
+      setTimeout(() => downloads?.pumpNow(), 0)
     },
     miniWindow: miniPlayer,
     transcripts,
@@ -293,6 +316,17 @@ async function bootstrap(): Promise<void> {
   })
   createTray()
   startRefreshScheduler()
+  // 下载计划：窗口边界/电源状态变化时重新尝试（REQ-05-009）。
+  const scheduleTimer = setInterval(() => {
+    if (downloads && downloads.status().pending > 0) downloads.pumpNow()
+  }, 30_000)
+  app.on('before-quit', () => clearInterval(scheduleTimer))
+  try {
+    powerMonitor.on('on-ac', () => downloads.pumpNow())
+    powerMonitor.on('on-battery', () => downloads.pumpNow())
+  } catch {
+    /* 电源状态不可用时忽略 */
+  }
   syncGlobalShortcuts()
 
   app.on('activate', () => {
@@ -398,6 +432,7 @@ function createWindow(): void {
   if (process.env.SHIYIN_SCREENSHOT_TRANSCRIPT) query.transcript = process.env.SHIYIN_SCREENSHOT_TRANSCRIPT
   if (process.env.SHIYIN_SCREENSHOT_TRACES === '1') query.traces = '1'
   if (process.env.SHIYIN_SCREENSHOT_SEARCH) query.search = process.env.SHIYIN_SCREENSHOT_SEARCH
+  if (process.env.SHIYIN_SCREENSHOT_SECTION) query.section = process.env.SHIYIN_SCREENSHOT_SECTION
   if (!app.isPackaged && devUrl) {
     const search = new URLSearchParams(query).toString()
     void mainWindow.loadURL(search ? `${devUrl}?${search}` : devUrl)

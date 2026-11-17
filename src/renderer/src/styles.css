@@ -1969,6 +1969,26 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
 }
 
 
+/* 下载计划（REQ-05-009） ------------------------------------------------ */
+
+.schedule-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.schedule-window {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* 搜索联想（REQ-01-009） ------------------------------------------------ */
 
 .search-bar {

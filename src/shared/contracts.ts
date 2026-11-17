@@ -259,6 +259,11 @@ export interface Settings {
   keepLatestDownloads: number
   /** 下载目录总占用上限（MB），0 = 不限制（REQ-05-006）。 */
   maxDownloadStorageMB: number
+  /** 下载计划（REQ-05-009）：仅在指定时间窗口/充电时下载。 */
+  downloadScheduleEnabled: boolean
+  downloadScheduleStartHour: number
+  downloadScheduleEndHour: number
+  downloadScheduleRequireCharging: boolean
 }
 
 /** 本地音频导入（REQ-05-010）。 */
@@ -582,7 +587,13 @@ export interface ShiYinApi {
     pause(): Promise<void>
     /** 恢复全部下载（从已有字节继续）。 */
     resume(): Promise<void>
-    status(): Promise<{ paused: boolean; active: number; pending: number }>
+    status(): Promise<{
+      paused: boolean
+      active: number
+      pending: number
+      /** 下载计划状态（未启用时 enabled=false）。 */
+      schedule: { enabled: boolean; allowed: boolean; reason: string }
+    }>
   }
   history: {
     clear(): Promise<void>

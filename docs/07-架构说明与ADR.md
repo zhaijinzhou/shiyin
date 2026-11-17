@@ -246,6 +246,15 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-021 下载计划：纯函数求值 + 主进程电源状态 + pump 门禁
+
+- **背景**：REQ-05-009 要求「仅在指定时段/充电时下载」，且「系统电源状态不可读时按不满足条件处理并提示原因」。
+- **备选**：A. 在 UI 层判断后禁止入队（用户看不到任务排队状态，体验割裂）；B. 下载器 `pump` 门禁 + 任务保持 `queued`（本方案）；C. 独立调度进程（过重）。
+- **决策**：B。`shared/` 之外新增 `main/download/schedule.ts` 纯函数（窗口跨午夜、`start===end` 视为全天、电源不可读按不满足）；主进程把设置 + `powerMonitor.isOnBatteryPower()` 组合成 `scheduleGuard` 注入 `DownloadManager`。
+- **触发**：设置变更（`onSettingsChanged`）、`powerMonitor` 的 `on-ac`/`on-battery` 事件、每 30s 定时器（仅当有排队任务）；`pumpNow()` 重新求值并尝试启动。
+- **后果**：计划不满足时任务保持 `queued` 并计入 pending；`download.status()` 返回 `schedule: {enabled, allowed, reason}` 供下载页显示原因；不提供「临时忽略计划」入口（如需 v0.3 加）。
+- **验证**：`tests/download-schedule.test.ts`（9 用例：跨午夜窗口、越界小时归一化、未启用放行、窗口外/电池/未知电源阻止、真实 HTTP 门禁集成：窗口外不外发请求、放开后完成）。
+
 ### ADR-020 下载暂停/恢复：中止写入但保留 `.part`
 
 - **背景**：REQ-05-004 要求「暂停后所有任务停止写入并可恢复，恢复后不重复下载已完成部分」。
@@ -382,6 +391,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.12 | 新增 ADR-021（下载计划：纯函数求值 + powerMonitor + pump 门禁）与 `main/download/schedule` 模块 |
 | 2026-11-18 | v1.11 | 新增 ADR-020（下载暂停/恢复：保留 `.part` + Range 续传）与 `DownloadState.paused` |
 | 2026-11-18 | v1.10 | 新增 ADR-019（CI 门禁：GitHub Actions + 本地镜像）与 `.github/workflows/ci.yml`、`scripts/ci.mjs` |
 | 2026-11-18 | v1.9 | 新增 ADR-018（搜索联想：本地计算 + 显式提交）与 `shared/search-suggest`、`renderer/lib/search-history` 模块 |

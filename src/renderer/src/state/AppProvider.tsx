@@ -72,7 +72,11 @@ const FALLBACK_SETTINGS: Settings = {
   librarySort: 'recent',
   autoDeletePlayed: false,
   keepLatestDownloads: 0,
-  maxDownloadStorageMB: 0
+  maxDownloadStorageMB: 0,
+  downloadScheduleEnabled: false,
+  downloadScheduleStartHour: 23,
+  downloadScheduleEndHour: 7,
+  downloadScheduleRequireCharging: false
 }
 
 const AppContext = createContext<AppContextValue | null>(null)

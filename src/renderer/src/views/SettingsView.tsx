@@ -20,7 +20,14 @@ export function SettingsView(): JSX.Element {
   const [confirmTraces, setConfirmTraces] = useState(false)
   // 深链：?traces=1 直接打开清理痕迹对话框（截图/调试用）
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('traces') === '1') setConfirmTraces(true)
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('traces') === '1') setConfirmTraces(true)
+    const section = params.get('section')
+    if (section) {
+      window.setTimeout(() => {
+        document.getElementById(section)?.scrollIntoView({ block: 'start' })
+      }, 300)
+    }
   }, [])
   const [confirmReset, setConfirmReset] = useState(false)
 
@@ -145,7 +152,7 @@ export function SettingsView(): JSX.Element {
             </Row>
           </Section>
 
-          <Section title={t('settings.downloads')}>
+          <Section title={t('settings.downloads')} id="downloads">
             <Row label={t('downloads.dir')} stacked>
               <div className="path-row">
                 <code className="path-text" title={settings.downloadDir}>
@@ -187,6 +194,50 @@ export function SettingsView(): JSX.Element {
                 ))}
               </select>
             </Row>
+            <Row label={t('settings.downloadSchedule')}>
+              <Toggle
+                checked={settings.downloadScheduleEnabled}
+                onChange={(value) => void update({ downloadScheduleEnabled: value })}
+              />
+            </Row>
+            {settings.downloadScheduleEnabled ? (
+              <>
+                <Row label={t('settings.downloadScheduleWindow')}>
+                  <div className="schedule-window">
+                    <select
+                      value={String(settings.downloadScheduleStartHour)}
+                      onChange={(event) => void update({ downloadScheduleStartHour: Number(event.target.value) })}
+                    >
+                      {HOURS.map((hour) => (
+                        <option key={hour} value={hour}>
+                          {`${String(hour).padStart(2, '0')}:00`}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="muted">–</span>
+                    <select
+                      value={String(settings.downloadScheduleEndHour)}
+                      onChange={(event) => void update({ downloadScheduleEndHour: Number(event.target.value) })}
+                    >
+                      {HOURS.map((hour) => (
+                        <option key={hour} value={hour}>
+                          {`${String(hour).padStart(2, '0')}:00`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </Row>
+                <Row label={t('settings.downloadScheduleCharging')}>
+                  <Toggle
+                    checked={settings.downloadScheduleRequireCharging}
+                    onChange={(value) => void update({ downloadScheduleRequireCharging: value })}
+                  />
+                </Row>
+                <Row label={t('settings.downloadScheduleHint')}>
+                  <span className="muted small">{t('settings.downloadScheduleHintValue')}</span>
+                </Row>
+              </>
+            ) : null}
             <Row label={t('settings.maxDownloadStorage')}>
               <select
                 value={String(settings.maxDownloadStorageMB)}
@@ -310,9 +361,11 @@ export function SettingsView(): JSX.Element {
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+const HOURS = Array.from({ length: 24 }, (_, index) => index)
+
+function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }): JSX.Element {
   return (
-    <section className="settings-section">
+    <section className="settings-section" id={id}>
       <h2 className="settings-section-title">{title}</h2>
       <div className="settings-section-body">{children}</div>
     </section>

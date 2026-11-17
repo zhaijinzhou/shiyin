@@ -26,7 +26,11 @@ export function defaultSettings(downloadDir: string): Settings {
     librarySort: 'recent',
     autoDeletePlayed: false,
     keepLatestDownloads: 0,
-    maxDownloadStorageMB: 0
+    maxDownloadStorageMB: 0,
+    downloadScheduleEnabled: false,
+    downloadScheduleStartHour: 23,
+    downloadScheduleEndHour: 7,
+    downloadScheduleRequireCharging: false
   }
 }
 
@@ -73,6 +77,16 @@ export function sanitizeSettingsPatch(patch: Partial<Settings>): Partial<Setting
   }
   if (typeof patch.maxDownloadStorageMB === 'number') {
     output.maxDownloadStorageMB = Math.round(clamp(patch.maxDownloadStorageMB, 0, 102400))
+  }
+  if (typeof patch.downloadScheduleEnabled === 'boolean') output.downloadScheduleEnabled = patch.downloadScheduleEnabled
+  if (typeof patch.downloadScheduleStartHour === 'number') {
+    output.downloadScheduleStartHour = Math.round(clamp(patch.downloadScheduleStartHour, 0, 23))
+  }
+  if (typeof patch.downloadScheduleEndHour === 'number') {
+    output.downloadScheduleEndHour = Math.round(clamp(patch.downloadScheduleEndHour, 0, 23))
+  }
+  if (typeof patch.downloadScheduleRequireCharging === 'boolean') {
+    output.downloadScheduleRequireCharging = patch.downloadScheduleRequireCharging
   }
   return output
 }

@@ -26,6 +26,8 @@ export interface DownloaderDeps {
   onChange?: () => void
   /** 下载文件清单（REQ-12-004）。 */
   manifest?: DownloadManifest
+  /** 下载计划守卫（REQ-05-009）：返回 null 表示未启用计划。 */
+  scheduleGuard?: () => { allowed: boolean; reason: string } | null
 }
 
 interface ActiveTask {
@@ -151,12 +153,32 @@ export class DownloadManager {
     return this.paused
   }
 
-  status(): { paused: boolean; active: number; pending: number } {
-    return { paused: this.paused, active: this.active.size, pending: this.pending.length + this.pausedQueue.length }
+  status(): {
+    paused: boolean
+    active: number
+    pending: number
+    schedule: { enabled: boolean; allowed: boolean; reason: string }
+  } {
+    const guard = this.deps.scheduleGuard?.() ?? null
+    return {
+      paused: this.paused,
+      active: this.active.size,
+      pending: this.pending.length + this.pausedQueue.length,
+      schedule: guard
+        ? { enabled: true, allowed: guard.allowed, reason: guard.reason }
+        : { enabled: false, allowed: true, reason: 'disabled' }
+    }
+  }
+
+  /** 计划窗口/电源状态变化时由主进程调用，重新尝试启动排队任务。 */
+  pumpNow(): void {
+    this.pump()
   }
 
   private pump(): void {
     if (this.disposed || this.paused) return
+    const guard = this.deps.scheduleGuard?.()
+    if (guard && !guard.allowed) return
     const limit = Math.max(1, this.store.getSettings().maxConcurrentDownloads)
     while (this.active.size < limit && this.pending.length > 0) {
       const episodeId = this.pending.shift()

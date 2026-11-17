@@ -437,6 +437,14 @@ const zhCN: Dict = {
   'discover.suggest.correction': '拼写建议',
   'discover.suggest.clear': '清空搜索历史',
   'discover.didYouMean': '你是不是想搜',
+  'settings.downloadSchedule': '下载计划（仅窗口内下载）',
+  'settings.downloadScheduleWindow': '允许下载时段',
+  'settings.downloadScheduleCharging': '仅在接通电源时下载',
+  'settings.downloadScheduleHint': '说明',
+  'settings.downloadScheduleHintValue': '窗口跨午夜时（如 23→7）自动识别；电源状态不可读时按不满足处理。',
+  'downloads.schedule.outside-window': '当前不在下载计划时段，任务将在进入时段后自动开始。',
+  'downloads.schedule.on-battery': '下载计划要求接通电源，当前为电池供电，任务等待中。',
+  'downloads.schedule.power-unknown': '无法读取电源状态，按下载计划要求暂不开始下载。',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -871,6 +879,14 @@ const enUS: Dict = {
   'discover.suggest.correction': 'Spelling suggestion',
   'discover.suggest.clear': 'Clear search history',
   'discover.didYouMean': 'Did you mean',
+  'settings.downloadSchedule': 'Download schedule (window only)',
+  'settings.downloadScheduleWindow': 'Allowed time window',
+  'settings.downloadScheduleCharging': 'Only while charging',
+  'settings.downloadScheduleHint': 'Notes',
+  'settings.downloadScheduleHintValue': 'Overnight windows (e.g. 23→7) are supported; unknown power state is treated as unsatisfied.',
+  'downloads.schedule.outside-window': 'Outside the download window; queued tasks will start automatically when the window opens.',
+  'downloads.schedule.on-battery': 'Download schedule requires AC power; on battery, tasks are waiting.',
+  'downloads.schedule.power-unknown': 'Power state is unavailable, so downloads wait per the schedule.',
   'starred.orphan': 'Show unsubscribed'
 }
 
