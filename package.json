@@ -39,7 +39,8 @@
     "asr:poc3": "node scripts/asr-poc3.mjs",
     "test:e2e:asr": "node scripts/e2e-playback.mjs --asr",
     "asr:model:verify": "node scripts/asr-model-verify.mjs",
-    "dist:asr:selftest": "node scripts/dist-asr-selftest.mjs"
+    "dist:asr:selftest": "node scripts/dist-asr-selftest.mjs",
+    "test:installer": "node scripts/installer-check.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
