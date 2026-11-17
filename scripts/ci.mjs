@@ -6,6 +6,8 @@
  * 任一步失败立即以非零码退出。
  */
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 
 const isWindows = process.platform === 'win32'
 const pnpm = isWindows ? 'pnpm.cmd' : 'pnpm'
@@ -15,6 +17,12 @@ const steps = [
   { name: 'E2E 播放冒烟', command: pnpm, args: ['test:e2e'] },
   { name: 'E2E 崩溃恢复', command: pnpm, args: ['test:crash'] }
 ]
+
+// 若本地已打出 release/win-unpacked（pnpm dist:dir），顺带验证 v4→v5 数据迁移。
+// CI 干净环境没有安装包，故该步骤为「存在才执行」。
+if (existsSync(join(process.cwd(), 'release', 'win-unpacked', 'ShiYin.exe'))) {
+  steps.push({ name: '升级路径（v4 → v5 数据迁移）', command: pnpm, args: ['test:migration'] })
+}
 
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
