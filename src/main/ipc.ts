@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron'
-import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { renameSync, copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   APP_NAME,
@@ -17,6 +17,7 @@ import {
 import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
+import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '@shared/notes'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
 import type { ItunesCatalog } from './catalog/itunes'
@@ -282,6 +283,67 @@ export function registerIpcHandlers(context: IpcContext): void {
     const episodes = resolvePlaylistEpisodes(store, playlist)
     clipboard.writeText(buildShareText({ episodes, podcasts: store.getPodcasts(), title: playlist.name }))
     return episodes.length
+  })
+
+  /* ---------------- 时间戳笔记（REQ-07-001 / 07-004） ---------------- */
+  handle(IPC.notesCreate, async (input: { episodeId: string; positionSec: number; text: string; tags?: string[] }) => {
+    try {
+      const note = store.createNote({
+        episodeId: String(input?.episodeId ?? ''),
+        positionSec: Number(input?.positionSec ?? 0),
+        text: String(input?.text ?? ''),
+        tags: Array.isArray(input?.tags) ? input.tags.map(String) : []
+      })
+      store.flushNow()
+      afterWrite()
+      return note
+    } catch (error) {
+      throw new AppError('validation', error instanceof Error ? error.message : String(error))
+    }
+  })
+  handle(IPC.notesUpdate, async (input: { noteId: string; text?: string; tags?: string[]; positionSec?: number }) => {
+    store.updateNote(String(input?.noteId ?? ''), {
+      text: input?.text,
+      tags: Array.isArray(input?.tags) ? input.tags.map(String) : undefined,
+      positionSec: typeof input?.positionSec === 'number' ? input.positionSec : undefined
+    })
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.notesRemove, async (input: { noteId: string }) => {
+    store.removeNote(String(input?.noteId ?? ''))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.notesExportMarkdown, async (input: { episodeId?: string }) => {
+    const episodeId = input?.episodeId ? String(input.episodeId) : undefined
+    const notes = episodeId ? store.getNotesForEpisode(episodeId) : store.getNotes()
+    if (notes.length === 0) return { canceled: true, count: 0 }
+    const exportedAt = new Date().toISOString()
+    const episode = episodeId ? store.getEpisode(episodeId) : undefined
+    const content = episode
+      ? formatEpisodeNotesMarkdown({
+          podcast: store.getPodcast(episode.podcastId),
+          episode,
+          notes,
+          exportedAt
+        })
+      : formatAllNotesMarkdown({
+          podcasts: store.getPodcasts(),
+          episodes: store.raw().episodes,
+          notes,
+          exportedAt
+        })
+    const target = await saveAs(context.getWindow(), {
+      title: '导出笔记',
+      defaultPath: join(app.getPath('documents'), `拾音笔记-${dateStamp()}.md`),
+      filters: [{ name: 'Markdown', extensions: ['md'] }]
+    })
+    if (!target) return { canceled: true, count: 0 }
+    // 原子写：先写 .tmp 再 rename，避免半截文件（REQ-07-004 AC）
+    writeFileSync(`${target}.tmp`, content, 'utf8')
+    renameSync(`${target}.tmp`, target)
+    return { canceled: false, path: target, count: notes.length }
   })
 
   /* ---------------- 痕迹清理（REQ-12-004） ---------------- */

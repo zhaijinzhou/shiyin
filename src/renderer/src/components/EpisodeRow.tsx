@@ -8,6 +8,7 @@ import { usePlayer } from '../state/PlayerProvider'
 import { api } from '../lib/api'
 import { Icon } from './Icons'
 import { openTranscript } from './TranscriptPanel'
+import { openNote } from './NoteDialog'
 
 /** 「加入播放列表」子菜单：只列出手动播放列表（REQ-02-011）。 */
 function ManualPlaylistSubmenu({ episodeId }: { episodeId: string }): JSX.Element | null {
@@ -204,6 +205,9 @@ export function EpisodeRow({
               </button>
             ) : null}
             <ManualPlaylistSubmenu episodeId={episode.id} />
+            <button role="menuitem" onClick={() => openNote(episode.id)}>
+              {t('notes.add')}
+            </button>
             <button role="menuitem" onClick={() => openTranscript(episode.id)}>
               {t('transcript.open')}
             </button>

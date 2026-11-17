@@ -9,6 +9,7 @@ import {
   type HistoryEntry,
   type LibrarySnapshot,
   type LibraryStats,
+  type Note,
   type Playlist,
   type PlaylistKind,
   type PlaylistRules,
@@ -18,7 +19,7 @@ import {
   type Settings,
   type SmartPlaylist
 } from '@shared/contracts'
-import { historyIdFor, newFolderId, newPlaylistId } from '../lib/id'
+import { historyIdFor, newFolderId, newNoteId, newPlaylistId } from '../lib/id'
 import { defaultSettings } from './defaults'
 import { computeStats } from './stats'
 
@@ -37,6 +38,7 @@ export interface LibraryData {
   episodes: Episode[]
   folders: Folder[]
   playlists: SmartPlaylist[]
+  notes: Note[]
   queue: QueueRef[]
   history: HistoryEntry[]
   settings: Settings
@@ -93,6 +95,7 @@ export class LibraryStore {
       episodes: [],
       folders: [],
       playlists: [],
+      notes: [],
       queue: [],
       history: [],
       settings: defaultSettings(this.downloadDirDefault)
@@ -131,8 +134,9 @@ export class LibraryStore {
    */
   private pruneOrphanEpisodes(): void {
     const subscribed = new Set(this.data.podcasts.map((podcast) => podcast.id))
+    const noteEpisodeIds = new Set(this.data.notes.map((note) => note.episodeId))
     this.data.episodes = this.data.episodes.filter(
-      (episode) => subscribed.has(episode.podcastId) || hasUserState(episode)
+      (episode) => subscribed.has(episode.podcastId) || hasUserState(episode) || noteEpisodeIds.has(episode.id)
     )
     this.data.queue = this.data.queue.filter((ref) => subscribed.has(ref.podcastId))
   }
@@ -196,6 +200,12 @@ export class LibraryStore {
     const folders = version >= 2 && Array.isArray(source.folders)
       ? source.folders.map((folder) => normalizeFolder(folder)).filter((folder) => folder.id && folder.name)
       : []
+    // v4 → v5：新增时间戳笔记（ADR-023）；旧库迁移为空列表
+    const notes =
+      version >= 5 && Array.isArray(source.notes)
+        ? source.notes.map((note) => normalizeNote(note)).filter((note) => note.id && note.episodeId)
+        : []
+
     // v3 → v4：播放列表分「智能/手动」两类（ADR-013）；旧记录默认按智能播放列表迁移
     const playlists = version >= 3 && Array.isArray(source.playlists)
       ? source.playlists.map((playlist) => normalizePlaylist(playlist)).filter((playlist) => playlist.id && playlist.name)
@@ -209,6 +219,7 @@ export class LibraryStore {
       podcasts,
       folders,
       playlists,
+      notes,
       episodes: Array.isArray(source.episodes) ? source.episodes.map((episode) => normalizeEpisode(episode)) : [],
       queue: Array.isArray(source.queue) ? source.queue.filter(isQueueRef) : [],
       history: Array.isArray(source.history) ? source.history.filter(isHistoryEntry).slice(0, MAX_HISTORY) : [],
@@ -290,6 +301,7 @@ export class LibraryStore {
       episodes,
       folders: [...this.data.folders].sort((a, b) => a.sortIndex - b.sortIndex),
       playlists: [...this.data.playlists].sort((a, b) => a.sortIndex - b.sortIndex),
+      notes: [...this.data.notes].sort((a, b) => b.createdAt - a.createdAt),
       queue: [...this.data.queue],
       history: [...this.data.history].sort((a, b) => b.startedAt - a.startedAt),
       settings: { ...this.data.settings },
@@ -348,13 +360,14 @@ export class LibraryStore {
     const filePaths: string[] = []
     const keptEpisodes: string[] = []
     const kept: Episode[] = []
+    const noteEpisodeIds = new Set(this.data.notes.map((note) => note.episodeId))
     for (const episode of this.data.episodes) {
       if (episode.podcastId !== podcastId) {
         kept.push(episode)
         continue
       }
       if (episode.download.filePath) filePaths.push(episode.download.filePath)
-      if (hasUserState(episode)) {
+      if (hasUserState(episode) || noteEpisodeIds.has(episode.id)) {
         if (options.clearDownloads) {
           episode.download = { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null }
         }
@@ -581,6 +594,63 @@ export class LibraryStore {
     this.markDirty()
   }
 
+
+  /* -------------------------------------------------------------- */
+  /* 时间戳笔记（REQ-07-001）                                        */
+  /* -------------------------------------------------------------- */
+
+  getNotes(): Note[] {
+    return this.data.notes
+  }
+
+  getNotesForEpisode(episodeId: string): Note[] {
+    return this.data.notes.filter((note) => note.episodeId === episodeId)
+  }
+
+  getNote(noteId: string): Note | undefined {
+    return this.data.notes.find((note) => note.id === noteId)
+  }
+
+  createNote(input: { episodeId: string; positionSec: number; text: string; tags?: string[] }): Note {
+    const episode = this.getEpisode(input.episodeId)
+    if (!episode) throw new Error('单集不存在，无法记录笔记')
+    const text = normalizeNoteText(input.text)
+    if (!text) throw new Error('笔记内容不能为空')
+    const now = this.now()
+    const note: Note = {
+      id: newNoteId(),
+      episodeId: episode.id,
+      podcastId: episode.podcastId,
+      positionSec: Math.max(0, Math.round(input.positionSec || 0)),
+      text,
+      tags: normalizeNoteTags(input.tags ?? []),
+      createdAt: now,
+      updatedAt: now
+    }
+    this.data.notes.push(note)
+    this.markDirty()
+    return note
+  }
+
+  updateNote(noteId: string, patch: { text?: string; tags?: string[]; positionSec?: number }): void {
+    const note = this.getNote(noteId)
+    if (!note) return
+    if (typeof patch.text === 'string') {
+      const text = normalizeNoteText(patch.text)
+      if (text) note.text = text
+    }
+    if (Array.isArray(patch.tags)) note.tags = normalizeNoteTags(patch.tags)
+    if (typeof patch.positionSec === 'number' && Number.isFinite(patch.positionSec)) {
+      note.positionSec = Math.max(0, Math.round(patch.positionSec))
+    }
+    note.updatedAt = this.now()
+    this.markDirty()
+  }
+
+  removeNote(noteId: string): void {
+    this.data.notes = this.data.notes.filter((note) => note.id !== noteId)
+    this.markDirty()
+  }
 
   /** 本地导入专用节目（REQ-05-010）：固定 ID，仅创建一次。 */
   ensureLocalImportPodcast(): Podcast {
@@ -909,8 +979,9 @@ export class LibraryStore {
     const subscribed = new Set(this.data.podcasts.map((podcast) => podcast.id))
     const before = this.data.episodes.length
     const removedIds = new Set<string>()
+    const noteEpisodeIds = new Set(this.data.notes.map((note) => note.episodeId))
     this.data.episodes = this.data.episodes.filter((episode) => {
-      if (subscribed.has(episode.podcastId) || hasUserState(episode)) return true
+      if (subscribed.has(episode.podcastId) || hasUserState(episode) || noteEpisodeIds.has(episode.id)) return true
       removedIds.add(episode.id)
       return false
     })
@@ -1194,4 +1265,39 @@ function hasUserState(episode: Episode): boolean {
 
 function isHistoryEntry(value: unknown): value is HistoryEntry {
   return typeof value === 'object' && value !== null && typeof (value as HistoryEntry).id === 'string'
+}
+
+/** 笔记正文归一化：去首尾空白、压缩连续空行、上限 5000 字。 */
+export function normalizeNoteText(input: string): string {
+  return (input ?? '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 5000)
+}
+
+/** 笔记标签归一化：去重（大小写不敏感）、单标签 ≤ 24 字、最多 8 个。 */
+export function normalizeNoteTags(input: string[]): string[] {
+  const output: string[] = []
+  const seen = new Set<string>()
+  for (const raw of input) {
+    const tag = String(raw ?? '').trim().slice(0, 24)
+    if (!tag) continue
+    const key = tag.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    output.push(tag)
+    if (output.length >= 8) break
+  }
+  return output
+}
+
+export function normalizeNote(input: unknown): Note {
+  const source = (typeof input === 'object' && input !== null ? input : {}) as Partial<Note>
+  return {
+    id: String(source.id ?? ''),
+    episodeId: String(source.episodeId ?? ''),
+    podcastId: String(source.podcastId ?? ''),
+    positionSec: Math.max(0, Number(source.positionSec ?? 0)),
+    text: String(source.text ?? ''),
+    tags: Array.isArray(source.tags) ? source.tags.map(String) : [],
+    createdAt: Number(source.createdAt ?? 0),
+    updatedAt: Number(source.updatedAt ?? 0)
+  }
 }

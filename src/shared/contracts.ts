@@ -18,7 +18,7 @@ export type SortMode = 'manual' | 'recent' | 'unplayed'
 export type DownloadState = 'none' | 'queued' | 'downloading' | 'paused' | 'done' | 'error'
 
 /** 数据模式版本；每次结构变更必须 +1 并提供迁移（ADR-005）。 */
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 /** 应用稳定标识。 */
 export const APP_ID = 'com.shiyin.podcast'
@@ -208,6 +208,22 @@ export interface Episode {
   isLocalImport?: boolean
 }
 
+/**
+ * 时间戳笔记（REQ-07-001 / 07-006 / 07-007）。
+ * 笔记独立于单集存在：删除单集/取消订阅后笔记保留，UI 标注来源不可用。
+ */
+export interface Note {
+  id: string
+  episodeId: string
+  podcastId: string
+  /** 记录时播放位置（秒）。 */
+  positionSec: number
+  text: string
+  tags: string[]
+  createdAt: number
+  updatedAt: number
+}
+
 export interface HistoryEntry {
   id: string
   episodeId: string
@@ -339,6 +355,7 @@ export interface LibrarySnapshot {
   episodes: Episode[]
   folders: Folder[]
   playlists: SmartPlaylist[]
+  notes: Note[]
   queue: QueueRef[]
   history: HistoryEntry[]
   settings: Settings
@@ -544,6 +561,19 @@ export interface ShiYinApi {
     /** 复制分享文本（Markdown 列表）到剪贴板。 */
     copyShareText(input: { playlistId: string }): Promise<number>
   }
+  /** 时间戳笔记（REQ-07-001 / 07-004 / 07-006 / 07-007）。 */
+  notes: {
+    create(input: {
+      episodeId: string
+      positionSec: number
+      text: string
+      tags?: string[]
+    }): Promise<Note>
+    update(input: { noteId: string; text?: string; tags?: string[]; positionSec?: number }): Promise<void>
+    remove(input: { noteId: string }): Promise<void>
+    /** 导出 Markdown（episodeId 缺省导出全部笔记）。 */
+    exportMarkdown(input: { episodeId?: string }): Promise<{ canceled: boolean; path?: string; count: number }>
+  }
   /** 痕迹清理（REQ-12-004）：扫描可清理类别与占用，勾选后执行。 */
   traces: {
     scan(): Promise<TraceScan>
@@ -680,6 +710,10 @@ export const IPC = {
   playlistReorder: 'shiyin:playlist:reorder',
   localImportPick: 'shiyin:local-import:pick',
   localImportCommit: 'shiyin:local-import:commit',
+  notesCreate: 'shiyin:notes:create',
+  notesUpdate: 'shiyin:notes:update',
+  notesRemove: 'shiyin:notes:remove',
+  notesExportMarkdown: 'shiyin:notes:export-markdown',
   tracesScan: 'shiyin:traces:scan',
   tracesClear: 'shiyin:traces:clear',
   playlistExportM3u: 'shiyin:playlist:export-m3u',

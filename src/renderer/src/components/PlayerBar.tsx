@@ -4,6 +4,7 @@ import { SLEEP_PRESETS } from '@shared/sleep'
 import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
+import { openNote } from './NoteDialog'
 import { api } from '../lib/api'
 import { CoverImage } from './CoverImage'
 import { Icon } from './Icons'
@@ -169,6 +170,15 @@ export function PlayerBar(): JSX.Element {
           onChange={(event) => player.setVolume(Number(event.target.value))}
           aria-label={t('player.volume')}
         />
+        <button
+          className="icon-button"
+          disabled={!player.status.episodeId}
+          onClick={() => player.status.episodeId && openNote(player.status.episodeId, player.status.position)}
+          title={t('notes.add')}
+          aria-label={t('notes.add')}
+        >
+          <Icon name="note" size={18} />
+        </button>
         <button
           className="icon-button"
           onClick={() => void api.mini.toggle()}

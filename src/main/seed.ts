@@ -306,5 +306,28 @@ export function seedDemoLibrary(store: LibraryStore): void {
   ].filter((id): id is string => Boolean(id))
   store.addEpisodesToPlaylist(manual.id, manualIds)
 
+  // 演示时间戳笔记（REQ-07-001）
+  const noteEpisode = store.getEpisodesOf('pod_seed_tech')[0]
+  if (noteEpisode) {
+    store.createNote({
+      episodeId: noteEpisode.id,
+      positionSec: 45,
+      text: '开场提到：Agent 时代的产品经理要把「可验证」放在「可演示」之前。',
+      tags: ['产品', 'AI']
+    })
+    store.createNote({
+      episodeId: noteEpisode.id,
+      positionSec: 300,
+      text: '评测集比 Demo 更能说明问题 —— 这一点值得在自己的项目里试点。',
+      tags: ['产品']
+    })
+    store.createNote({
+      episodeId: store.getEpisodesOf('pod_seed_story')[0]?.id ?? noteEpisode.id,
+      positionSec: 595,
+      text: '关于「冷启动」的三个经验，回头整理成检查清单。',
+      tags: ['方法']
+    })
+  }
+
   store.flushNow()
 }

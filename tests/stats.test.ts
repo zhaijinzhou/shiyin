@@ -12,6 +12,7 @@ function emptyData(): LibraryData {
     episodes: [],
     folders: [],
     playlists: [],
+    notes: [],
     queue: [],
     history: [],
     settings: {} as LibraryData['settings']

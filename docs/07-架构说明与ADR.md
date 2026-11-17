@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-023 时间戳笔记：独立于单集的 Note 实体 + schema v5
+
+- **背景**：REQ-07-001 要求「在某秒写笔记，点笔记回到那一秒」，且「删除单集后笔记保留并标注来源不可用」。
+- **备选**：A. 笔记挂在 Episode 上（删除单集即丢笔记，违反 AC）；B. 独立 `notes[]` 集合，以 `episodeId` 弱引用（本方案）；C. 单独 notes.json（多一个文件与迁移路径）。
+- **决策**：B。schema v5 新增 `notes: Note[]`（`id/episodeId/podcastId/positionSec/text/tags/createdAt/updatedAt`），笔记不随单集级联删除；`removePodcast`/`pruneOrphanEpisodes` 保留「有笔记的单集」以免引用悬空（来源不可用仅在单集已不存在时出现）。UI 通过全局事件打开笔记弹窗（播放条/单集菜单），笔记视图按单集分组并支持正文搜索、标签筛选与 Markdown 导出（front-matter + `#t=<秒>` 链接）。
+- **后果**：`library.json` 增加 notes 字段；笔记数量上限宽松（5000 字/条、8 标签）；全库导出在无网络下可用；第三方同步（07-005）不在本轮。
+- **验证**：`tests/notes.test.ts`（CRUD/归一化/取消订阅保留/v4→v5 迁移）、`tests/notes-format.test.ts`（单集/全库 Markdown、front-matter 转义、来源不可用）。
+
 ### ADR-022 Podcasting 2.0 能力过滤：标志位读取而非重解析
 
 - **背景**：REQ-01-010 要求按「有章节 / 有转录 / 有 funding」过滤节目，且非法标签按不具备处理、不导致整页失败。
@@ -399,6 +407,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.14 | 新增 ADR-023（时间戳笔记：独立 Note 实体 + schema v5）与 `shared/notes`、`renderer/notes` 模块 |
 | 2026-11-18 | v1.13 | 新增 ADR-022（Podcasting 2.0 能力过滤）与 `shared/library-filter` 模块 |
 | 2026-11-18 | v1.12 | 新增 ADR-021（下载计划：纯函数求值 + powerMonitor + pump 门禁）与 `main/download/schedule` 模块 |
 | 2026-11-18 | v1.11 | 新增 ADR-020（下载暂停/恢复：保留 `.part` + Range 续传）与 `DownloadState.paused` |

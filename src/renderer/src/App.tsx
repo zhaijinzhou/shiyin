@@ -7,11 +7,13 @@ import { Sidebar } from './components/Sidebar'
 import { PlayerBar } from './components/PlayerBar'
 import { ToastHost } from './components/ToastHost'
 import { TranscriptHost } from './components/TranscriptHost'
+import { NoteHost } from './components/NoteHost'
 import { Icon } from './components/Icons'
 import { DiscoverView } from './views/DiscoverView'
 import { LibraryView } from './views/LibraryView'
 import { PodcastView } from './views/PodcastView'
 import { StarredView } from './views/StarredView'
+import { NotesView } from './views/NotesView'
 import { PlaylistsView } from './views/PlaylistsView'
 import { PlaylistView } from './views/PlaylistView'
 import { QueueView } from './views/QueueView'
@@ -61,6 +63,7 @@ function Shell(): JSX.Element {
       </div>
       <PlayerBar />
       <TranscriptHost />
+      <NoteHost />
       <ToastHost />
     </div>
   )
@@ -77,6 +80,8 @@ function ViewRouter(): JSX.Element {
       return <PodcastView podcastId={view.podcastId} />
     case 'starred':
       return <StarredView />
+    case 'notes':
+      return <NotesView />
     case 'playlists':
       return <PlaylistsView />
     case 'playlist':

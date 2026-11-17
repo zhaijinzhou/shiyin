@@ -35,6 +35,7 @@ export type IconName =
   | 'moon'
   | 'mini'
   | 'clock'
+  | 'note'
   | 'playlist'
   | 'wave'
 
@@ -194,6 +195,12 @@ const PATHS: Record<IconName, JSX.Element> = {
   moon: (
     <>
       <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+    </>
+  ),
+  note: (
+    <>
+      <path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" />
+      <path d="M15 3.5V8h4M9 12h6M9 16h6" />
     </>
   ),
   clock: (

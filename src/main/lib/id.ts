@@ -81,3 +81,8 @@ export function newFolderId(): string {
 export function newPlaylistId(): string {
   return `pl_${randomUUID().replace(/-/g, '').slice(0, 16)}`
 }
+
+/** 笔记 ID：note_<随机>（REQ-07-001）。 */
+export function newNoteId(): string {
+  return `note_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+}

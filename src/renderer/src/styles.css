@@ -1969,6 +1969,83 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
 }
 
 
+/* 笔记（REQ-07-001 / 07-006 / 07-007） -------------------------------- */
+
+.note-modal {
+  width: min(560px, calc(100vw - 56px));
+}
+
+.note-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 96px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-family: inherit;
+  line-height: 1.55;
+}
+
+.notes-current,
+.notes-group {
+  margin-bottom: 18px;
+}
+
+.note-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  margin-bottom: 6px;
+}
+
+.note-time {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+
+.note-time:hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.note-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-text {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.note-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.note-actions {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
 /* 下载计划（REQ-05-009） ------------------------------------------------ */
 
 .schedule-banner {

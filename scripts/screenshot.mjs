@@ -45,6 +45,7 @@ const views = [
   { view: 'discover', file: '20-search-suggest.png', search: '科技知道' },
   { view: 'settings', file: '21-settings-downloads.png', settingsSection: 'downloads' },
   { view: 'library', file: '22-library-capability.png', capability: 'chapters' },
+  { view: 'notes', file: '23-notes.png' },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first' }
 ]
 
