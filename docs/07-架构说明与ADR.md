@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-022 Podcasting 2.0 能力过滤：标志位读取而非重解析
+
+- **背景**：REQ-01-010 要求按「有章节 / 有转录 / 有 funding」过滤节目，且非法标签按不具备处理、不导致整页失败。
+- **备选**：A. 过滤时重新抓取/解析 feed 判断（网络与性能不可接受）；B. 读取 RSS 解析阶段已写入的 `podcasting2` 标志与单集字段（本方案）；C. 只按单集字段判断（会漏掉仅声明 funding 的节目）。
+- **决策**：B。`shared/library-filter.ts` 纯函数：`chapters`/`transcripts` = 节目级标记 OR 任一单集带对应 URL；`funding` = 节目级标记；非法/缺失字段按不具备处理。UI 过滤在渲染层对已加载快照计算，不发起额外网络请求。
+- **后果**：解析层需保证非法 `podcast:chapters`/`podcast:transcript`/`podcast:funding` 不抛错（已由 RSS 解析容错保证）；旧库缺失 `podcasting2` 时降级为不具备。
+- **验证**：`tests/library-filter.test.ts`（5 用例：节目级/单集级来源、跨节目不误计、四种过滤结果、字段缺失降级）。
+
 ### ADR-021 下载计划：纯函数求值 + 主进程电源状态 + pump 门禁
 
 - **背景**：REQ-05-009 要求「仅在指定时段/充电时下载」，且「系统电源状态不可读时按不满足条件处理并提示原因」。
@@ -391,6 +399,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.13 | 新增 ADR-022（Podcasting 2.0 能力过滤）与 `shared/library-filter` 模块 |
 | 2026-11-18 | v1.12 | 新增 ADR-021（下载计划：纯函数求值 + powerMonitor + pump 门禁）与 `main/download/schedule` 模块 |
 | 2026-11-18 | v1.11 | 新增 ADR-020（下载暂停/恢复：保留 `.part` + Range 续传）与 `DownloadState.paused` |
 | 2026-11-18 | v1.10 | 新增 ADR-019（CI 门禁：GitHub Actions + 本地镜像）与 `.github/workflows/ci.yml`、`scripts/ci.mjs` |

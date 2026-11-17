@@ -445,6 +445,13 @@ const zhCN: Dict = {
   'downloads.schedule.outside-window': '当前不在下载计划时段，任务将在进入时段后自动开始。',
   'downloads.schedule.on-battery': '下载计划要求接通电源，当前为电池供电，任务等待中。',
   'downloads.schedule.power-unknown': '无法读取电源状态，按下载计划要求暂不开始下载。',
+  'library.capability': '能力过滤',
+  'library.capability.all': '全部节目',
+  'library.capability.chapters': '有章节',
+  'library.capability.transcripts': '有字幕',
+  'library.capability.funding': '有赞助',
+  'library.capabilityEmpty': '没有具备该 Podcasting 2.0 能力的节目。',
+  'library.capabilityClear': '清除过滤',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -887,6 +894,13 @@ const enUS: Dict = {
   'downloads.schedule.outside-window': 'Outside the download window; queued tasks will start automatically when the window opens.',
   'downloads.schedule.on-battery': 'Download schedule requires AC power; on battery, tasks are waiting.',
   'downloads.schedule.power-unknown': 'Power state is unavailable, so downloads wait per the schedule.',
+  'library.capability': 'Capabilities',
+  'library.capability.all': 'All shows',
+  'library.capability.chapters': 'Has chapters',
+  'library.capability.transcripts': 'Has transcripts',
+  'library.capability.funding': 'Has funding',
+  'library.capabilityEmpty': 'No shows have this Podcasting 2.0 capability.',
+  'library.capabilityClear': 'Clear filter',
   'starred.orphan': 'Show unsubscribed'
 }
 

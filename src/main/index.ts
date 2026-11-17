@@ -433,6 +433,7 @@ function createWindow(): void {
   if (process.env.SHIYIN_SCREENSHOT_TRACES === '1') query.traces = '1'
   if (process.env.SHIYIN_SCREENSHOT_SEARCH) query.search = process.env.SHIYIN_SCREENSHOT_SEARCH
   if (process.env.SHIYIN_SCREENSHOT_SECTION) query.section = process.env.SHIYIN_SCREENSHOT_SECTION
+  if (process.env.SHIYIN_SCREENSHOT_CAPABILITY) query.capability = process.env.SHIYIN_SCREENSHOT_CAPABILITY
   if (!app.isPackaged && devUrl) {
     const search = new URLSearchParams(query).toString()
     void mainWindow.loadURL(search ? `${devUrl}?${search}` : devUrl)

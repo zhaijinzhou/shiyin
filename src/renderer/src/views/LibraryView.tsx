@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Episode, Folder, Podcast, SortMode } from '@shared/contracts'
+import { CAPABILITY_FILTERS, filterPodcastsByCapability, type CapabilityFilter } from '@shared/library-filter'
 import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -24,6 +25,7 @@ export function LibraryView(): JSX.Element {
   const snapshot = app.snapshot
   const [refreshing, setRefreshing] = useState(false)
   const [tagFilter, setTagFilter] = useState<string>('')
+  const [capability, setCapability] = useState<CapabilityFilter>('all')
   const [folderDialog, setFolderDialog] = useState<
     | { mode: 'create'; parentId: string | null; name: string }
     | { mode: 'rename'; folderId: string; name: string }
@@ -62,11 +64,19 @@ export function LibraryView(): JSX.Element {
     return [...set].sort((a, b) => a.localeCompare(b, 'zh-CN'))
   }, [snapshot?.podcasts])
 
-  const visiblePodcasts = useMemo(
-    () => (tagFilter ? podcastsSorted.filter((podcast) => podcast.tags.includes(tagFilter)) : podcastsSorted),
-    [podcastsSorted, tagFilter]
-  )
+  const visiblePodcasts = useMemo(() => {
+    const byTag = tagFilter ? podcastsSorted.filter((podcast) => podcast.tags.includes(tagFilter)) : podcastsSorted
+    return filterPodcastsByCapability(byTag, episodes, capability)
+  }, [podcastsSorted, tagFilter, capability, episodes])
 
+
+  // 深链：?capability=chapters|transcripts|funding（截图/调试用）
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('capability')
+    if (param && (CAPABILITY_FILTERS as string[]).includes(param)) {
+      setCapability(param as CapabilityFilter)
+    }
+  }, [])
 
   const refreshAll = async (): Promise<void> => {
     setRefreshing(true)
@@ -121,6 +131,16 @@ export function LibraryView(): JSX.Element {
           </p>
         </div>
         <div className="header-actions">
+          <label className="select-wrap" title={t('library.capability')}>
+            <span className="select-label">{t('library.capability')}</span>
+            <select value={capability} onChange={(event) => setCapability(event.target.value as CapabilityFilter)}>
+              {CAPABILITY_FILTERS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`library.capability.${value}`)}
+                </option>
+              ))}
+            </select>
+          </label>
           {allTags.length > 0 ? (
             <label className="select-wrap" title={t('library.allTags')}>
               <span className="select-label">{t('podcast.tags')}</span>
@@ -170,6 +190,14 @@ export function LibraryView(): JSX.Element {
           <p>{t('library.empty')}</p>
           <button className="primary-button" onClick={() => app.navigate({ name: 'discover' })}>
             {t('library.emptyCta')}
+          </button>
+        </div>
+      ) : capability !== 'all' && visiblePodcasts.length === 0 ? (
+        <div className="empty-state">
+          <Icon name="discover" size={40} />
+          <p>{t('library.capabilityEmpty')}</p>
+          <button className="ghost-button small" onClick={() => setCapability('all')}>
+            {t('library.capabilityClear')}
           </button>
         </div>
       ) : tagFilter ? (
