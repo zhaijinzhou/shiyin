@@ -42,6 +42,7 @@ const views = [
   { view: 'playlist', file: '13-manual-playlist.png', playlistId: 'manual-first' },
   { view: 'downloads', file: '14-downloads.png' },
   { view: 'settings', file: '19-traces.png', traces: true },
+  { view: 'discover', file: '20-search-suggest.png', search: '科技知道' },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first' }
 ]
 
@@ -69,7 +70,8 @@ const runOnce = (view, output, extra = {}) =>
         ...(extra.librarySort ? { SHIYIN_LIBRARY_SORT: extra.librarySort } : {}),
         ...(extra.playlistId ? { SHIYIN_SCREENSHOT_PLAYLIST: extra.playlistId } : {}),
         ...(extra.transcript ? { SHIYIN_SCREENSHOT_TRANSCRIPT: extra.transcript, SHIYIN_SEED_TRANSCRIPT: '1' } : {}),
-        ...(extra.traces ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SCREENSHOT_TRACES: '1' } : {})
+        ...(extra.traces ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SCREENSHOT_TRACES: '1' } : {}),
+        ...(extra.search ? { SHIYIN_SCREENSHOT_SEARCH: extra.search } : {})
       },
       stdio: 'inherit',
       windowsHide: false
@@ -90,7 +92,8 @@ for (const item of views) {
     librarySort: item.librarySort,
     playlistId: item.playlistId,
     transcript: item.transcript,
-    traces: item.traces
+    traces: item.traces,
+    search: item.search
   })
 }
 process.stdout.write('[screenshot] 完成\n')

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CatalogPodcast, CatalogSearchResult, FeedPreview } from '@shared/contracts'
 import { PODCAST_GENRES } from '@shared/genres'
+import { suggestSearch } from '@shared/search-suggest'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api, errorText } from '../lib/api'
+import { clearRecentSearches, loadRecentSearches, pushRecentSearch, saveRecentSearches } from '../lib/search-history'
 import { CoverImage } from '../components/CoverImage'
 import { CatalogCard } from '../components/PodcastCards'
 import { Icon } from '../components/Icons'
@@ -22,9 +24,20 @@ export function DiscoverView(): JSX.Element {
   const [preview, setPreview] = useState<{ feed: FeedPreview; catalog: CatalogPodcast | null } | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [featured, setFeatured] = useState<CatalogPodcast[]>([])
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches())
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(-1)
   const requestIdRef = useRef(0)
 
   const subscribedFeeds = new Set((app.snapshot?.podcasts ?? []).map((podcast) => podcast.feedUrl))
+
+  // 深链：?search=关键词 预填并展开联想（截图/调试用）
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('search')
+    if (!param) return
+    setTerm(param)
+    setShowSuggestions(true)
+  }, [])
 
   /** 首屏「热门推荐」：静默拉取，失败就退化为纯分类入口（离线可用）。 */
   useEffect(() => {
@@ -49,10 +62,35 @@ export function DiscoverView(): JSX.Element {
     return trimmed
   }
 
+  const libraryTitles = useMemo(
+    () => (app.snapshot?.podcasts ?? []).map((podcast) => podcast.title),
+    [app.snapshot?.podcasts]
+  )
+
+  /** 联想完全本地计算，不发起网络请求（REQ-01-009）。 */
+  const suggestions = useMemo(
+    () =>
+      showSuggestions
+        ? suggestSearch({ input: term, recentSearches, libraryTitles, limit: 8 })
+        : { items: [], correction: null },
+    [showSuggestions, term, recentSearches, libraryTitles]
+  )
+
+  const rememberSearch = useCallback((query: string) => {
+    setRecentSearches((current) => {
+      const next = pushRecentSearch(current, query)
+      saveRecentSearches(next)
+      return next
+    })
+  }, [])
+
   const runSearch = useCallback(
     async (value: string) => {
       const query = value.trim()
       if (!query) return
+      rememberSearch(query)
+      setShowSuggestions(false)
+      setActiveIndex(-1)
       const requestId = requestIdRef.current + 1
       requestIdRef.current = requestId
       setLoading(true)
@@ -69,7 +107,7 @@ export function DiscoverView(): JSX.Element {
         if (requestIdRef.current === requestId) setLoading(false)
       }
     },
-    [app]
+    [app, rememberSearch]
   )
 
   const browseGenre = useCallback(
@@ -117,6 +155,8 @@ export function DiscoverView(): JSX.Element {
   const submit = useCallback(() => {
     const input = normalizeInput(term)
     if (!input) return
+    setShowSuggestions(false)
+    setActiveIndex(-1)
     if (/^https?:\/\//i.test(input)) void handlePasteFlow(input)
     else void runSearch(input)
   }, [handlePasteFlow, runSearch, term])
@@ -181,15 +221,77 @@ export function DiscoverView(): JSX.Element {
             type="search"
             value={term}
             placeholder={t('discover.placeholder')}
-            onChange={(event) => setTerm(event.target.value)}
+            onChange={(event) => {
+              setTerm(event.target.value)
+              setShowSuggestions(true)
+              setActiveIndex(-1)
+            }}
+            onFocus={() => setShowSuggestions(true)}
+            onBlur={() => window.setTimeout(() => setShowSuggestions(false), 120)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') submit()
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                if (suggestions.items.length > 0) {
+                  setShowSuggestions(true)
+                  setActiveIndex((current) => (current + 1) % suggestions.items.length)
+                }
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                if (suggestions.items.length > 0) {
+                  setActiveIndex((current) => (current <= 0 ? suggestions.items.length - 1 : current - 1))
+                }
+              } else if (event.key === 'Escape') {
+                setShowSuggestions(false)
+                setActiveIndex(-1)
+              } else if (event.key === 'Enter') {
+                if (activeIndex >= 0 && suggestions.items[activeIndex]) {
+                  const picked = suggestions.items[activeIndex]
+                  setTerm(picked.query)
+                  setShowSuggestions(false)
+                  void runSearch(picked.query)
+                } else {
+                  submit()
+                }
+              }
             }}
             spellCheck={false}
           />
           <button className="primary-button small" onClick={submit} disabled={loading || !term.trim()}>
             {t('common.search')}
           </button>
+          {showSuggestions && suggestions.items.length > 0 ? (
+            <div className="search-suggest" role="listbox">
+              {suggestions.items.map((item, index) => (
+                <button
+                  key={`${item.kind}-${item.query}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  className={`suggest-item ${index === activeIndex ? "active" : ""}`}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    setTerm(item.query)
+                    setShowSuggestions(false)
+                    void runSearch(item.query)
+                  }}
+                >
+                  <span className="suggest-kind">{t(`discover.suggest.${item.kind}`)}</span>
+                  <span className="suggest-query">{item.label}</span>
+                </button>
+              ))}
+              {recentSearches.length > 0 ? (
+                <button
+                  className="suggest-clear"
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    clearRecentSearches()
+                    setRecentSearches([])
+                  }}
+                >
+                  {t('discover.suggest.clear')}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </header>
 
@@ -249,6 +351,18 @@ export function DiscoverView(): JSX.Element {
             <div className="state-panel">
               <Icon name="search" size={28} />
               <span>{t('discover.noResults')}</span>
+              {suggestions.correction ? (
+                <button
+                  className="ghost-button small"
+                  onClick={() => {
+                    const corrected = suggestions.correction as string
+                    setTerm(corrected)
+                    void runSearch(corrected)
+                  }}
+                >
+                  {t('discover.didYouMean')}：<strong>{suggestions.correction}</strong>
+                </button>
+              ) : null}
             </div>
           ) : (
             <div className="catalog-grid">

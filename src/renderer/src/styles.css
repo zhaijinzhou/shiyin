@@ -1968,6 +1968,76 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   white-space: nowrap;
 }
 
+
+/* 搜索联想（REQ-01-009） ------------------------------------------------ */
+
+.search-bar {
+  position: relative;
+}
+
+.search-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.suggest-item:hover,
+.suggest-item.active {
+  background: var(--hover);
+}
+
+.suggest-kind {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.suggest-query {
+  flex: 1;
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggest-clear {
+  margin-top: 4px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-align: left;
+  border-radius: 8px;
+}
+
+.suggest-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
 /* 筛选 tabs ------------------------------------------------------------ */
 
 .filter-tabs {

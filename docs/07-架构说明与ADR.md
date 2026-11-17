@@ -86,6 +86,7 @@ graph TB
 | feed | `src/main/feed/{discover,rss,mapper,service,opml}.ts` | feed 地址发现、RSS/Atom 解析、领域映射、订阅/刷新/OPML | UI 文案 |
 | 下载 | `src/main/download/downloader.ts` | 并发队列、`.part` 落盘、Range 续传、路径校验 | 下载调度策略（v0.2） |
 | 下载保留 | `src/main/download/retention.ts` | 纯函数策略：保留最近 N 集、总空间上限、保护正在播放 | 实际删文件（由 DownloadManager 执行） |
+| 搜索联想 | `src/shared/search-suggest.ts`、`renderer/lib/search-history` | 本地库/近期搜索/分类词联想 + 编辑距离纠错（纯函数）；不发起网络请求 | 目录 API 本身的拼写容错（iTunes 不支持） |
 | 痕迹清理 | `src/main/traces.ts`、`src/main/download/manifest.ts` | 扫描 5 类痕迹与占用；下载清单只登记本应用创建的文件，孤儿文件按清单安全清理 | 用户下载目录中的非应用文件（不扫描不删除） |
 | 本地导入 | `src/main/local-import.ts` | 多选音频 → 复制到 `<downloadDir>/Imported/` → 固定「本地导入」节目的单集（`isLocalImport`）；启动检测文件缺失 | 在线订阅源（不复制） |
 | 字幕 | `src/shared/transcript.ts`、`src/main/transcript-service.ts` | VTT/SRT/JSON 解析与格式化（纯函数）、抓取发布者字幕、本地导入缓存、导出 | 语音转写（实验批，未实现） |
@@ -245,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-018 搜索联想：本地计算 + 显式提交
+
+- **背景**：REQ-01-009 要求「拼写错误仍能命中」并给出输入联想，且「联想请求失败不得阻塞手动提交搜索」。
+- **备选**：A. 每次按键请求目录/第三方 suggestions API（网络依赖、可能阻塞、限流）；B. 完全本地联想 + 编辑距离纠错（本方案）；C. 不做联想。
+- **决策**：B。联想数据 = 近期搜索（localStorage，10 条）+ 本地库节目名 + 内置分类词；按「前缀 → 包含 → 编辑距离」优先级去重排序；编辑距离阈值随词长放宽（≤2 字不纠错、3–4 字 1、5–8 字 2、更长 3）；联想在渲染进程同步计算，搜索仍只在用户提交时发起。目录搜索结果为零时，若本地有纠错候选则展示「你是不是想搜」。
+- **后果**：目录侧的拼写容错受限于 iTunes API（只覆盖本地库/分类词能纠正的词），已在 KI-030 记录；近期搜索只存本机、可清空。
+- **验证**：`tests/search-suggest.test.ts`（12 用例：编辑距离/阈值、缺字母/多字母/错字母纠错、前缀优先、空输入、去重限量、大小写、历史持久化）。
+
 ### ADR-017 痕迹清理：分类扫描 + 下载清单防误删
 
 - **背景**：REQ-12-004 要求清理播放历史、缓存、临时文件与取消订阅残留，且不能误删用户文件、失败要报告。下载目录可由用户改成任意路径，直接扫描「不在库中的文件」并删除是危险的。
@@ -358,6 +367,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.9 | 新增 ADR-018（搜索联想：本地计算 + 显式提交）与 `shared/search-suggest`、`renderer/lib/search-history` 模块 |
 | 2026-11-18 | v1.8 | 新增 ADR-017（痕迹清理：分类扫描 + 下载清单防误删）与 `main/traces`、`download/manifest` 模块 |
 | 2026-11-18 | v1.7 | 新增 ADR-016（本地音频导入）与 `main/local-import` 模块；补渲染进程崩溃恢复（REQ-15-006）实现说明 |
 | 2026-11-18 | v1.6 | 新增 ADR-015（字幕/逐字稿：统一 Cue 模型 + 独立缓存目录）与字幕服务模块；补 E2E 测试钩子说明 |

@@ -428,6 +428,12 @@ const zhCN: Dict = {
   'traces.done': '已清理 {n} 项（约 {size}）',
   'traces.failed': '{n} 项清理失败',
   'traces.selectedSize': '选中项合计约 {size}',
+  'discover.suggest.recent': '近期搜索',
+  'discover.suggest.library': '库内节目',
+  'discover.suggest.category': '分类',
+  'discover.suggest.correction': '拼写建议',
+  'discover.suggest.clear': '清空搜索历史',
+  'discover.didYouMean': '你是不是想搜',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -853,6 +859,12 @@ const enUS: Dict = {
   'traces.done': 'Cleared {n} items (~{size})',
   'traces.failed': '{n} items failed to clear',
   'traces.selectedSize': 'Selected: ~{size}',
+  'discover.suggest.recent': 'Recent searches',
+  'discover.suggest.library': 'In your library',
+  'discover.suggest.category': 'Categories',
+  'discover.suggest.correction': 'Spelling suggestion',
+  'discover.suggest.clear': 'Clear search history',
+  'discover.didYouMean': 'Did you mean',
   'starred.orphan': 'Show unsubscribed'
 }
 
