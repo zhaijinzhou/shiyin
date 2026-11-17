@@ -72,7 +72,8 @@ pnpm run check    # 类型检查 + 测试 + 构建（提交前必须全绿）
 pnpm build        # 产出 out/
 pnpm start        # 预览构建产物
 pnpm test         # 仅跑测试（93 个用例）
-pnpm screenshot   # 用隔离数据目录启动并截取 4 个视图
+pnpm screenshot   # 用隔离数据目录启动并截取 6 个界面状态
+pnpm perf         # 实测冷启动耗时（3 次采样取中位数）
 ```
 
 演示数据：设置 `SHIYIN_SEED=1` 后启动，会在空库时注入 6 个示例节目（仅开发用途）。

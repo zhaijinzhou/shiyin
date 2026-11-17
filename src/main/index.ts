@@ -20,6 +20,8 @@ import { LibraryStore } from './store/library-store'
 const SCREENSHOT_PATH = process.env.SHIYIN_SCREENSHOT
 const SCREENSHOT_DELAY = Number(process.env.SHIYIN_SCREENSHOT_DELAY ?? '3200')
 const CUSTOM_SCHEME = 'shiyin-media'
+/** 从主进程脚本加载开始计时，用于「冷启动到窗口可交互」的实测（GAP-005）。 */
+const processStartedAt = Date.now()
 
 if (process.env.SHIYIN_USER_DATA) {
   app.setPath('userData', process.env.SHIYIN_USER_DATA)
@@ -278,6 +280,8 @@ function createWindow(): void {
 
   mainWindow.on('ready-to-show', () => {
     if (mainWindow) mainWindow.show()
+    const elapsed = Date.now() - processStartedAt
+    console.log(`[perf] window-ready ${elapsed}ms`)
   })
 
   mainWindow.on('close', (event) => {

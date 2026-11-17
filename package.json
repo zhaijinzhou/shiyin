@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "pnpm run typecheck && pnpm run test && pnpm run build",
-    "screenshot": "node scripts/screenshot.mjs"
+    "screenshot": "node scripts/screenshot.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
