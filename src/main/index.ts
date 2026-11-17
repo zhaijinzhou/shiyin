@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, nativeImage, net, powerMonitor, protocol, session, shell } from 'electron'
+import { BrowserWindow, Menu, Notification, Tray, app, globalShortcut, nativeImage, net, powerMonitor, protocol, screen, session, shell } from 'electron'
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,6 +15,7 @@ import { NoteSyncService } from './notes/sync'
 import { AsrManager } from './transcribe/manager'
 import { SearchService } from './search-service'
 import { SpeedLimiter } from './download/speed-limit'
+import { WindowStateStore, resolveRestoredBounds } from './window-state'
 import { AsrModelDownloader } from './transcribe/model-download'
 import { SherpaStreamingRecognizer, SherpaStreamingVad, getAsrStatus, resolveAsrModelPaths } from './transcribe/sherpa'
 import { TranscriptionSession } from './transcribe/streaming'
@@ -68,6 +69,8 @@ let noteSync: NoteSyncService
 let asrManager: AsrManager
 let asrModelDownloader: AsrModelDownloader
 let searchService: SearchService
+let windowStateStore: WindowStateStore
+let windowSaveTimer: ReturnType<typeof setTimeout> | null = null
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -213,6 +216,7 @@ async function bootstrap(): Promise<void> {
   noteSync = new NoteSyncService()
   const asrUserData = userData
   const asrStatus = (): ReturnType<typeof getAsrStatus> => getAsrStatus({ userData: asrUserData })
+  windowStateStore = new WindowStateStore(join(userData, 'window-state.json'))
   searchService = new SearchService({ store, transcriptCacheDir: transcripts.cacheDir })
   const downloadSpeedLimiter = new SpeedLimiter({
     bytesPerSecond: store.getSettings().downloadSpeedLimitKbps * 1024
@@ -465,9 +469,15 @@ function registerCustomProtocol(): void {
 /* ------------------------------------------------------------------ */
 
 function createWindow(): void {
+  // 窗口位置/大小记忆（REQ-11-007）：多显示器下校验可见性，否则回退主屏居中
+  const savedMain = windowStateStore.read().main
+  const workAreas = (screen?.getAllDisplays?.() ?? []).map((display) => display.workArea)
+  const restored = resolveRestoredBounds(savedMain, workAreas)
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 860,
+    x: restored.x,
+    y: restored.y,
+    width: restored.width,
+    height: restored.height,
     minWidth: 1024,
     minHeight: 680,
     show: false,
@@ -485,11 +495,29 @@ function createWindow(): void {
     }
   })
 
+  const saveWindowState = (): void => {
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized()) return
+    if (windowSaveTimer) clearTimeout(windowSaveTimer)
+    windowSaveTimer = null
+    windowStateStore.saveMain(mainWindow.getNormalBounds(), mainWindow.isMaximized())
+  }
+  const scheduleWindowStateSave = (): void => {
+    if (windowSaveTimer) clearTimeout(windowSaveTimer)
+    windowSaveTimer = setTimeout(saveWindowState, 400)
+  }
+
   mainWindow.on('ready-to-show', () => {
-    if (mainWindow) mainWindow.show()
+    if (!mainWindow) return
+    if (savedMain?.maximized) mainWindow.maximize()
+    mainWindow.show()
     const elapsed = Date.now() - processStartedAt
     console.log(`[perf] window-ready ${elapsed}ms`)
   })
+  mainWindow.on('resize', scheduleWindowStateSave)
+  mainWindow.on('move', scheduleWindowStateSave)
+  mainWindow.on('maximize', scheduleWindowStateSave)
+  mainWindow.on('unmaximize', scheduleWindowStateSave)
+  mainWindow.on('close', saveWindowState)
 
   mainWindow.on('close', (event) => {
     if (quitting) return
@@ -501,11 +529,24 @@ function createWindow(): void {
 
   mainWindow.on('closed', () => {
     mainWindow = null
+    if (windowSaveTimer) clearTimeout(windowSaveTimer)
+    windowSaveTimer = null
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
+  })
+
+  // 显示器拔插/分辨率变化：窗口若已不可见，移回主屏居中（REQ-11-007）
+  screen?.on?.('display-removed', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    const areas = (screen.getAllDisplays?.() ?? []).map((display) => display.workArea)
+    const current = mainWindow.getBounds()
+    const restoredNow = resolveRestoredBounds(current, areas)
+    if (restoredNow.x !== current.x || restoredNow.y !== current.y || restoredNow.width !== current.width || restoredNow.height !== current.height) {
+      mainWindow.setBounds(restoredNow)
+    }
   })
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']

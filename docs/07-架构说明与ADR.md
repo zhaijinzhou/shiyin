@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-052 窗口位置记忆：独立 JSON + 可见性校验，高 DPI 交给 Chromium
+
+- **背景**：REQ-11-007 要求高 DPI 与多显示器适配；多显示器下窗口坐标可为负，显示器可能在两次启动之间变化。
+- **决策**：主窗口 bounds（x/y/width/height/maximized）保存到独立 `<userData>/window-state.json`（不进 library.json，避免 schema 迁移）；`shared/window-state.ts` 纯函数负责最小尺寸/工作区钳制与 35% 可见性判定；启动时仅在可见时恢复，否则主屏居中；`display-removed` 事件触发可见性兜底。**高 DPI 缩放由 Chromium 按 devicePixelRatio 自动处理**（CSS 使用相对单位），本项目只处理逻辑坐标（DIP），不在业务层做缩放换算。
+- **后果**：窗口位置不是关键数据，写入失败静默；截图/E2E 使用临时 userData 且默认尺寸，不受历史状态影响；迷你播放器仍固定在右下角（其位置记忆未纳入本轮）。
+- **验证**：`tests/window-state.test.ts`（6 用例：主屏居中、可见恢复、屏幕外回退、35% 阈值、非法/过小回退、小屏钳制）；真实启动后 `<userData>/window-state.json` 已写入 bounds（截图运行验证）；**真实多显示器/150% 缩放 GUI 未实测**（记录于 docs/12）。
+
 ### ADR-051 按嘉宾/人名搜节目：目录单集索引聚合，不依赖嘉宾字段
 
 - **背景**：REQ-01-006 要求按嘉宾/人名搜索节目；Apple Podcasts 目录结果没有「嘉宾」字段，仅有作者（artistName）。
@@ -626,6 +633,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.43 | 新增 ADR-052（窗口位置记忆：独立 JSON + 可见性校验，高 DPI 交给 Chromium）与 `shared/window-state` |
 | 2026-11-18 | v1.42 | 新增 ADR-051（按嘉宾/人名搜节目：目录单集索引聚合）与 `shared/catalog-people` |
 | 2026-11-18 | v1.41 | 新增 ADR-050（音频片段导出：渲染层切片 + WAV 编码，仅本地音频）与 `shared/wav` |
 | 2026-11-18 | v1.40 | 新增 ADR-049（下载限速：全局令牌桶，所有并发任务共享）与 `main/download/speed-limit` |
