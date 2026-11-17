@@ -7,6 +7,10 @@ copyright: Copyright © 2026 ShiYin Project
 directories:
   output: release
   buildResources: resources
+# 直接复用 pnpm install 后 electron 包已解压的运行时，避免 electron-builder
+# 再从缓存解压/下载 Electron（本机曾遇到缓存解压卡死；CI 亦更快）。
+# 前置：`pnpm install` 已执行（node_modules/electron/dist 存在）。
+electronDist: node_modules/electron/dist
 files:
   - out/**/*
   - package.json

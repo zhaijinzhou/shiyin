@@ -1,6 +1,6 @@
 /**
  * 发布制品校验（G8）：列出 release/ 下的安装包并输出大小 + SHA256，
- * 供发布说明与交付清单引用。
+ * 供发布说明与交付清单引用。版本号从 package.json 读取。
  *
  * 用法：pnpm verify:dist
  * 前置：pnpm dist
@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const releaseDir = join(root, 'release')
-const expected = ['ShiYin-0.1.0-setup.exe', 'ShiYin-0.1.0-portable.exe']
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const version = pkg.version
+const expected = [`ShiYin-${version}-setup.exe`, `ShiYin-${version}-portable.exe`]
 const warn = []
 
 if (!existsSync(releaseDir)) {
@@ -45,4 +47,4 @@ if (warn.length > 0) {
   for (const message of warn) console.error(`[verify] WARN ${message}`)
   process.exit(1)
 }
-process.stdout.write('[verify] OK：安装包、便携版与解包产物齐全\n')
+process.stdout.write(`[verify] OK：v${version} 安装包、便携版与解包产物齐全\n`)
