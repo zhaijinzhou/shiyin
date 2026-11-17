@@ -40,6 +40,8 @@ export function TestBridge(): null {
         if (player.status.playing) player.toggle()
       },
       reloadSnapshot: () => api.getSnapshot(),
+      /** E2E：临时修改设置（如均衡器预设），用于验证播放不中断。 */
+      setSettings: (patch: Record<string, unknown>) => api.settings.update(patch as never),
       /** 可访问性审计使用：按视图名导航（与深链 ?view= 等价，仅供 ?test=1 测试环境）。 */
       navigate: (view: string): boolean => {
         const plain = ['discover', 'library', 'starred', 'notes', 'playlists', 'queue', 'history', 'stats', 'downloads', 'settings']

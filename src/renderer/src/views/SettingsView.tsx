@@ -171,6 +171,42 @@ export function SettingsView(): JSX.Element {
                 ))}
               </select>
             </Row>
+            <Row label={t('settings.eqPreset')} hint={t('settings.eqPresetHint')}>
+              <select
+                aria-label={t('settings.eqPreset')}
+                value={settings.eqPreset}
+                onChange={(event) => void update({ eqPreset: event.target.value as never })}
+              >
+                {(['flat', 'voice', 'night', 'podcast', 'custom'] as const).map((preset) => (
+                  <option key={preset} value={preset}>{t(`settings.eqPreset.${preset}`)}</option>
+                ))}
+              </select>
+            </Row>
+            {settings.eqPreset === 'custom' ? (
+              <Row label={t('settings.eqBands')} hint={t('settings.eqBandsHint')} stacked>
+                <div className="eq-bands">
+                  {['60Hz', '230Hz', '910Hz', '3.6kHz', '14kHz'].map((label, index) => (
+                    <label key={label} className="eq-band">
+                      <span>{label}</span>
+                      <input
+                        type="range"
+                        min={-12}
+                        max={12}
+                        step={1}
+                        aria-label={`${label} ${t('settings.eqBandGain')}`}
+                        value={settings.eqBands[index] ?? 0}
+                        onChange={(event) => {
+                          const bands = [...(settings.eqBands ?? [0, 0, 0, 0, 0])]
+                          bands[index] = Number(event.target.value)
+                          void update({ eqBands: bands })
+                        }}
+                      />
+                      <span className="muted small">{settings.eqBands[index] ?? 0} dB</span>
+                    </label>
+                  ))}
+                </div>
+              </Row>
+            ) : null}
             <Row label={t('settings.crossfade')} hint={t('settings.crossfadeHint')}>
               <select
                 aria-label={t('settings.crossfade')}

@@ -579,6 +579,16 @@ const zhCN: Dict = {
   'settings.crossfade': '淡入淡出',
   'settings.crossfadeHint': '暂停/切集时音量渐变，避免突兀断音；0=关闭（不做重叠交叉渐变）',
   'settings.crossfadeOff': '关闭',
+  'settings.eqPreset': '均衡器',
+  'settings.eqPresetHint': '仅对本地/已下载音频生效；远程流直连输出会自动忽略（下载后可启用）',
+  'settings.eqPreset.flat': '平直',
+  'settings.eqPreset.voice': '人声增强',
+  'settings.eqPreset.night': '夜间',
+  'settings.eqPreset.podcast': '播客',
+  'settings.eqPreset.custom': '自定义',
+  'settings.eqBands': '自定义频段',
+  'settings.eqBandsHint': '5 段增益（-12 ~ +12 dB），仅本地音频生效',
+  'settings.eqBandGain': '增益',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1155,6 +1165,16 @@ const enUS: Dict = {
   'settings.crossfade': 'Fade in/out',
   'settings.crossfadeHint': 'Ramp volume on pause/track switch to avoid abrupt cuts; 0 = off (no overlapping crossfade)',
   'settings.crossfadeOff': 'Off',
+  'settings.eqPreset': 'Equalizer',
+  'settings.eqPresetHint': 'Applies to downloaded/local audio only; remote streams bypass it',
+  'settings.eqPreset.flat': 'Flat',
+  'settings.eqPreset.voice': 'Voice boost',
+  'settings.eqPreset.night': 'Night',
+  'settings.eqPreset.podcast': 'Podcast',
+  'settings.eqPreset.custom': 'Custom',
+  'settings.eqBands': 'Custom bands',
+  'settings.eqBandsHint': '5-band gain (-12 to +12 dB), local audio only',
+  'settings.eqBandGain': 'gain',
   'starred.orphan': 'Show unsubscribed'
 }
 

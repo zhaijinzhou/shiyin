@@ -13,6 +13,9 @@
 
 export type ThemeMode = 'system' | 'light' | 'dark' | 'oled'
 export type Locale = 'zh-CN' | 'en-US'
+
+/** 均衡器预设（REQ-04-002）。 */
+export type EqPresetId = 'flat' | 'voice' | 'night' | 'podcast' | 'custom'
 export type Density = 'comfortable' | 'compact'
 export type SortMode = 'manual' | 'recent' | 'unplayed'
 export type DownloadState = 'none' | 'queued' | 'downloading' | 'paused' | 'done' | 'error'
@@ -265,6 +268,10 @@ export interface Settings {
   autoContinueNext: boolean
   /** 播放暂停/切集时的音量淡入淡出时长（秒，0=关闭；REQ-04-004）。 */
   crossfadeSec: number
+  /** 均衡器预设（REQ-04-002，仅本地/已下载音频生效）。 */
+  eqPreset: EqPresetId
+  /** 自定义 5 段增益 dB（preset=custom 时生效）。 */
+  eqBands: number[]
   /** 全局默认刷新间隔（分钟），0 = 不自动刷新。 */
   refreshIntervalMin: number
   notifications: boolean

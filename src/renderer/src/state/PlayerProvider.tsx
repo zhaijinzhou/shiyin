@@ -14,6 +14,7 @@ import { audioSrcFor } from '@shared/media'
 import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/media-session'
 import { findAutoContinueEpisode } from '@shared/auto-continue'
 import { buildFadePlan, clampVolume } from '@shared/fade'
+import { EQ_FREQUENCIES, resolveEqBands } from '@shared/equalizer'
 import { translate } from '@shared/i18n'
 import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
 import { api } from '../lib/api'
@@ -110,6 +111,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const processedAudioRef = useRef<HTMLAudioElement | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
   const audioGraphGainRef = useRef<GainNode | null>(null)
+  const eqFiltersRef = useRef<BiquadFilterNode[]>([])
   const attachAudioRef = useRef<(audio: HTMLAudioElement) => void>(() => {})
   const audioCleanupsRef = useRef<Array<() => void>>([])
   const statusRef = useRef(status)
@@ -193,6 +195,32 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     return audio
   }, [])
 
+  /** 应用当前均衡器设置（仅本地音频图存在时有效）。 */
+  const applyEqualizer = useCallback((): void => {
+    const filters = eqFiltersRef.current
+    const context = audioContextRef.current
+    if (filters.length === 0 || !context) return
+    const resolved = resolveEqBands({
+      preset: settingsRef.current.eqPreset,
+      customBands: settingsRef.current.eqBands
+    })
+    const now = context.currentTime
+    filters.forEach((filter, index) => {
+      const target = resolved.bands[index] ?? 0
+      try {
+        filter.gain.setTargetAtTime(target, now, 0.02)
+      } catch {
+        filter.gain.value = target
+      }
+    })
+    if (resolved.fallback) console.warn('[player] 均衡器配置非法，已回退平直')
+  }, [])
+
+  // 设置变化时实时应用（不重载音频、不重置进度）
+  useEffect(() => {
+    applyEqualizer()
+  }, [applyEqualizer, settings.eqPreset, settings.eqBands])
+
   /** 远程/默认元素：直连输出，不建 Web Audio 图。 */
   const ensurePlainAudio = useCallback((): HTMLAudioElement => {
     if (plainAudioRef.current) return plainAudioRef.current
@@ -212,10 +240,23 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const context = new AudioContext()
       const source = context.createMediaElementSource(audio)
       const gain = context.createGain()
-      source.connect(gain)
+      // 5 段 peaking 均衡器（REQ-04-002）
+      const filters = EQ_FREQUENCIES.map((frequency) => {
+        const filter = context.createBiquadFilter()
+        filter.type = 'peaking'
+        filter.frequency.value = frequency
+        filter.Q.value = 1
+        filter.gain.value = 0
+        return filter
+      })
+      source.connect(filters[0])
+      for (let index = 0; index < filters.length - 1; index += 1) filters[index].connect(filters[index + 1])
+      filters[filters.length - 1].connect(gain)
       gain.connect(context.destination)
       audioContextRef.current = context
       audioGraphGainRef.current = gain
+      eqFiltersRef.current = filters
+      applyEqualizer()
     } catch (error) {
       console.error('[player] 本地音频 Web Audio 图创建失败，降级直连', error)
       audioContextRef.current = null

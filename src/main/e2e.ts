@@ -91,6 +91,20 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     if (!sourceInfo.audioGraph) return fail('本地音频未接入 Web Audio 图')
     if (!(duration > 15 && duration < 25)) return fail('本地音频时长异常（应为 20s，实际 ' + duration + 's）')
     log('local audio graph ok')
+
+    // 均衡器预设切换（REQ-04-002）：播放不中断、进度不重置
+    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ eqPreset: 'voice' })", true)
+    await sleep(500)
+    const afterEq = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
+      playing: boolean
+      position: number
+      sourceKind: string | null
+    }
+    if (!afterEq.playing) return fail('切换均衡器预设后播放中断')
+    if (afterEq.position <= position) return fail('切换均衡器预设后进度未前进')
+    if (afterEq.sourceKind !== 'local') return fail('切换均衡器预设后音频源类型变化')
+    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ eqPreset: 'flat' })", true)
+    log('equalizer preset switch ok')
   } else {
     if (sourceInfo.sourceKind !== 'remote') return fail(`远程模式应走直连音频（实际 ${sourceInfo.sourceKind}）`)
     if (sourceInfo.audioGraph) return fail('远程音频不应接入 Web Audio 图')

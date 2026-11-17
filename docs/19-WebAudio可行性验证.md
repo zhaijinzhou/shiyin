@@ -50,7 +50,7 @@ E2E 双路径验证（`pnpm run ci` 内）：
 - 远程：`pnpm test:e2e` → `sourceKind=remote`、无音频图、播放/seek/进度/媒体会话 PASS；
 - 本地：`pnpm test:e2e:local` → 20s WAV 经 `shiyin-media://` + Web Audio，`sourceKind=local`、`audioGraph=true`、时长校验 15–25s、seek/进度/媒体会话 PASS。
 
-均衡器与跳过静音将在此图上继续实现（仅本地音频可用）。
+**均衡器已实现（2026-11-18，REQ-04-002）**：5 段 peaking（60/230/910/3600/14000Hz）+ flat/voice/night/podcast/custom 预设与自定义滑杆，切换使用 setTargetAtTime 平滑生效；本地 E2E 验证播放中切换预设不中断、进度继续。跳过静音将在此图上继续实现（仅本地音频可用）。
 
 ## 5 未验证
 

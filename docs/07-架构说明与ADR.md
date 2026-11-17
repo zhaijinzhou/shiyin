@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-043 均衡器：本地音频图上的 5 段 peaking 均衡 + 预设/自定义
+
+- **背景**：REQ-04-002 要求预设（人声增强/夜间/播客等）与自定义频段，切换立即生效、播放不中断、进度不重置；范围受 D-071 限制为本地/已下载音频。
+- **决策**：在 ADR-042 的本地音频图（MediaElementSource → 5×BiquadFilter(peaking) → masterGain → destination）上实现；5 段固定 60/230/910/3600/14000 Hz、Q=1、增益 -12..+12 dB；预设 `flat/voice/night/podcast/custom` 定义在 `shared/equalizer.ts`（纯函数 `resolveEqBands` 校验/钳制/非法回退 flat）；切换时用 `setTargetAtTime(target, now, 0.02)` 平滑改增益，不重载音频；远程流无音频图，设置自动忽略（UI 文案说明）。
+- **后果**：预设切换实时、进度不受影响；自定义频段存 `settings.eqBands`；非法预设回退平直并 console 警告（UI 仍显示回退后的取值）。
+- **验证**：`tests/equalizer.test.ts`（6 用例：预设长度/差异、flat、custom 补齐钳制、非法回退、dB 换算、钳制）；`pnpm test:e2e:local` 在播放中切换 `eqPreset=voice` 后断言仍播放、进度前进、源类型不变，再恢复 flat。
+
 ### ADR-042 跳过静音/均衡器：仅本地/已下载音频启用 Web Audio
 
 - **背景**：REQ-04-001/04-002 需要 Web Audio 分析/滤波。实测（`docs/19`）：远程 `http(s)` 音频若源未发 CORS，`MediaElementAudioSourceNode` 会被 taint（分析器全 0、输出静音）；带 CORS + `crossOrigin=anonymous` 可用、blob 可用、`shiyin-media://` 自定义协议可用、`captureStream()` 跨域不可用。
@@ -553,6 +560,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.34 | 新增 ADR-043（均衡器：本地音频图 5 段 peaking + 预设/自定义）与 `shared/equalizer` |
 | 2026-11-18 | v1.33 | 新增 ADR-042（跳过静音/均衡器：仅本地/已下载音频启用 Web Audio）与 `scripts/webaudio-probe.cjs`、`docs/19` |
 | 2026-11-18 | v1.32 | 新增 ADR-041（淡入淡出：基于 volume 渐变，不做音频重叠交叉渐变）与 `shared/fade` |
 | 2026-11-18 | v1.31 | 新增 ADR-040（第三方笔记同步：接口/数据边界先行，暂不联网不存凭据）与 `shared/note-sync`、`main/notes/sync` |

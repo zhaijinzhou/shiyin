@@ -389,6 +389,7 @@ export function seedDemoLibrary(store: LibraryStore): void {
         totalBytes: statSync(targetPath).size,
         error: null
       })
+      store.clearProgress(target.id)
     }
   }
 
