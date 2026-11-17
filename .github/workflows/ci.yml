@@ -39,17 +39,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Gate（typecheck + unit/integration tests + build）
-        run: pnpm run check
-
-      - name: E2E playback smoke
-        run: pnpm test:e2e
-
-      - name: E2E playback smoke (local Web Audio)
-        run: pnpm test:e2e:local
-
-      - name: E2E renderer crash recovery
-        run: pnpm test:crash
+      # 与本地 `pnpm run ci` 完全对齐：Gate + 文档一致性 + a11y + 远程/本地 E2E + 崩溃恢复 + 迁移
+      - name: Full CI gate（typecheck/tests/docs/a11y/E2E/migration）
+        run: pnpm run ci
 
       - name: UI screenshots（产物供人工复核）
         run: pnpm run screenshot
