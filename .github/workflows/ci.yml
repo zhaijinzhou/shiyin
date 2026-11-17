@@ -45,6 +45,9 @@ jobs:
       - name: E2E playback smoke
         run: pnpm test:e2e
 
+      - name: E2E playback smoke (local Web Audio)
+        run: pnpm test:e2e:local
+
       - name: E2E renderer crash recovery
         run: pnpm test:crash
 

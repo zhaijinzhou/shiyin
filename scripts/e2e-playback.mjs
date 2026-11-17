@@ -8,14 +8,15 @@
  */
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electronPath from 'electron'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const localMode = process.argv.includes('--local')
 const mainEntry = join(root, 'out', 'main', 'index.js')
-const userDataDir = join(root, '.tmp', 'e2e-userdata')
+const userDataDir = join(root, '.tmp', localMode ? 'e2e-userdata-local' : 'e2e-userdata')
 
 if (!existsSync(mainEntry)) {
   console.error('[e2e] 缺少 out/main/index.js，请先运行 pnpm build')
@@ -48,7 +49,7 @@ function makeWav(seconds = 3, frequency = 440) {
   return buffer
 }
 
-const wav = makeWav()
+const wav = makeWav(localMode ? 20 : 3)
 
 const server = createServer((req, res) => {
   const url = req.url ?? '/'
@@ -87,6 +88,10 @@ console.log(`[e2e] 测试音频：${audioUrl}`)
 rmSync(userDataDir, { recursive: true, force: true })
 mkdirSync(userDataDir, { recursive: true })
 
+// 本地模式：生成测试 WAV 供 seed 标记为已下载单集（走 shiyin-media + Web Audio 路径）
+const localWavPath = join(root, '.tmp', 'e2e-local-audio.wav')
+if (localMode) writeFileSync(localWavPath, wav)
+
 const baseEnv = { ...process.env }
 delete baseEnv.ELECTRON_RUN_AS_NODE
 delete baseEnv.NODE_OPTIONS
@@ -98,7 +103,9 @@ const child = spawn(electronPath, [root], {
     SHIYIN_USER_DATA: userDataDir,
     SHIYIN_SEED: '1',
     SHIYIN_E2E: '1',
-    SHIYIN_TEST_AUDIO_URL: audioUrl
+    SHIYIN_E2E_LOCAL: localMode ? '1' : '',
+    SHIYIN_TEST_AUDIO_URL: audioUrl,
+    ...(localMode ? { SHIYIN_TEST_LOCAL_WAV: localWavPath } : {})
   },
   stdio: ['ignore', 'pipe', 'pipe']
 })

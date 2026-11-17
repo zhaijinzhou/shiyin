@@ -44,6 +44,10 @@ export interface PlayerStatus {
   volume: number
   muted: boolean
   error: string | null
+  /** 当前音频来源类型：local=已下载/本地（可接入 Web Audio），remote=远程直连。 */
+  sourceKind: 'local' | 'remote' | null
+  /** 本地音频是否已接入 Web Audio 图（均衡器/静音检测可用）。 */
+  audioGraph: boolean
 }
 
 export interface SleepState {
@@ -93,11 +97,21 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     volume: settings.volume,
     muted: settings.muted,
     error: null,
-    autoNext: false
+    autoNext: false,
+    sourceKind: null,
+    audioGraph: false
   })
   const [sleep, setSleep] = useState<SleepState>({ mode: 'off', presetMinutes: null, remainingSec: 0, label: '' })
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  /** 远程流：绝不接入 Web Audio（跨域会静音，见 docs/19）。 */
+  const plainAudioRef = useRef<HTMLAudioElement | null>(null)
+  /** 本地/已下载音频：接入 Web Audio 图（均衡器/静音检测用）。 */
+  const processedAudioRef = useRef<HTMLAudioElement | null>(null)
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const audioGraphGainRef = useRef<GainNode | null>(null)
+  const attachAudioRef = useRef<(audio: HTMLAudioElement) => void>(() => {})
+  const audioCleanupsRef = useRef<Array<() => void>>([])
   const statusRef = useRef(status)
   const snapshotRef = useRef(snapshot)
   const settingsRef = useRef(settings)
@@ -170,16 +184,49 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   /* 核心动作                                                        */
   /* -------------------------------------------------------------- */
 
-  const ensureAudio = useCallback((): HTMLAudioElement => {
-    if (audioRef.current) return audioRef.current
+  const createAudioElement = useCallback((): HTMLAudioElement => {
     const audio = new Audio()
     audio.preload = 'metadata'
     audio.volume = settingsRef.current.volume
     audio.muted = settingsRef.current.muted
     audio.playbackRate = settingsRef.current.playbackRate
-    audioRef.current = audio
     return audio
   }, [])
+
+  /** 远程/默认元素：直连输出，不建 Web Audio 图。 */
+  const ensurePlainAudio = useCallback((): HTMLAudioElement => {
+    if (plainAudioRef.current) return plainAudioRef.current
+    const audio = createAudioElement()
+    plainAudioRef.current = audio
+    attachAudioRef.current(audio)
+    return audio
+  }, [createAudioElement])
+
+  /** 本地元素：接入 MediaElementSource → masterGain → destination（后续挂均衡器/分析器）。 */
+  const ensureProcessedAudio = useCallback((): HTMLAudioElement => {
+    if (processedAudioRef.current) return processedAudioRef.current
+    const audio = createAudioElement()
+    processedAudioRef.current = audio
+    attachAudioRef.current(audio)
+    try {
+      const context = new AudioContext()
+      const source = context.createMediaElementSource(audio)
+      const gain = context.createGain()
+      source.connect(gain)
+      gain.connect(context.destination)
+      audioContextRef.current = context
+      audioGraphGainRef.current = gain
+    } catch (error) {
+      console.error('[player] 本地音频 Web Audio 图创建失败，降级直连', error)
+      audioContextRef.current = null
+      audioGraphGainRef.current = null
+    }
+    return audio
+  }, [createAudioElement])
+
+  const ensureAudio = useCallback((): HTMLAudioElement => {
+    return audioRef.current ?? ensurePlainAudio()
+  }, [ensurePlainAudio])
 
   const cancelFade = useCallback((): void => {
     if (fadeTimerRef.current !== null) {
@@ -215,6 +262,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
 
   const playAudio = useCallback(async () => {
     const audio = ensureAudio()
+    if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+      try {
+        await audioContextRef.current.resume()
+      } catch {
+        /* ignore */
+      }
+    }
     const fadeMs = Math.round(settingsRef.current.crossfadeSec * 1000)
     if (fadeMs > 0) audio.volume = 0
     try {
@@ -234,7 +288,25 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const data = snapshotRef.current
       const episode = data?.episodes.find((item) => item.id === episodeId)
       if (!episode) return
-      const audio = ensureAudio()
+      const src = audioSrcFor(episode)
+      const useProcessed = /^shiyin-media:\/\//i.test(src) || src.startsWith('blob:')
+      const audio = useProcessed ? ensureProcessedAudio() : ensurePlainAudio()
+      if (audioRef.current && audioRef.current !== audio) {
+        const previous = audioRef.current
+        try {
+          previous.pause()
+          previous.removeAttribute('src')
+          previous.load()
+        } catch {
+          /* ignore */
+        }
+      }
+      audioRef.current = audio
+      setStatus((current) => ({
+        ...current,
+        sourceKind: useProcessed ? 'local' : 'remote',
+        audioGraph: useProcessed && audioContextRef.current !== null
+      }))
 
       // 切集淡出（REQ-04-004）：旧音频先降到 0 再切换，避免突兀断音；700ms 内防重复触发
       const fadeMs = Math.round(settingsRef.current.crossfadeSec * 1000)
@@ -529,10 +601,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   /* 音频事件绑定                                                    */
   /* -------------------------------------------------------------- */
 
-  useEffect(() => {
-    const audio = ensureAudio()
+  // 音频事件统一绑定：远程/本地两个元素共用同一组处理器；只处理当前激活元素的事件
+  const attachAudioEvents = useCallback(
+    (audio: HTMLAudioElement): void => {
+      const isActive = (): boolean => audioRef.current === audio
 
     const onLoadedMetadata = (): void => {
+      if (!isActive()) return
       const resume = resumeRef.current
       if (resume > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
         try {
@@ -547,6 +622,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     }
 
     const onTimeUpdate = (): void => {
+      if (!isActive()) return
       const position = audio.currentTime
       const delta = position - lastPositionRef.current
       if (!audio.paused && delta > 0 && delta < 3) {
@@ -580,6 +656,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     const onPause = (): void => setStatus((current) => ({ ...current, playing: false }))
     const onPlay = (): void => setStatus((current) => ({ ...current, playing: true }))
     const onEnded = (): void => {
+      if (!isActive()) return
       const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : statusRef.current.duration
       flushProgress({ position: duration, duration })
       setStatus((current) => ({ ...current, playing: false, position: duration }))
@@ -592,31 +669,47 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       next()
     }
     const onError = (): void => {
+      if (!isActive()) return
       const message = t('error.audio')
       setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
       toast('error', `${t('player.error', { message })}`)
     }
 
-    audio.addEventListener('loadedmetadata', onLoadedMetadata)
-    audio.addEventListener('timeupdate', onTimeUpdate)
-    audio.addEventListener('waiting', onWaiting)
-    audio.addEventListener('playing', onPlaying)
-    audio.addEventListener('pause', onPause)
-    audio.addEventListener('play', onPlay)
-    audio.addEventListener('ended', onEnded)
-    audio.addEventListener('error', onError)
+      audio.addEventListener('loadedmetadata', onLoadedMetadata)
+      audio.addEventListener('timeupdate', onTimeUpdate)
+      audio.addEventListener('waiting', onWaiting)
+      audio.addEventListener('playing', onPlaying)
+      audio.addEventListener('pause', onPause)
+      audio.addEventListener('play', onPlay)
+      audio.addEventListener('ended', onEnded)
+      audio.addEventListener('error', onError)
+      audioCleanupsRef.current.push(() => {
+        audio.removeEventListener('loadedmetadata', onLoadedMetadata)
+        audio.removeEventListener('timeupdate', onTimeUpdate)
+        audio.removeEventListener('waiting', onWaiting)
+        audio.removeEventListener('playing', onPlaying)
+        audio.removeEventListener('pause', onPause)
+        audio.removeEventListener('play', onPlay)
+        audio.removeEventListener('ended', onEnded)
+        audio.removeEventListener('error', onError)
+      })
+    },
+    [applySleepState, flushProgress, next, playAudio, t, toast]
+  )
+  attachAudioRef.current = attachAudioEvents
 
+  useEffect(() => {
+    ensurePlainAudio()
     return () => {
-      audio.removeEventListener('loadedmetadata', onLoadedMetadata)
-      audio.removeEventListener('timeupdate', onTimeUpdate)
-      audio.removeEventListener('waiting', onWaiting)
-      audio.removeEventListener('playing', onPlaying)
-      audio.removeEventListener('pause', onPause)
-      audio.removeEventListener('play', onPlay)
-      audio.removeEventListener('ended', onEnded)
-      audio.removeEventListener('error', onError)
+      for (const cleanup of audioCleanupsRef.current) cleanup()
+      audioCleanupsRef.current = []
+      try {
+        void audioContextRef.current?.close()
+      } catch {
+        /* ignore */
+      }
     }
-  }, [applySleepState, ensureAudio, flushProgress, next, playAudio, t, toast])
+  }, [ensurePlainAudio])
 
   /* 退出前尽力保存一次（主进程退出时还会 flushNow） */
   useEffect(() => {

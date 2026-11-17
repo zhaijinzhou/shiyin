@@ -93,7 +93,8 @@ pnpm test         # 仅跑测试（306 个用例；网络冒烟默认跳过）
 # 完整门禁（typecheck + 测试 + 构建 + E2E）
 pnpm run ci
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
-pnpm test:e2e     # E2E 播放冒烟（真实 Chromium 解码 + seek + 进度落盘）
+pnpm test:e2e     # E2E 播放冒烟（远程直连：真实 Chromium 解码 + seek + 进度落盘）
+pnpm test:e2e:local # E2E 播放冒烟（本地音频 + Web Audio 图）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
 pnpm check:docs   # 文档一致性（编号/REL/计数）
 pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，11 视图）

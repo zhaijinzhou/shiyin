@@ -41,6 +41,17 @@ Chromium 对「跨域且未声明 CORS」的媒体会 taint：分析器读到全
 - 关闭功能时断开/旁路音频图，恢复直接输出；需 E2E 验证本地源播放、切集、seek、暂停均不受影响。
 - 风险：本地源经 MediaElementSource 后音量/静音由 Web Audio 控制，需同步 `volume/muted` 设置；音频图生命周期需跟随单集切换销毁重建。
 
+## 6 双元素引擎落地（2026-11-18）
+
+已按 D-071/ADR-042 完成基础：远程用普通 `<audio>`（不建图），本地/已下载音频用独立元素接入 `MediaElementSource → masterGain → destination`；`PlayerStatus.sourceKind/audioGraph` 可观测。
+`shiyin-media://` 响应显式返回 `Content-Type/Content-Length/Accept-Ranges/Access-Control-Allow-Origin`（修复了包裹 Response 后本地音频 duration=Infinity/被误读为单集元数据时长的问题）。
+
+E2E 双路径验证（`pnpm run ci` 内）：
+- 远程：`pnpm test:e2e` → `sourceKind=remote`、无音频图、播放/seek/进度/媒体会话 PASS；
+- 本地：`pnpm test:e2e:local` → 20s WAV 经 `shiyin-media://` + Web Audio，`sourceKind=local`、`audioGraph=true`、时长校验 15–25s、seek/进度/媒体会话 PASS。
+
+均衡器与跳过静音将在此图上继续实现（仅本地音频可用）。
+
 ## 5 未验证
 
 - 真实播客 mp3/m4a（非合成 WAV）在 `shiyin-media://` 下的 taint 行为（预期一致，待集成时验证）；

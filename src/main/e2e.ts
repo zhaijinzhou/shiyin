@@ -80,6 +80,23 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   if (!(duration > 0)) return fail(`未拿到音频时长（duration=${duration}）`)
   log(`playing position=${position.toFixed(2)}s duration=${duration.toFixed(2)}s`)
 
+  // 双元素引擎（REQ-04-001/04-002 基础）：校验当前音频路径
+  const sourceInfo = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
+    sourceKind?: string | null
+    audioGraph?: boolean
+  }
+  const expectLocal = process.env.SHIYIN_E2E_LOCAL === '1'
+  if (expectLocal) {
+    if (sourceInfo.sourceKind !== 'local') return fail(`本地模式应走本地音频（实际 ${sourceInfo.sourceKind}）`)
+    if (!sourceInfo.audioGraph) return fail('本地音频未接入 Web Audio 图')
+    if (!(duration > 15 && duration < 25)) return fail('本地音频时长异常（应为 20s，实际 ' + duration + 's）')
+    log('local audio graph ok')
+  } else {
+    if (sourceInfo.sourceKind !== 'remote') return fail(`远程模式应走直连音频（实际 ${sourceInfo.sourceKind}）`)
+    if (sourceInfo.audioGraph) return fail('远程音频不应接入 Web Audio 图')
+    log('remote direct audio ok')
+  }
+
   // 3.5) 系统媒体会话（REQ-03-014）：播放中应为 playing 且带元数据标题
   const mediaPlaying = (await window.webContents.executeJavaScript(
     `({ state: navigator.mediaSession ? navigator.mediaSession.playbackState : null, title: navigator.mediaSession && navigator.mediaSession.metadata ? navigator.mediaSession.metadata.title : null })`,

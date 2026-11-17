@@ -1,6 +1,6 @@
 import type { Episode, HistoryEntry, Podcast } from '@shared/contracts'
 import { defaultPlaylistRules } from '@shared/contracts'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { LibraryStore } from './store/library-store'
 
@@ -366,6 +366,30 @@ export function seedDemoLibrary(store: LibraryStore): void {
       text: '关于「冷启动」的三个经验，回头整理成检查清单。',
       tags: ['方法']
     })
+  }
+
+
+  // E2E：把测试 WAV 复制为已下载本地单集，用于验证本地音频 Web Audio 路径
+  const localWav = process.env.SHIYIN_TEST_LOCAL_WAV
+  const userDataRoot = process.env.SHIYIN_USER_DATA
+  if (localWav && userDataRoot && existsSync(localWav)) {
+    // 仅 E2E：下载目录指向临时 userData，避免在真实下载目录写测试文件
+    store.updateSettings({ downloadDir: join(userDataRoot, 'downloads') })
+    const targetName = 'e2e-local-audio.wav'
+    const targetPath = join(store.getSettings().downloadDir, targetName)
+    mkdirSync(store.getSettings().downloadDir, { recursive: true })
+    copyFileSync(localWav, targetPath)
+    const episodes = store.raw().episodes
+    const target = episodes[0]
+    if (target) {
+      store.setDownload(target.id, {
+        state: 'done',
+        filePath: targetPath,
+        bytes: statSync(targetPath).size,
+        totalBytes: statSync(targetPath).size,
+        error: null
+      })
+    }
   }
 
   store.flushNow()

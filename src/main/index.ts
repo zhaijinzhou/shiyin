@@ -1,5 +1,5 @@
 import { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, nativeImage, net, powerMonitor, protocol, session, shell } from 'electron'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type Podcast } from '@shared/contracts'
@@ -387,7 +387,28 @@ function registerCustomProtocol(): void {
       }
       const resolved = resolve(filePath)
       if (!existsSync(resolved)) return new Response('not found', { status: 404 })
-      return await net.fetch(pathToFileURL(resolved).toString())
+      // 本地音频：显式返回大小/类型/CORS（Web Audio 与 seek 需要，见 docs/19）
+      const stats = statSync(resolved)
+      const ext = resolved.toLowerCase().split('.').pop() ?? ''
+      const mime =
+        ext === 'mp3'
+          ? 'audio/mpeg'
+          : ext === 'm4a' || ext === 'mp4' || ext === 'm4b'
+            ? 'audio/mp4'
+            : ext === 'flac'
+              ? 'audio/flac'
+              : ext === 'ogg' || ext === 'opus'
+                ? 'audio/ogg'
+                : ext === 'wav'
+                  ? 'audio/wav'
+                  : 'application/octet-stream'
+      const response = await net.fetch(pathToFileURL(resolved).toString())
+      const headers = new Headers(response.headers)
+      headers.set('Content-Type', mime)
+      headers.set('Content-Length', String(stats.size))
+      headers.set('Accept-Ranges', 'bytes')
+      headers.set('Access-Control-Allow-Origin', '*')
+      return new Response(response.body, { status: response.status, headers })
     } catch (error) {
       console.error('[protocol] shiyin-media 失败', error)
       return new Response('bad request', { status: 400 })

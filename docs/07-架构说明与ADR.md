@@ -253,6 +253,8 @@ graph LR
 - **实现约束**：`<audio>` 一旦接入 MediaElementSource 便不能恢复直连，且远程媒体在图中会被静音。因此播放引擎需要**按源类型使用不同音频元素**（远程用普通元素、本地用接入音频图的元素），切换单集时选择对应元素并保持播放状态/事件一致；`shiyin-media://` 协议响应补 `Access-Control-Allow-Origin: *` 作为双保险。
 - **后果**：功能范围受限但主流程零风险；需额外维护双元素播放状态同步与音频图生命周期（创建/旁路/销毁）。
 - **验证计划**：双元素切换的 E2E（本地↔远程播放、seek、暂停、切集）；均衡器预设切换不重载/不重置进度；跳过静音在本地音频上时间轴连续；远程源功能置灰。
+- **落地（2026-11-18，基础完成）**：PlayerProvider 改为双元素——`plainAudioRef`（远程直连）与 `processedAudioRef`（`shiyin-media://`/blob，接入 MediaElementSource → masterGain → destination）；事件统一绑定并按当前元素过滤；`PlayerStatus.sourceKind/audioGraph` 暴露状态；`shiyin-media` 协议显式返回 `Content-Type/Content-Length/Accept-Ranges/Access-Control-Allow-Origin`（修复本地音频 duration 异常）。
+- **验证（已完成）**：`pnpm test:e2e`（远程直连：`sourceKind=remote`、无音频图）与 `pnpm test:e2e:local`（本地 20s WAV：`sourceKind=local`、`audioGraph=true`、时长 15–25s、seek/进度/媒体会话）均 PASS，已纳入 `pnpm run ci` 与 GitHub Actions。
 
 ### ADR-041 淡入淡出：基于 volume 渐变，不做音频重叠交叉渐变
 

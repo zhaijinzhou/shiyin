@@ -31,7 +31,9 @@ export function TestBridge(): null {
         position: player.status.position,
         duration: player.status.duration,
         buffering: player.status.buffering,
-        error: player.status.error
+        error: player.status.error,
+        sourceKind: player.status.sourceKind,
+        audioGraph: player.status.audioGraph
       }),
       seek: (seconds: number) => player.seekTo(seconds),
       pause: () => {
