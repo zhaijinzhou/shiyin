@@ -50,6 +50,7 @@ const views = [
   { view: 'notes', file: '25-share-card.png', card: true },
   { view: 'podcast', file: '29-transcript-follow.png', podcastId: 'pod_seed_tech', transcript: 'first', cue: '33' },
   { view: 'discover', file: '30-discover-genres.png', scroll: 'genres' },
+  { view: 'discover', file: '31-discover-filter.png', search: '科技', region: 'cn', run: true },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true }
 ]
 
@@ -87,6 +88,8 @@ const runOnce = (view, output, extra = {}) =>
         ...(extra.card ? { SHIYIN_SCREENSHOT_CARD: '1' } : {}),
         ...(extra.cue ? { SHIYIN_SCREENSHOT_CUE: extra.cue } : {}),
         ...(extra.scroll ? { SHIYIN_SCREENSHOT_SCROLL: extra.scroll } : {}),
+        ...(extra.region ? { SHIYIN_SCREENSHOT_REGION: extra.region } : {}),
+        ...(extra.run ? { SHIYIN_SCREENSHOT_SEARCH_RUN: '1' } : {}),
         ...(extra.search ? { SHIYIN_SCREENSHOT_SEARCH: extra.search } : {}),
         ...(extra.settingsSection ? { SHIYIN_SCREENSHOT_SECTION: extra.settingsSection } : {}),
         ...(extra.capability ? { SHIYIN_SCREENSHOT_CAPABILITY: extra.capability } : {})
@@ -115,6 +118,8 @@ for (const item of views) {
     card: item.card,
     cue: item.cue,
     scroll: item.scroll,
+    region: item.region,
+    run: item.run,
     search: item.search,
     settingsSection: item.settingsSection,
     capability: item.capability

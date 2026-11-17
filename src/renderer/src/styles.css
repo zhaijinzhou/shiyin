@@ -1973,6 +1973,45 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
 }
 
 
+/* 目录结果筛选（REQ-01-004） ------------------------------------------- */
+
+.catalog-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  margin: 8px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+
+.catalog-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.catalog-filter-label {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  min-width: 40px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.filter-chip input {
+  accent-color: var(--accent);
+}
+
 /* 分类浏览数量（REQ-01-003） ------------------------------------------- */
 
 .genre-count {

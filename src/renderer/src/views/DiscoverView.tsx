@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CatalogPodcast, CatalogSearchResult, FeedPreview } from '@shared/contracts'
 import { PODCAST_GENRES } from '@shared/genres'
+import {
+  EMPTY_CATALOG_FILTERS,
+  applyCatalogFilters,
+  hasActiveFilters,
+  type CatalogFilters,
+  type RegionFilter
+} from '@shared/catalog-filter'
 import { suggestSearch } from '@shared/search-suggest'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -23,6 +30,8 @@ export function DiscoverView(): JSX.Element {
   const [activeGenreId, setActiveGenreId] = useState<string | null>(null)
   const [genreCounts, setGenreCounts] = useState<Record<string, number | null> | null>(null)
   const [genreSampleLimit, setGenreSampleLimit] = useState(50)
+  const [filters, setFilters] = useState<CatalogFilters>(EMPTY_CATALOG_FILTERS)
+  const [filterOpen, setFilterOpen] = useState(false)
   const [genreError, setGenreError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const [preview, setPreview] = useState<{ feed: FeedPreview; catalog: CatalogPodcast | null } | null>(null)
@@ -77,6 +86,14 @@ export function DiscoverView(): JSX.Element {
       cancelled = true
     }
   }, [app.settings.searchCountry])
+
+  // 深链：?region=cn|us|other 预设地区筛选并展开面板（截图/调试用）
+  useEffect(() => {
+    const region = new URLSearchParams(window.location.search).get('region')
+    if (region !== 'cn' && region !== 'us' && region !== 'other') return
+    setFilters({ regions: [region as RegionFilter], languages: [], duration: 'any' })
+    setFilterOpen(true)
+  }, [])
 
   // 深链：?scroll=genres 滚动到分类区（截图/调试用）
   useEffect(() => {
@@ -141,6 +158,15 @@ export function DiscoverView(): JSX.Element {
     },
     [app, rememberSearch]
   )
+
+  // 深链：?search=关键词&run=1 直接执行搜索（截图/调试用）
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('run') !== '1') return
+    const param = params.get('search')
+    if (param) void runSearch(param)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const browseGenre = useCallback(
     async (genreId: string) => {
@@ -242,6 +268,23 @@ export function DiscoverView(): JSX.Element {
       app.navigate({ name: 'podcast', podcastId: result.podcast.id })
     }
   }, [app, preview, t])
+
+  const filteredResult = useMemo(
+    () => applyCatalogFilters(result?.items ?? [], filters),
+    [result, filters]
+  )
+
+  const toggleRegion = (region: RegionFilter): void => {
+    setFilters((current) => {
+      const exists = current.regions.includes(region)
+      return {
+        ...current,
+        regions: exists ? current.regions.filter((entry) => entry !== region) : [...current.regions, region]
+      }
+    })
+  }
+
+  const clearFilters = (): void => setFilters(EMPTY_CATALOG_FILTERS)
 
   return (
     <div className="view discover-view">
@@ -410,12 +453,43 @@ export function DiscoverView(): JSX.Element {
                 ? t('discover.resultsFor', { term })
                 : PODCAST_GENRES.find((genre) => genre.id === activeGenreId)?.['zh'] ?? t('discover.categories')}
             </h2>
-            <span className="muted small">{t('discover.resultCount', { n: result.items.length })}</span>
+            <span className="muted small">
+              {t('discover.resultCount', { n: filteredResult.items.length })}
+              {hasActiveFilters(filters) ? ` · ${t('discover.filterActiveNote')}` : ''}
+            </span>
+            <button className={`ghost-button small ${filterOpen ? 'is-active' : ''}`} onClick={() => setFilterOpen((value) => !value)}>
+              <Icon name="search" size={14} />
+              {t('discover.filter')}
+            </button>
           </div>
-          {result.items.length === 0 ? (
+          {filterOpen ? (
+            <div className="catalog-filter-panel">
+              <div className="catalog-filter-group">
+                <span className="catalog-filter-label">{t('discover.filterRegions')}</span>
+                {(['cn', 'us', 'other'] as RegionFilter[]).map((region) => (
+                  <label key={region} className="filter-chip">
+                    <input type="checkbox" checked={filters.regions.includes(region)} onChange={() => toggleRegion(region)} />
+                    {t(`discover.filterRegion.${region}`)}
+                  </label>
+                ))}
+              </div>
+              <p className="muted small">{t('discover.filterUnknownNote')}</p>
+              <div className="catalog-filter-group">
+                <button className="ghost-button small" disabled={!hasActiveFilters(filters)} onClick={clearFilters}>
+                  {t('discover.filterClear')}
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {filteredResult.items.length === 0 ? (
             <div className="state-panel">
               <Icon name="search" size={28} />
-              <span>{t('discover.noResults')}</span>
+              <span>{hasActiveFilters(filters) ? t('discover.filterEmpty') : t('discover.noResults')}</span>
+              {hasActiveFilters(filters) ? (
+                <button className="ghost-button small" onClick={clearFilters}>
+                  {t('discover.filterClear')}
+                </button>
+              ) : null}
               {suggestions.correction ? (
                 <button
                   className="ghost-button small"
@@ -431,7 +505,7 @@ export function DiscoverView(): JSX.Element {
             </div>
           ) : (
             <div className="catalog-grid">
-              {result.items.map((item) => (
+              {filteredResult.items.map((item) => (
                 <CatalogCard
                   key={item.itunesId || item.feedUrl}
                   item={item}

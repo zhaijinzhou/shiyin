@@ -525,6 +525,15 @@ const zhCN: Dict = {
   'discover.searchInstead': '改用搜索',
   'discover.pasteInstead': '粘贴 RSS / 链接',
   'discover.pasteHint': '把 RSS 或节目链接粘贴到上方搜索框后回车即可订阅',
+  'discover.filter': '筛选',
+  'discover.filterRegions': '地区',
+  'discover.filterRegion.cn': '中国',
+  'discover.filterRegion.us': '美国',
+  'discover.filterRegion.other': '其他',
+  'discover.filterUnknownNote': '目录结果未提供语言/单集时长字段：未标注的节目不参与对应条件过滤（保留显示）；地区筛选对已返回结果本地生效。',
+  'discover.filterActiveNote': '已按本地条件过滤',
+  'discover.filterClear': '清除筛选',
+  'discover.filterEmpty': '没有符合筛选条件的节目',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1047,6 +1056,15 @@ const enUS: Dict = {
   'discover.searchInstead': 'Search instead',
   'discover.pasteInstead': 'Paste RSS / link',
   'discover.pasteHint': 'Paste an RSS or show link into the search box and press Enter',
+  'discover.filter': 'Filter',
+  'discover.filterRegions': 'Region',
+  'discover.filterRegion.cn': 'China',
+  'discover.filterRegion.us': 'United States',
+  'discover.filterRegion.other': 'Other',
+  'discover.filterUnknownNote': 'Directory results lack language and per-episode duration fields: items without them are kept; region filter applies locally to returned results.',
+  'discover.filterActiveNote': 'filtered locally',
+  'discover.filterClear': 'Clear filters',
+  'discover.filterEmpty': 'No shows match the filters',
   'starred.orphan': 'Show unsubscribed'
 }
 
