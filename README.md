@@ -8,12 +8,12 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **v0.2.0**（核心闭环 + 分组/标签/播放列表/下载计划/笔记/统计/分享卡片等；发布说明见 `docs/14-发布说明-v0.2.0.md`） |
+| 版本 | **v0.3.0**（多目录聚合/筛选、智能续播、SMTC、离线封面缓存、存储明细、客户端迁移、笔记/统计/分享卡片等；发布说明见 `docs/14-发布说明-v0.3.0.md`） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
 | 质量门禁 | `pnpm run check` 全绿：typecheck + 289 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
-| UI 验证 | `pnpm run screenshot` 自动截取 25 张界面截图；另有 8 张打包/安装/便携版/覆盖升级验证截图（共 33 张，见 `screenshots/`） |
+| UI 验证 | `pnpm run screenshot` 自动截取 25 张界面截图；另有 11 张打包/安装/便携版/覆盖升级验证截图（共 36 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 387ms（`pnpm perf`，本机 SSD） |
-| 发布形态 | Windows 免签名内测包 v0.2.0（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`）；签名待确认（Q-019），自动更新推迟（ADR-027） |
+| 发布形态 | Windows 免签名内测包 v0.3.0（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`）；签名待确认（Q-019），自动更新推迟（ADR-027） |
 
 ## 已实现能力（v0.1.0）
 
@@ -115,11 +115,11 @@ pnpm verify:dist  # 校验制品大小与 SHA256
 
 ```powershell
 $env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-builder-binaries/'
-pnpm dist        # release/ShiYin-0.2.0-setup.exe + ShiYin-0.2.0-portable.exe + win-unpacked/
+pnpm dist        # release/ShiYin-0.3.0-setup.exe + ShiYin-0.3.0-portable.exe + win-unpacked/
 pnpm verify:dist # 输出大小与 SHA256
 ```
 
-v0.2.0 为**免签名内测包**：SmartScreen 会提示未知发布者（选择「更多信息 → 仍要运行」）。安装/卸载、便携版与解包运行均已实测；签名与分发渠道等待确认（见 `docs/14-发布说明-v0.1.0.md`）。
+v0.3.0 为**免签名内测包**：SmartScreen 会提示未知发布者（选择「更多信息 → 仍要运行」）。安装/卸载、便携版与解包运行均已实测；签名与分发渠道等待确认（见 `docs/14-发布说明-v0.1.0.md`）。
 
 ## 项目结构
 
