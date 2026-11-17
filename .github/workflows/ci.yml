@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: typecheck + tests + build + E2E（Windows）
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # 宿主 CI 环境不设置 ELECTRON_RUN_AS_NODE；显式清空避免继承
+      ELECTRON_RUN_AS_NODE: ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Gate（typecheck + unit/integration tests + build）
+        run: pnpm run check
+
+      - name: E2E playback smoke
+        run: pnpm test:e2e
+
+      - name: E2E renderer crash recovery
+        run: pnpm test:crash
+
+      - name: UI screenshots（产物供人工复核）
+        run: pnpm run screenshot
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: error
+          retention-days: 7

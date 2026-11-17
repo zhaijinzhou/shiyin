@@ -289,13 +289,16 @@ export class FeedService {
 
   async importOpml(xml: string): Promise<{
     imported: number
+    skipped: number
     failed: Array<{ title: string; reason: string }>
     foldersCreated: number
   }> {
     const parsed = parseOpml(xml)
     if (parsed.entries.length === 0) throw new AppError('invalidFeed', 'OPML 中没有可导入的订阅')
-    const existing = new Set(this.store.getPodcasts().map((podcast) => podcast.feedUrl))
+    // 已订阅集合 + 本次导入过程中新订阅的集合：同一 OPML 内的重复条目也只导一次
+    const seen = new Set(this.store.getPodcasts().map((podcast) => podcast.feedUrl))
     let imported = 0
+    let skipped = 0
     let foldersCreated = 0
     const failed: Array<{ title: string; reason: string }> = []
 
@@ -329,16 +332,18 @@ export class FeedService {
 
     await mapWithConcurrency(parsed.entries, 3, async (entry) => {
       let subscribedId: string | null = null
-      if (!existing.has(entry.feedUrl)) {
-        try {
-          const result = await this.subscribe({ feedUrl: entry.feedUrl })
-          imported += 1
-          subscribedId = result.podcast.id
-        } catch (error) {
-          failed.push({ title: entry.title || entry.feedUrl, reason: error instanceof Error ? error.message : String(error) })
-        }
-      } else {
-        subscribedId = this.store.findPodcastByFeed(entry.feedUrl)?.id ?? null
+      if (seen.has(entry.feedUrl)) {
+        skipped += 1
+        return
+      }
+      // 先占位，避免并发/重复条目重复订阅
+      seen.add(entry.feedUrl)
+      try {
+        const result = await this.subscribe({ feedUrl: entry.feedUrl })
+        imported += 1
+        subscribedId = result.podcast.id
+      } catch (error) {
+        failed.push({ title: entry.title || entry.feedUrl, reason: error instanceof Error ? error.message : String(error) })
       }
       if (subscribedId && entry.category) {
         const folderId = categoryFolders.get(entry.category) ?? ensureFolderPath(entry.category.split('/'))
@@ -346,6 +351,6 @@ export class FeedService {
       }
     })
     this.store.flushNow()
-    return { imported, failed, foldersCreated }
+    return { imported, skipped, failed, foldersCreated }
   }
 }

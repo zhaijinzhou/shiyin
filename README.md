@@ -10,7 +10,7 @@
 |---|---|
 | 版本 | v0.1.0（核心闭环 MVP，首批 38 项需求中的已实现子集） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
-| 质量门禁 | `pnpm run check` 全绿：typecheck + 189 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 |
+| 质量门禁 | `pnpm run check` 全绿：typecheck + 191 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E |
 | UI 验证 | `pnpm run screenshot` 自动截取 17 张界面截图；另有 3 张打包/安装/便携版验证截图（共 20 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 387ms（`pnpm perf`，本机 SSD） |
 | 发布形态 | Windows 免签名内测包（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`）；签名待确认（Q-019） |
@@ -81,7 +81,9 @@ pnpm dev          # 开发模式（热更新）
 pnpm run check    # 类型检查 + 测试 + 构建（提交前必须全绿）
 pnpm build        # 产出 out/
 pnpm start        # 预览构建产物
-pnpm test         # 仅跑测试（189 个用例；网络冒烟默认跳过）
+pnpm test         # 仅跑测试（191 个用例；网络冒烟默认跳过）
+# 完整门禁（typecheck + 测试 + 构建 + E2E）
+pnpm run ci
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
 pnpm test:e2e     # E2E 播放冒烟（真实 Chromium 解码 + seek + 进度落盘）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
@@ -92,6 +94,13 @@ pnpm verify:dist  # 校验制品大小与 SHA256
 ```
 
 演示数据：设置 `SHIYIN_SEED=1` 后启动，会在空库时注入 6 个示例节目（仅开发用途）。
+
+## 持续集成
+
+`\.github/workflows/ci.yml`（Windows runner）依次执行：安装 → `pnpm run check` → E2E 播放冒烟 → E2E 崩溃恢复 → 截图并上传产物。
+本地可用等价门禁：`pnpm run ci`（`scripts/ci.mjs`，全绿约 15s）。
+
+> 注意：工作流已配置，但本仓库尚无远端 CI 运行记录（见 `docs/12` KI-027）。
 
 ## 打包（Windows）
 

@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-019 CI 门禁：GitHub Actions + 本地镜像脚本
+
+- **背景**：G5 要求可重复的门禁与评审记录；此前只有本地 `pnpm run check`（KI-027）。
+- **决策**：新增 `.github/workflows/ci.yml`（Windows runner）：pnpm 12.3.4 + Node 24 + `pnpm install --frozen-lockfile` → `pnpm run check` → `pnpm test:e2e` → `pnpm test:crash` → `pnpm screenshot` 并上传截图产物。同时提供 `pnpm run ci`（`scripts/ci.mjs`）在本机复刻同一顺序，作为提交前门禁。
+- **后果**：CI 尚未在云端实际运行（本仓库无远端 CI 执行记录），因此 G5 仍为「部分通过」——工作流已配置、本地镜像实测通过；独立评审记录仍缺。Electron GUI 在 Windows runner 上可运行（E2E 依赖真实窗口），若云端受限可退化为 `pnpm run check`。
+- **验证**：本地 `pnpm run ci` 实测：Gate（25 文件 / 191 通过 + 4 网络跳过）→ 播放 E2E PASS → 崩溃恢复 E2E PASS，全流程 13.6s。
+
 ### ADR-018 搜索联想：本地计算 + 显式提交
 
 - **背景**：REQ-01-009 要求「拼写错误仍能命中」并给出输入联想，且「联想请求失败不得阻塞手动提交搜索」。
@@ -367,6 +374,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.10 | 新增 ADR-019（CI 门禁：GitHub Actions + 本地镜像）与 `.github/workflows/ci.yml`、`scripts/ci.mjs` |
 | 2026-11-18 | v1.9 | 新增 ADR-018（搜索联想：本地计算 + 显式提交）与 `shared/search-suggest`、`renderer/lib/search-history` 模块 |
 | 2026-11-18 | v1.8 | 新增 ADR-017（痕迹清理：分类扫描 + 下载清单防误删）与 `main/traces`、`download/manifest` 模块 |
 | 2026-11-18 | v1.7 | 新增 ADR-016（本地音频导入）与 `main/local-import` 模块；补渲染进程崩溃恢复（REQ-15-006）实现说明 |

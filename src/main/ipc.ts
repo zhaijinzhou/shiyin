@@ -489,7 +489,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     writeFileSync(target, context.feeds.exportOpml(), 'utf8')
     return { canceled: false, path: target }
   })
-  handle<undefined, { canceled: boolean; imported: number; failed: Array<{ title: string; reason: string }> }>(
+  handle<undefined, { canceled: boolean; imported: number; skipped: number; failed: Array<{ title: string; reason: string }> }>(
     IPC.importOpml,
     async () => {
       const source = await chooseFile(context.getWindow(), {
@@ -497,7 +497,7 @@ export function registerIpcHandlers(context: IpcContext): void {
         properties: ['openFile'],
         filters: [{ name: 'OPML', extensions: ['opml', 'xml'] }]
       })
-      if (!source) return { canceled: true, imported: 0, failed: [] }
+      if (!source) return { canceled: true, imported: 0, skipped: 0, failed: [] }
       const xml = readFileSync(source, 'utf8')
       const imported = await context.feeds.importOpml(xml)
       afterWrite()

@@ -592,6 +592,8 @@ export interface ShiYinApi {
     importOpml(): Promise<{
       canceled: boolean
       imported: number
+      /** 已订阅或重复而被跳过的条目数（REQ-02-013）。 */
+      skipped: number
       failed: Array<{ title: string; reason: string }>
       /** 导入时新建的分组数（REQ-02-002）。 */
       foldersCreated?: number

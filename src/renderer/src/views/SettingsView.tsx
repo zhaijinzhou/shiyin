@@ -37,7 +37,7 @@ export function SettingsView(): JSX.Element {
     const result = await app.runTask(() => api.data.importOpml(), { silentError: true })
     if (!result || result.canceled) return
     if (result.failed.length > 0) app.toast('error', t('toast.importFailed', { n: result.failed.length }))
-    else app.toast('success', t('toast.imported', { n: result.imported }))
+    else app.toast('success', t('toast.importedSkipped', { n: result.imported, skipped: result.skipped }))
   }
 
   const exportLibrary = async (): Promise<void> => {
