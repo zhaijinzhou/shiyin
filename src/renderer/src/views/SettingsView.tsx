@@ -52,6 +52,19 @@ export function SettingsView(): JSX.Element {
     if (result && !result.canceled && result.path) app.toast('success', t('toast.exported', { path: result.path }))
   }
 
+  const exportProgress = async (): Promise<void> => {
+    const result = await app.runTask(() => api.data.exportProgress({}), { silentError: true })
+    if (!result || result.canceled) return
+    if (!result.episodeCount) {
+      app.toast('info', t('toast.exportEmptyProgress'))
+      return
+    }
+    app.toast(
+      'success',
+      t('toast.exportedProgress', { n: result.episodeCount, skipped: result.skipped ?? 0 })
+    )
+  }
+
 
   const resetSettings = async (): Promise<void> => {
     setConfirmReset(false)
@@ -298,6 +311,9 @@ export function SettingsView(): JSX.Element {
               </button>
               <button className="ghost-button" onClick={() => void exportLibrary()}>
                 {t('settings.exportLibrary')}
+              </button>
+              <button className="ghost-button" onClick={() => void exportProgress()}>
+                {t('settings.exportProgress')}
               </button>
               <button className="ghost-button" onClick={() => setConfirmTraces(true)}>
                 {t('settings.clearTraces')}

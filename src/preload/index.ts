@@ -134,6 +134,7 @@ const api: ShiYinApi = {
     exportOpml: () => invoke(IPC.exportOpml),
     importOpml: () => invoke(IPC.importOpml),
     exportLibrary: () => invoke(IPC.exportLibrary),
+    exportProgress: (input) => invoke(IPC.exportProgress, input),
     clearTraces: (input) => invoke(IPC.clearTraces, input)
   },
   app: {

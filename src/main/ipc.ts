@@ -18,6 +18,7 @@ import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
 import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '@shared/notes'
+import { buildProgressExport } from '@shared/progress-export'
 import { buildShareCardSvg } from '@shared/share-card'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
@@ -640,6 +641,33 @@ export function registerIpcHandlers(context: IpcContext): void {
     copyFileSync(store.libraryFile, target)
     return { canceled: false, path: target }
   })
+  handle<{ podcastId?: string | null }, { canceled: boolean; path?: string; episodeCount?: number; skipped?: number }>(
+    IPC.exportProgress,
+    async (input) => {
+      const snapshot = store.snapshot()
+      const file = buildProgressExport({
+        podcasts: snapshot.podcasts,
+        episodes: snapshot.episodes,
+        history: snapshot.history,
+        appVersion: snapshot.appVersion,
+        exportedAt: new Date().toISOString(),
+        podcastId: input?.podcastId ?? null
+      })
+      if (file.episodes.length === 0) {
+        return { canceled: false, episodeCount: 0, skipped: 0 }
+      }
+      const target = await saveAs(context.getWindow(), {
+        title: '导出进度 JSON',
+        defaultPath: join(app.getPath('documents'), `${APP_NAME}-进度-${dateStamp()}.json`),
+        filters: [{ name: 'JSON', extensions: ['json'] }]
+      })
+      if (!target) return { canceled: true }
+      writeFileSync(`${target}.tmp`, JSON.stringify(file, null, 2), 'utf8')
+      renameSync(`${target}.tmp`, target)
+      return { canceled: false, path: target, episodeCount: file.counts.episodeCount, skipped: file.counts.skipped }
+    }
+  )
+
   handle(IPC.clearTraces, async (input: { history: boolean; caches: boolean }) => {
     store.clearTraces({ history: Boolean(input?.history) })
     store.flushNow()

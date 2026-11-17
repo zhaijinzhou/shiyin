@@ -671,6 +671,13 @@ export interface ShiYinApi {
       foldersCreated?: number
     }>
     exportLibrary(): Promise<{ canceled: boolean; path?: string }>
+    /** 进度 JSON 导出（REQ-12-003 / D-055）：只含进度/历史，来源缺失标注。 */
+    exportProgress(input: { podcastId?: string | null }): Promise<{
+      canceled: boolean
+      path?: string
+      episodeCount?: number
+      skipped?: number
+    }>
     clearTraces(input: { history: boolean; caches: boolean; downloads?: boolean }): Promise<void>
   }
   app: {
@@ -776,6 +783,7 @@ export const IPC = {
   exportOpml: 'shiyin:data:export-opml',
   importOpml: 'shiyin:data:import-opml',
   exportLibrary: 'shiyin:data:export-library',
+  exportProgress: 'shiyin:data:export-progress',
   clearTraces: 'shiyin:data:clear-traces',
   appVersion: 'shiyin:app:version',
   openExternal: 'shiyin:app:open-external',
