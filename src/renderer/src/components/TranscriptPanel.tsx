@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { findActiveCueIndex } from '@shared/transcript'
 import type { TranscriptResult } from '@shared/contracts'
 import { formatDuration } from '@shared/media'
 import { useApp } from '../state/AppProvider'
@@ -27,6 +28,15 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
   const [result, setResult] = useState<TranscriptResult | null>(null)
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [autoFollow, setAutoFollow] = useState(true)
+  /** 截图/调试：?cue=<秒> 指定高亮位置（无播放时也显示跟随效果）。 */
+  const forcedCue = (() => {
+    const raw = new URLSearchParams(window.location.search).get('cue')
+    if (!raw) return null
+    const value = Number(raw)
+    return Number.isFinite(value) && value >= 0 ? value : null
+  })()
+  const listRef = useRef<HTMLDivElement | null>(null)
 
   const load = async (): Promise<void> => {
     setLoading(true)
@@ -66,6 +76,30 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
     if (!response || response.canceled) return
     app.toast('success', t('transcript.imported', { n: response.count }))
     void load()
+  }
+
+  const playingThisEpisode = player.status.episodeId === episodeId && player.status.playing
+  const followPosition =
+    forcedCue !== null ? forcedCue : playingThisEpisode ? player.status.position : player.status.episodeId === episodeId ? player.status.position : null
+
+  const activeCueIndex = useMemo(() => {
+    if (!result || selectMode || followPosition === null) return -1
+    return findActiveCueIndex(result.cues, followPosition)
+  }, [result, selectMode, followPosition])
+
+  /** 自动滚动到当前句；用户手动滚动后暂停跟随，直到点击「回到当前」。 */
+  useEffect(() => {
+    if (!autoFollow || activeCueIndex < 0) return
+    const container = listRef.current
+    if (!container) return
+    const target = container.querySelector<HTMLElement>(`[data-cue-index="${activeCueIndex}"]`)
+    if (!target) return
+    const top = target.offsetTop - container.clientHeight / 2 + target.clientHeight / 2
+    container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+  }, [activeCueIndex, autoFollow])
+
+  const backToCurrent = (): void => {
+    setAutoFollow(true)
   }
 
   const toggleCue = (index: number): void => {
@@ -148,6 +182,11 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
                 {selectMode ? t('transcript.exitSelect') : t('transcript.selectMode')}
               </button>
             ) : null}
+            {!selectMode && !autoFollow ? (
+              <button className="ghost-button small is-active" onClick={backToCurrent}>
+                {t('transcript.backToCurrent')}
+              </button>
+            ) : null}
             {selectMode ? (
               <button className="primary-button small" disabled={selected.size === 0} onClick={() => void saveQuote()}>
                 {t('transcript.saveQuote', { n: selected.size })}
@@ -197,13 +236,21 @@ export function TranscriptPanel({ episodeId, onClose }: { episodeId: string; onC
               </div>
             </div>
           ) : result && result.cues.length > 0 ? (
-            <div className="transcript-list">
+            <div
+              className="transcript-list"
+              ref={listRef}
+              onWheel={() => setAutoFollow(false)}
+              onTouchMove={() => setAutoFollow(false)}
+            >
               {result.cues.map((cue, index) => {
                 const active = selected.has(index)
                 return (
                   <button
                     key={`${cue.start}-${index}`}
-                    className={`cue-row ${selectMode && active ? 'is-selected' : ''}`}
+                    data-cue-index={index}
+                    className={`cue-row ${selectMode && active ? 'is-selected' : ''} ${
+                      !selectMode && index === activeCueIndex ? 'is-active' : ''
+                    }`}
                     onClick={() => (selectMode ? toggleCue(index) : jump(cue.start))}
                   >
                     {selectMode ? (

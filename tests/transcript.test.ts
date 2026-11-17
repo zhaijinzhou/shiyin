@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTranscript, guessFormat, parseTimestamp, parseTranscript } from '../src/shared/transcript'
+import { findActiveCueIndex, formatTranscript, guessFormat, parseTimestamp, parseTranscript } from '../src/shared/transcript'
 
 const SRT = `1
 00:00:01,000 --> 00:00:03,500
@@ -98,5 +98,42 @@ describe('formatTranscript / guessFormat', () => {
     expect(guessFormat('a.json')).toBe('json')
     expect(guessFormat('a.txt', 'WEBVTT\n')).toBe('vtt')
     expect(guessFormat('a.txt', '1\n00:00:01,000 --> 00:00:02,000\nx')).toBe('srt')
+  })
+})
+
+describe('findActiveCueIndex（REQ-06-003 播放跟随高亮）', () => {
+  const cues = [
+    { start: 0, end: 6.5, text: '第一句' },
+    { start: 6.5, end: 14, text: '第二句' },
+    { start: 20, end: 30, text: '第三句' }
+  ]
+
+  it('命中起始/中间位置', () => {
+    expect(findActiveCueIndex(cues, 0)).toBe(0)
+    expect(findActiveCueIndex(cues, 3)).toBe(0)
+    expect(findActiveCueIndex(cues, 6.5)).toBe(1)
+    expect(findActiveCueIndex(cues, 13.9)).toBe(1)
+    expect(findActiveCueIndex(cues, 25)).toBe(2)
+  })
+
+  it('句子间隙/结束后返回 -1（不误高亮）', () => {
+    expect(findActiveCueIndex(cues, 15)).toBe(-1)
+    expect(findActiveCueIndex(cues, 19.9)).toBe(-1)
+    expect(findActiveCueIndex(cues, 30)).toBe(-1)
+    expect(findActiveCueIndex(cues, 999)).toBe(-1)
+  })
+
+  it('负位置/空列表/非法值安全返回 -1', () => {
+    expect(findActiveCueIndex(cues, -1)).toBe(-1)
+    expect(findActiveCueIndex([], 5)).toBe(-1)
+    expect(findActiveCueIndex(cues, Number.NaN)).toBe(-1)
+  })
+
+  it('大量字幕用二分查找仍然正确', () => {
+    const many = Array.from({ length: 1000 }, (_, index) => ({ start: index * 10, end: index * 10 + 9, text: `句 ${index}` }))
+    expect(findActiveCueIndex(many, 0)).toBe(0)
+    expect(findActiveCueIndex(many, 5000)).toBe(500)
+    expect(findActiveCueIndex(many, 5009)).toBe(-1)
+    expect(findActiveCueIndex(many, 5010)).toBe(501)
   })
 })

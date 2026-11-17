@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-028 播放跟随高亮：二分查找当前句 + 用户滚动优先
+
+- **背景**：REQ-06-003 要求「播放推进时高亮当前句并自动滚动；用户手动滚动后暂停自动跟随，点击『回到当前』才恢复」。现有字幕已带起止时间，无需等实验性转写。
+- **备选**：A. 逐帧比较所有句子（O(n) 每 250ms，长字幕浪费）；B. 二分查找 `start<=pos<end`（本方案）；C. 用 `requestAnimationFrame` 同步（无必要）。
+- **决策**：B。`shared/transcript.ts#findActiveCueIndex` 二分查找，间隙返回 -1 避免误高亮；面板用 `data-cue-index` + `offsetTop` 居中滚动；`onWheel`/`onTouchMove` 视为手动滚动 → `autoFollow=false` 并显示「回到当前」；点击句子/回到当前恢复跟随。
+- **后果**：只在面板打开且当前集匹配时高亮；不改变字幕解析与导出；无播放时不高亮（截图通过 `?cue=` 注入位置）。
+- **验证**：`tests/transcript.test.ts` 新增 4 用例（命中/间隙/非法值/1000 句二分）；`screenshots/29-transcript-follow.png`。
+
 ### ADR-027 自动更新：评估后推迟，v0.2.0 维持手动更新
 
 - **背景**：G8 剩余项包含「自动更新机制」。electron-updater 是 Electron 生态的常规方案，但引入它会带来新的分发与信任要求。
@@ -439,6 +447,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.19 | 新增 ADR-028（播放跟随高亮：二分查找当前句 + 用户滚动优先）与 `findActiveCueIndex` |
 | 2026-11-18 | v1.18 | 新增 ADR-027（自动更新：评估后推迟，维持手动更新）；发布 v0.2.0（安装包 + 便携版 + 发布说明 + REL-0.2.0） |
 | 2026-11-18 | v1.17 | 新增 ADR-026（分享卡片：SVG 纯字符串生成）与 `shared/share-card`、`ShareCardDialog` |
 | 2026-11-18 | v1.16 | 新增 ADR-025（收听统计：纯函数聚合 + 本地时区口径）与 `shared/listening-stats`、`renderer/stats` 模块 |

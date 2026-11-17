@@ -507,6 +507,8 @@ const zhCN: Dict = {
   'card.sourceMissing': '来源单集已不存在，无法生成分享卡片。',
   'card.themeDark': '深色卡片',
   'card.themeLight': '浅色卡片',
+  'transcript.backToCurrent': '回到当前',
+  'transcript.followHint': '播放时自动高亮并滚动；手动滚动后暂停跟随',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1011,6 +1013,8 @@ const enUS: Dict = {
   'card.sourceMissing': 'The source episode no longer exists, so a share card cannot be generated.',
   'card.themeDark': 'Dark card',
   'card.themeLight': 'Light card',
+  'transcript.backToCurrent': 'Back to current',
+  'transcript.followHint': 'Highlights and scrolls while playing; pause on manual scroll',
   'starred.orphan': 'Show unsubscribed'
 }
 

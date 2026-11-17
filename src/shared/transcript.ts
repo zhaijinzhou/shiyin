@@ -154,3 +154,30 @@ export function guessFormat(fileName: string, content = ''): TranscriptFormat {
   if (content.trim().startsWith('{') || content.trim().startsWith('[')) return 'json'
   return /WEBVTT/i.test(content) ? 'vtt' : 'srt'
 }
+
+/**
+ * 找到当前播放位置对应的字幕句下标（REQ-06-003 播放跟随高亮）。
+ *
+ * 规则：返回满足 `start <= position < end` 的句；没有则返回 -1。
+ * 位置在两句之间的间隙时返回 -1（不误高亮到下一句）。
+ */
+export function findActiveCueIndex(cues: TranscriptCue[], positionSec: number): number {
+  if (!Array.isArray(cues) || cues.length === 0) return -1
+  const position = Number(positionSec)
+  if (!Number.isFinite(position) || position < 0) return -1
+  let low = 0
+  let high = cues.length - 1
+  let candidate = -1
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    if (cues[mid].start <= position) {
+      candidate = mid
+      low = mid + 1
+    } else {
+      high = mid - 1
+    }
+  }
+  if (candidate === -1) return -1
+  const cue = cues[candidate]
+  return position < cue.end ? candidate : -1
+}

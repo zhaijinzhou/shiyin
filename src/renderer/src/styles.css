@@ -1973,6 +1973,18 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
 }
 
 
+/* 播放跟随高亮（REQ-06-003） ------------------------------------------- */
+
+.cue-row.is-active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.cue-row.is-active .cue-time {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* 摘录笔记（REQ-07-002） ------------------------------------------------ */
 
 .cue-check {
