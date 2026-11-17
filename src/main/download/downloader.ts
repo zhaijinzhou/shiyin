@@ -1,0 +1,281 @@
+import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
+import { dirname, extname, join, resolve, sep } from 'node:path'
+import type { DownloadState, Episode, Podcast } from '@shared/contracts'
+import { AppError } from '../lib/errors'
+import { assertHttpUrl } from '../lib/http'
+import { USER_AGENT } from '../lib/http'
+import type { LibraryStore } from '../store/library-store'
+
+/**
+ * 下载管理（REQ-05-001 / 05-005 / 05-007 / 05-008）。
+ *
+ * 设计要点：
+ * - 单任务用 `<file>.part` 落盘，完成后 rename，保证不出现半截「已完成」文件；
+ * - 续传使用 HTTP Range；服务端不支持 Range 时从头覆盖；
+ * - 所有路径都必须落在设置里的下载目录内（防路径穿越，见 main/lib/errors pathOutside）；
+ * - 进度事件节流 400ms，避免 IPC 洪水。
+ */
+
+export interface DownloaderDeps {
+  store: LibraryStore
+  now?: () => number
+  onProgress?: (episodeId: string, received: number, total: number, state: DownloadState) => void
+  onComplete?: (episode: Episode, podcast: Podcast | undefined) => void
+  onFailed?: (episode: Episode, podcast: Podcast | undefined, message: string) => void
+  onChange?: () => void
+}
+
+interface ActiveTask {
+  episodeId: string
+  controller: AbortController
+  lastEmit: number
+}
+
+const PROGRESS_EMIT_INTERVAL_MS = 400
+const MAX_RETRIES = 2
+
+export class DownloadManager {
+  private readonly store: LibraryStore
+  private readonly now: () => number
+  private readonly deps: DownloaderDeps
+  private pending: string[] = []
+  private active = new Map<string, ActiveTask>()
+  private disposed = false
+
+  constructor(deps: DownloaderDeps) {
+    this.deps = deps
+    this.store = deps.store
+    this.now = deps.now ?? (() => Date.now())
+  }
+
+  enqueue(episodeIds: string[]): void {
+    if (this.disposed) return
+    const queued: string[] = []
+    for (const episodeId of episodeIds) {
+      const episode = this.store.getEpisode(episodeId)
+      if (!episode || !episode.audioUrl) continue
+      if (episode.download.state === 'done' || episode.download.state === 'downloading') continue
+      if (this.pending.includes(episodeId) || this.active.has(episodeId)) continue
+      this.store.setDownload(episodeId, { state: 'queued', error: null })
+      this.pending.push(episodeId)
+      queued.push(episodeId)
+    }
+    if (queued.length > 0) {
+      this.deps.onChange?.()
+      this.pump()
+    }
+  }
+
+  cancel(episodeId: string): void {
+    const task = this.active.get(episodeId)
+    if (task) {
+      task.controller.abort()
+      return
+    }
+    this.pending = this.pending.filter((id) => id !== episodeId)
+    const episode = this.store.getEpisode(episodeId)
+    if (episode && episode.download.state !== 'done') {
+      this.store.setDownload(episodeId, { state: 'none', error: null })
+      this.deps.onChange?.()
+    }
+  }
+
+  /** 删除已下载文件（REQ-05-007）。 */
+  remove(episodeId: string): void {
+    this.cancel(episodeId)
+    const episode = this.store.getEpisode(episodeId)
+    if (!episode) return
+    const files = [episode.download.filePath, this.partPathFor(episode)].filter((path): path is string => Boolean(path))
+    for (const file of files) {
+      try {
+        if (existsSync(file) && this.isInsideDownloadDir(file)) unlinkSync(file)
+      } catch (error) {
+        console.error('[download] 删除文件失败', file, error)
+      }
+    }
+    this.store.setDownload(episodeId, { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null })
+    this.deps.onChange?.()
+  }
+
+  /** 应用退出时调用：中断任务，保留 .part 供下次续传。 */
+  dispose(): void {
+    this.disposed = true
+    for (const task of this.active.values()) task.controller.abort()
+    this.active.clear()
+    this.pending = []
+  }
+
+  isActive(episodeId: string): boolean {
+    return this.active.has(episodeId)
+  }
+
+  private pump(): void {
+    if (this.disposed) return
+    const limit = Math.max(1, this.store.getSettings().maxConcurrentDownloads)
+    while (this.active.size < limit && this.pending.length > 0) {
+      const episodeId = this.pending.shift()
+      if (!episodeId) break
+      const episode = this.store.getEpisode(episodeId)
+      if (!episode) continue
+      void this.run(episode)
+    }
+  }
+
+  private async run(episode: Episode): Promise<void> {
+    const controller = new AbortController()
+    this.active.set(episode.id, { episodeId: episode.id, controller, lastEmit: 0 })
+    this.store.setDownload(episode.id, { state: 'downloading', error: null })
+    this.deps.onChange?.()
+
+    let attempt = 0
+    for (;;) {
+      try {
+        await this.downloadOnce(episode.id, controller.signal)
+        const finished = this.store.getEpisode(episode.id)
+        if (finished) {
+          this.deps.onComplete?.(finished, this.store.getPodcast(finished.podcastId))
+        }
+        break
+      } catch (error) {
+        if (controller.signal.aborted || this.disposed) {
+          this.store.setDownload(episode.id, { state: 'none', error: null })
+          break
+        }
+        const message = error instanceof Error ? error.message : String(error)
+        attempt += 1
+        if (attempt > MAX_RETRIES) {
+          this.store.setDownload(episode.id, { state: 'error', error: message })
+          const failed = this.store.getEpisode(episode.id)
+          if (failed) this.deps.onFailed?.(failed, this.store.getPodcast(failed.podcastId), message)
+          break
+        }
+        await new Promise((resolveSleep) => setTimeout(resolveSleep, 800 * attempt))
+      }
+    }
+
+    this.active.delete(episode.id)
+    this.deps.onChange?.()
+    this.pump()
+  }
+
+  private async downloadOnce(episodeId: string, signal: AbortSignal): Promise<void> {
+    const episode = this.store.getEpisode(episodeId)
+    if (!episode) throw new AppError('unknown', 'episode missing')
+    const url = assertHttpUrl(episode.audioUrl)
+    const filePath = this.filePathFor(episode)
+    const partPath = `${filePath}.part`
+    mkdirSync(dirname(filePath), { recursive: true })
+
+    const existingBytes = existsSync(partPath) ? Math.max(0, statSync(partPath).size) : 0
+    const headers: Record<string, string> = { 'user-agent': USER_AGENT, accept: '*/*' }
+    if (existingBytes > 0) headers.range = `bytes=${existingBytes}-`
+
+    const response = await fetch(url, { signal, headers, redirect: 'follow' })
+    if (!response.ok && response.status !== 206) {
+      throw new AppError('http', `HTTP ${response.status}`)
+    }
+    const resumed = response.status === 206 && existingBytes > 0 && response.body !== null
+    const declaredLength = Number(response.headers.get('content-length') ?? '0')
+    const total = resumed ? existingBytes + (Number.isFinite(declaredLength) ? declaredLength : 0) : declaredLength
+    let received = resumed ? existingBytes : 0
+
+    if (!resumed) {
+      // 服务端不支持续传或之前没有分片：从零开始
+      if (existsSync(partPath)) unlinkSync(partPath)
+    }
+
+    const stream = createWriteStream(partPath, { flags: resumed ? 'a' : 'w' })
+    const reader = response.body?.getReader()
+    if (!reader) {
+      stream.end()
+      throw new AppError('network', 'empty response body')
+    }
+    const write = (chunk: Uint8Array): Promise<void> =>
+      new Promise((resolveWrite, rejectWrite) => {
+        stream.write(chunk, (error) => (error ? rejectWrite(error) : resolveWrite()))
+      })
+
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!value) continue
+        received += value.byteLength
+        await write(value)
+        this.emitProgress(episodeId, received, total)
+      }
+      await new Promise<void>((resolveEnd, rejectEnd) => {
+        stream.end((error?: Error | null) => (error ? rejectEnd(error) : resolveEnd()))
+      })
+    } catch (error) {
+      stream.destroy()
+      throw error
+    }
+
+    const finalSize = existsSync(partPath) ? statSync(partPath).size : 0
+    if (finalSize === 0) throw new AppError('network', 'downloaded file is empty')
+    renameSync(partPath, filePath)
+    this.store.setDownload(episodeId, {
+      state: 'done',
+      filePath,
+      bytes: finalSize,
+      totalBytes: finalSize,
+      error: null
+    })
+    this.emitProgress(episodeId, finalSize, finalSize, 'done')
+  }
+
+  private emitProgress(episodeId: string, received: number, total: number, state: DownloadState = 'downloading'): void {
+    const task = this.active.get(episodeId)
+    const now = this.now()
+    if (task && now - task.lastEmit < PROGRESS_EMIT_INTERVAL_MS && state === 'downloading') return
+    if (task) task.lastEmit = now
+    this.store.setDownload(episodeId, { state, bytes: received, totalBytes: total })
+    this.deps.onProgress?.(episodeId, received, total, state)
+  }
+
+  private partPathFor(episode: Episode): string {
+    return `${this.filePathFor(episode)}.part`
+  }
+
+  private filePathFor(episode: Episode): string {
+    const settings = this.store.getSettings()
+    const root = resolve(settings.downloadDir)
+    const podcast = this.store.getPodcast(episode.podcastId)
+    const ext = this.extensionFor(episode)
+    const folder = sanitizeSegment(podcast?.title ?? episode.podcastId).slice(0, 60) || 'podcast'
+    const base = sanitizeSegment(episode.title).slice(0, 80) || episode.id
+    const suffix = episode.id.slice(3, 11)
+    const filePath = join(root, folder, `${base} [${suffix}]${ext}`)
+    const resolved = resolve(filePath)
+    if (resolved !== root && !resolved.startsWith(root + sep)) {
+      throw new AppError('pathOutside', resolved)
+    }
+    return resolved
+  }
+
+  private isInsideDownloadDir(filePath: string): boolean {
+    const root = resolve(this.store.getSettings().downloadDir)
+    const resolved = resolve(filePath)
+    return resolved === root || resolved.startsWith(root + sep)
+  }
+
+  private extensionFor(episode: Episode): string {
+    try {
+      const ext = extname(new URL(episode.audioUrl).pathname).toLowerCase()
+      if (/^\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac|mp4)$/.test(ext)) return ext
+    } catch {
+      /* ignore */
+    }
+    return '.mp3'
+  }
+}
+
+/** 文件名安全化：去掉 Windows 非法字符与控制字符。 */
+export function sanitizeSegment(input: string): string {
+  return input
+    .replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/[. ]+$/g, '')
+    .trim()
+}

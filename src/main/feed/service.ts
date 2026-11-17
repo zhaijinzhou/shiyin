@@ -1,0 +1,296 @@
+import type {
+  FeedPreview,
+  Podcast,
+  RefreshResult,
+  SubscribeInput,
+  SubscribeResult
+} from '@shared/contracts'
+import { AppError } from '../lib/errors'
+import { mapWithConcurrency } from '../lib/async'
+import { podcastIdForFeed } from '../lib/id'
+import type { ItunesCatalog } from '../catalog/itunes'
+import type { LibraryStore } from '../store/library-store'
+import { buildOpml, parseOpml } from './opml'
+import { extractItunesId, loadFeed, resolveFeed } from './discover'
+import type { ParsedFeed } from './rss'
+import { toEpisode } from './mapper'
+
+/**
+ * 订阅与刷新服务（REQ-01-007 / 02-001 / 02-007）。
+ *
+ * 职责边界：
+ * - 网络抓取 + 解析（discover.ts / rss.ts）
+ * - 领域对象构建、ID 生成、去重合并、失败计数（本文件）
+ * - 持久化只调用 LibraryStore，不直接读写文件
+ */
+
+export interface FeedServiceDeps {
+  store: LibraryStore
+  catalog: ItunesCatalog
+  now?: () => number
+  /** 新单集回调：用于系统通知与自动下载。 */
+  onNewEpisodes?: (podcast: Podcast, episodes: string[]) => void
+  /** 刷新失败回调（连续失败时提示用户）。 */
+  onFeedFailure?: (podcast: Podcast, error: string) => void
+}
+
+const REFRESH_CONCURRENCY = 4
+const BAD_FEED_FAILURE_THRESHOLD = 3
+
+export class FeedService {
+  private readonly store: LibraryStore
+  private readonly catalog: ItunesCatalog
+  private readonly now: () => number
+  private readonly onNewEpisodes?: (podcast: Podcast, episodeIds: string[]) => void
+  private readonly onFeedFailure?: (podcast: Podcast, error: string) => void
+
+  constructor(deps: FeedServiceDeps) {
+    this.store = deps.store
+    this.catalog = deps.catalog
+    this.now = deps.now ?? (() => Date.now())
+    this.onNewEpisodes = deps.onNewEpisodes
+    this.onFeedFailure = deps.onFeedFailure
+  }
+
+  async preview(feedUrlInput: string): Promise<FeedPreview> {
+    const resolved = await resolveFeed(feedUrlInput, { now: this.now() })
+    return {
+      feedUrl: resolved.feedUrl,
+      title: resolved.parsed.title,
+      author: resolved.parsed.author,
+      description: resolved.parsed.description,
+      imageUrl: resolved.parsed.imageUrl,
+      siteUrl: resolved.parsed.siteUrl,
+      language: resolved.parsed.language,
+      explicit: resolved.parsed.explicit,
+      episodeCount: resolved.parsed.episodes.length,
+      episodes: resolved.parsed.episodes.slice(0, 5).map((episode) => ({
+        title: episode.title,
+        pubDate: episode.pubDate,
+        durationSec: episode.durationSec,
+        description: episode.descriptionText,
+        audioUrl: episode.audioUrl
+      })),
+      podcasting2: resolved.parsed.podcasting2
+    }
+  }
+
+  async discover(input: string): Promise<{ feedUrl: string; title: string }> {
+    const resolved = await resolveFeed(input, { now: this.now() })
+    return { feedUrl: resolved.feedUrl, title: resolved.parsed.title }
+  }
+
+  async subscribe(input: SubscribeInput): Promise<SubscribeResult> {
+    const itunesId = input.itunesId?.trim() || (input.feedUrl ? extractItunesId(input.feedUrl) : null)
+    let feedUrl = input.feedUrl?.trim() ?? ''
+
+    if (!feedUrl && itunesId) {
+      feedUrl = await this.catalog.resolveFeedUrl(itunesId)
+    }
+    if (!feedUrl) throw new AppError('invalidUrl')
+
+    const resolved = await resolveFeed(feedUrl, { now: this.now() })
+    const effectiveFeedUrl = resolved.feedUrl || feedUrl
+    const podcastId = podcastIdForFeed(effectiveFeedUrl)
+
+    const existing = this.store.getPodcast(podcastId) ?? this.store.findPodcastByFeed(effectiveFeedUrl)
+    const catalogEntry = itunesId ? await this.catalog.lookup(itunesId).catch(() => null) : null
+    const podcast = this.buildPodcast({
+      podcastId,
+      parsed: resolved.parsed,
+      feedUrl: effectiveFeedUrl,
+      itunesId: itunesId ?? null,
+      catalogCover: catalogEntry?.imageUrl ?? ''
+    })
+
+    if (existing) {
+      this.store.updatePodcast(existing.id, {
+        lastFetchedAt: podcast.lastFetchedAt,
+        lastError: null,
+        failureCount: 0
+      })
+      const { added } = this.mergeFreshEpisodes(existing.id, resolved.parsed)
+      this.store.flushNow()
+      return { podcast: this.store.getPodcast(existing.id) ?? existing, newEpisodes: added, alreadySubscribed: true }
+    }
+
+    this.store.addPodcast(podcast)
+    const { added, episodeIds } = this.mergeFreshEpisodes(podcast.id, resolved.parsed)
+    this.store.flushNow()
+    if (added > 0) this.onNewEpisodes?.(podcast, episodeIds)
+    return { podcast, newEpisodes: added, alreadySubscribed: false }
+  }
+
+  /** 刷新全部订阅；podcastId 存在时只刷新该节目。 */
+  async refresh(podcastId?: string): Promise<RefreshResult> {
+    const targets = podcastId
+      ? this.store.getPodcasts().filter((podcast) => podcast.id === podcastId)
+      : this.store.getPodcasts()
+    if (targets.length === 0) return { updated: 0, newEpisodes: 0, failed: [] }
+
+    const outcomes = await mapWithConcurrency(targets, REFRESH_CONCURRENCY, async (podcast) => {
+      try {
+        const result = await this.refreshOne(podcast)
+        return { ok: true as const, podcast, newEpisodes: result.newEpisodes }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        this.recordFailure(podcast, message)
+        return { ok: false as const, podcast, error: message }
+      }
+    })
+
+    const failed = outcomes
+      .filter((outcome): outcome is { ok: false; podcast: Podcast; error: string } => !outcome.ok)
+      .map((outcome) => ({ podcastId: outcome.podcast.id, title: outcome.podcast.title, error: outcome.error }))
+    const updated = outcomes.filter((outcome) => outcome.ok).length
+    const newEpisodes = outcomes.reduce((sum, outcome) => sum + (outcome.ok ? outcome.newEpisodes : 0), 0)
+    this.store.flushNow()
+    return { updated, newEpisodes, failed }
+  }
+
+  /** 只刷新超过间隔的节目（供后台定时器使用）。 */
+  async refreshStale(intervalMin: number): Promise<RefreshResult> {
+    const now = this.now()
+    const targets = this.store.getPodcasts()
+    if (targets.length === 0) return { updated: 0, newEpisodes: 0, failed: [] }
+    const stale = targets.filter((podcast) => {
+      const interval = podcast.fetchIntervalMin > 0 ? podcast.fetchIntervalMin : intervalMin
+      if (interval <= 0) return false
+      return now - podcast.lastFetchedAt >= interval * 60 * 1000
+    })
+    if (stale.length === 0) return { updated: 0, newEpisodes: 0, failed: [] }
+    const outcomes = await mapWithConcurrency(stale, REFRESH_CONCURRENCY, async (podcast) => {
+      try {
+        const result = await this.refreshOne(podcast)
+        return { ok: true as const, newEpisodes: result.newEpisodes }
+      } catch (error) {
+        this.recordFailure(podcast, error instanceof Error ? error.message : String(error))
+        return { ok: false as const }
+      }
+    })
+    this.store.flushNow()
+    return {
+      updated: outcomes.filter((outcome) => outcome.ok).length,
+      newEpisodes: outcomes.reduce((sum, outcome) => sum + (outcome.ok ? outcome.newEpisodes : 0), 0),
+      failed: []
+    }
+  }
+
+  private async refreshOne(podcast: Podcast): Promise<{ newEpisodes: number }> {
+    const parsed = await loadFeed(podcast.feedUrl, { now: this.now() })
+    const now = this.now()
+    this.store.updatePodcast(podcast.id, {
+      title: parsed.title || podcast.title,
+      author: parsed.author || podcast.author,
+      description: parsed.description || podcast.description,
+      imageUrl: parsed.imageUrl || podcast.imageUrl,
+      siteUrl: parsed.siteUrl || podcast.siteUrl,
+      language: parsed.language || podcast.language,
+      categories: parsed.categories.length > 0 ? parsed.categories : podcast.categories,
+      explicit: parsed.explicit,
+      podcasting2: parsed.podcasting2,
+      lastFetchedAt: now,
+      lastError: null,
+      failureCount: 0
+    })
+    const { added, episodeIds } = this.mergeFreshEpisodes(podcast.id, parsed)
+    const updatedPodcast = this.store.getPodcast(podcast.id)
+    if (added > 0 && updatedPodcast) this.onNewEpisodes?.(updatedPodcast, episodeIds)
+    return { newEpisodes: added }
+  }
+
+  private mergeFreshEpisodes(podcastId: string, parsed: ParsedFeed): { added: number; episodeIds: string[] } {
+    const now = this.now()
+    const episodes = parsed.episodes.map((episode) => toEpisode(podcastId, episode, now))
+    const { added, addedEpisodes } = this.store.mergeEpisodes(podcastId, episodes)
+    this.store.updatePodcast(podcastId, {
+      episodeCount: this.store.getEpisodesOf(podcastId).length,
+      podcasting2: parsed.podcasting2
+    })
+    return { added, episodeIds: addedEpisodes.map((episode) => episode.id) }
+  }
+
+  private recordFailure(podcast: Podcast, message: string): void {
+    const failureCount = podcast.failureCount + 1
+    this.store.updatePodcast(podcast.id, {
+      lastError: message,
+      failureCount,
+      lastFetchedAt: podcast.lastFetchedAt
+    })
+    if (failureCount === BAD_FEED_FAILURE_THRESHOLD) {
+      const current = this.store.getPodcast(podcast.id)
+      if (current) this.onFeedFailure?.(current, message)
+    }
+  }
+
+  private buildPodcast(input: {
+    podcastId: string
+    parsed: ParsedFeed
+    feedUrl: string
+    itunesId: string | null
+    catalogCover: string
+  }): Podcast {
+    const now = this.now()
+    const { parsed } = input
+    return {
+      id: input.podcastId,
+      title: parsed.title,
+      author: parsed.author,
+      description: parsed.description,
+      imageUrl: parsed.imageUrl || input.catalogCover,
+      feedUrl: input.feedUrl,
+      siteUrl: parsed.siteUrl,
+      language: parsed.language,
+      categories: parsed.categories,
+      explicit: parsed.explicit,
+      itunesId: input.itunesId,
+      subscribedAt: now,
+      lastFetchedAt: now,
+      lastEpisodeAt: parsed.episodes.reduce((max, episode) => Math.max(max, episode.pubDate), 0),
+      sortIndex: 0,
+      tags: [],
+      podcasting2: parsed.podcasting2,
+      fetchIntervalMin: 0,
+      autoDownload: false,
+      autoDownloadLimit: 1,
+      lastError: null,
+      failureCount: 0,
+      episodeCount: parsed.episodes.length
+    }
+  }
+
+  /* -------------------------------------------------------------- */
+  /* OPML                                                            */
+  /* -------------------------------------------------------------- */
+
+  exportOpml(): string {
+    return buildOpml(
+      this.store.getPodcasts().map((podcast) => ({
+        title: podcast.title,
+        feedUrl: podcast.feedUrl,
+        siteUrl: podcast.siteUrl,
+        itunesId: podcast.itunesId
+      })),
+      { createdAt: this.now() }
+    )
+  }
+
+  async importOpml(xml: string): Promise<{ imported: number; failed: Array<{ title: string; reason: string }> }> {
+    const parsed = parseOpml(xml)
+    if (parsed.entries.length === 0) throw new AppError('invalidFeed', 'OPML 中没有可导入的订阅')
+    const existing = new Set(this.store.getPodcasts().map((podcast) => podcast.feedUrl))
+    let imported = 0
+    const failed: Array<{ title: string; reason: string }> = []
+    await mapWithConcurrency(parsed.entries, 3, async (entry) => {
+      if (existing.has(entry.feedUrl)) return
+      try {
+        await this.subscribe({ feedUrl: entry.feedUrl })
+        imported += 1
+      } catch (error) {
+        failed.push({ title: entry.title || entry.feedUrl, reason: error instanceof Error ? error.message : String(error) })
+      }
+    })
+    this.store.flushNow()
+    return { imported, failed }
+  }
+}

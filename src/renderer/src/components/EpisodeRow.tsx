@@ -1,0 +1,164 @@
+import type { Episode, Podcast } from '@shared/contracts'
+import { formatDuration, formatRelativeDate } from '@shared/media'
+import { useI18n } from '../hooks/useI18n'
+import { useEpisodeActions } from '../hooks/useEpisodeActions'
+import { usePlayer } from '../state/PlayerProvider'
+import { Icon } from './Icons'
+
+function clipText(text: string, max: number): string {
+  const value = (text ?? '').replace(/\s+/g, ' ').trim()
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value
+}
+
+export interface EpisodeRowProps {
+  episode: Episode
+  podcast?: Podcast
+  /** 在跨节目列表（队列/历史/下载）中显示节目名。 */
+  showPodcast?: boolean
+  onOpenPodcast?: () => void
+}
+
+/** 单集列表行：播放、进度、收藏、下载、归档、队列（REQ-03 / 05）。 */
+export function EpisodeRow({ episode, podcast, showPodcast = false, onOpenPodcast }: EpisodeRowProps): JSX.Element {
+  const { t, locale } = useI18n()
+  const player = usePlayer()
+  const actions = useEpisodeActions(episode)
+
+  const isCurrent = player.status.episodeId === episode.id
+  const playing = isCurrent && player.status.playing
+  const progress = isCurrent
+    ? { position: player.status.position, duration: player.status.duration || episode.durationSec }
+    : { position: episode.progress?.positionSec ?? 0, duration: episode.progress?.durationSec || episode.durationSec }
+  const progressPercent = progress.duration > 0 ? Math.min(100, (progress.position / progress.duration) * 100) : 0
+  const showProgress = !episode.progress?.completed && progressPercent > 1 && Math.floor(progress.position) > 0
+  const unplayed = !episode.progress?.completed && !episode.archived
+  const download = episode.download
+  const downloadPercent = download.totalBytes > 0 ? Math.min(100, Math.round((download.bytes / download.totalBytes) * 100)) : 0
+
+  return (
+    <article
+      className={`episode-row ${playing ? 'playing' : ''} ${episode.archived ? 'archived' : ''} ${episode.progress?.completed ? 'completed' : ''}`}
+    >
+      <button
+        className={`episode-play-button ${playing ? 'is-playing' : ''}`}
+        onClick={() => (isCurrent ? player.toggle() : actions.play())}
+        aria-label={playing ? t('common.pause') : t('common.play')}
+      >
+        <Icon name={playing ? 'pause' : 'play'} size={17} />
+      </button>
+
+      <div className="episode-main">
+        <div className="episode-title-line">
+          <button className="episode-title" onClick={() => (isCurrent ? player.toggle() : actions.play())} title={episode.title}>
+            {episode.title}
+          </button>
+          {episode.starred ? (
+            <span className="episode-star" title={t('podcast.star')}>
+              <Icon name="star-filled" size={14} />
+            </span>
+          ) : null}
+          {unplayed ? <span className="dot-unplayed" title={t('podcast.filterUnplayed')} /> : null}
+        </div>
+
+        <div className="episode-meta-line">
+          {showPodcast && podcast ? (
+            <button className="link-button meta-link" onClick={onOpenPodcast}>
+              {podcast.title}
+            </button>
+          ) : null}
+          <span>{formatRelativeDate(episode.pubDate, Date.now(), locale)}</span>
+          <span className="meta-sep">·</span>
+          <span>{formatDuration(episode.durationSec)}</span>
+          {episode.transcriptUrl ? <span className="chip chip-static">字幕</span> : null}
+          {episode.chaptersUrl ? <span className="chip chip-static">章节</span> : null}
+          {download.state === 'done' ? (
+            <span className="chip chip-static chip-ok">
+              <Icon name="check" size={11} /> 已下载
+            </span>
+          ) : null}
+          {download.state === 'error' ? <span className="chip chip-static chip-warn">下载失败</span> : null}
+        </div>
+
+        {episode.description ? <p className="episode-desc">{clipText(episode.description, 180)}</p> : null}
+
+        {showProgress ? (
+          <div className="episode-progress" role="progressbar" aria-valuenow={Math.round(progressPercent)} aria-valuemin={0} aria-valuemax={100}>
+            <span className="episode-progress-fill" style={{ width: `${progressPercent}%` }} />
+          </div>
+        ) : null}
+      </div>
+
+      <div className="episode-actions">
+        <button
+          className={`icon-button ${episode.starred ? 'is-active' : ''}`}
+          onClick={() => void actions.toggleStar()}
+          title={episode.starred ? t('podcast.unstar') : t('podcast.star')}
+          aria-label={episode.starred ? t('podcast.unstar') : t('podcast.star')}
+        >
+          <Icon name={episode.starred ? 'star-filled' : 'star'} size={16} />
+        </button>
+
+        {download.state === 'downloading' || download.state === 'queued' ? (
+          <button
+            className="icon-button download-progress-button"
+            onClick={() => void actions.cancelDownload()}
+            title={t('downloads.cancel')}
+            aria-label={t('downloads.cancel')}
+          >
+            <span className="download-percent">{download.state === 'queued' ? '…' : `${downloadPercent}%`}</span>
+            <Icon name="close" size={12} className="download-cancel-icon" />
+          </button>
+        ) : download.state === 'done' ? (
+          <button className="icon-button is-active" onClick={() => void actions.openFolder()} title={t('downloads.openFolder')} aria-label={t('downloads.openFolder')}>
+            <Icon name="check" size={17} />
+          </button>
+        ) : (
+          <button className="icon-button" onClick={() => void actions.download()} title={t('podcast.download')} aria-label={t('podcast.download')}>
+            <Icon name="downloads" size={17} />
+          </button>
+        )}
+
+        <button
+          className="icon-button"
+          onClick={() => void actions.addToQueue('end')}
+          title={t('podcast.addToQueue')}
+          aria-label={t('podcast.addToQueue')}
+        >
+          <Icon name="plus" size={17} />
+        </button>
+
+        <details className="menu">
+          <summary className="icon-button menu-trigger" aria-label={t('common.more')} title={t('common.more')}>
+            <Icon name="more" size={17} />
+          </summary>
+          <div className="menu-panel" role="menu">
+            <button role="menuitem" onClick={() => void actions.addToQueue('next')}>
+              {t('podcast.playNext')}
+            </button>
+            <button role="menuitem" onClick={() => void actions.markPlayed(!episode.progress?.completed)}>
+              {episode.progress?.completed ? t('podcast.markUnplayed') : t('podcast.markPlayed')}
+            </button>
+            <button role="menuitem" onClick={() => void actions.toggleArchive()}>
+              {episode.archived ? t('podcast.unarchive') : t('podcast.archive')}
+            </button>
+            {episode.progress ? (
+              <button role="menuitem" onClick={() => void actions.clearProgress()}>
+                {t('podcast.clearProgress')}
+              </button>
+            ) : null}
+            {download.state === 'done' ? (
+              <button role="menuitem" onClick={() => void actions.removeDownload()}>
+                {t('downloads.delete')}
+              </button>
+            ) : null}
+            {episode.link ? (
+              <button role="menuitem" onClick={() => void actions.openLink()}>
+                {t('podcast.website')}
+              </button>
+            ) : null}
+          </div>
+        </details>
+      </div>
+    </article>
+  )
+}

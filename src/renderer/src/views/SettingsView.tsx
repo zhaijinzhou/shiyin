@@ -1,0 +1,328 @@
+import { useState, type ReactNode } from 'react'
+import type { Density, Locale, ThemeMode } from '@shared/contracts'
+import { useApp } from '../state/AppProvider'
+import { useI18n } from '../hooks/useI18n'
+import { api } from '../lib/api'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Icon } from '../components/Icons'
+
+const ACCENTS = ['#6c8cff', '#22c55e', '#f97316', '#ec4899', '#14b8a6', '#a855f7']
+const SKIP_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
+const RATES = [0.8, 1, 1.2, 1.5, 1.8, 2, 2.5, 3]
+const THEMES: ThemeMode[] = ['system', 'light', 'dark', 'oled']
+
+/** 设置页（REQ-11-004 / 11-005 / 11-006 / 02-007 / 05-008 / 12-003 / 12-004）。 */
+export function SettingsView(): JSX.Element {
+  const app = useApp()
+  const { t } = useI18n()
+  const settings = app.settings
+  const [confirmTraces, setConfirmTraces] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [clearHistory, setClearHistory] = useState(true)
+
+  const update = async (patch: Record<string, unknown>): Promise<void> => {
+    await app.runTask(() => api.settings.update(patch as never), { silentError: true })
+  }
+
+  const exportOpml = async (): Promise<void> => {
+    const result = await app.runTask(() => api.data.exportOpml(), { silentError: true })
+    if (result && !result.canceled && result.path) app.toast('success', t('toast.exported', { path: result.path }))
+  }
+
+  const importOpml = async (): Promise<void> => {
+    const result = await app.runTask(() => api.data.importOpml(), { silentError: true })
+    if (!result || result.canceled) return
+    if (result.failed.length > 0) app.toast('error', t('toast.importFailed', { n: result.failed.length }))
+    else app.toast('success', t('toast.imported', { n: result.imported }))
+  }
+
+  const exportLibrary = async (): Promise<void> => {
+    const result = await app.runTask(() => api.data.exportLibrary(), { silentError: true })
+    if (result && !result.canceled && result.path) app.toast('success', t('toast.exported', { path: result.path }))
+  }
+
+  const clearTraces = async (): Promise<void> => {
+    setConfirmTraces(false)
+    await app.runTask(() => api.data.clearTraces({ history: clearHistory, caches: true }), { successToast: t('toast.cleared') })
+  }
+
+  const resetSettings = async (): Promise<void> => {
+    setConfirmReset(false)
+    await app.runTask(() => api.settings.reset(), { successToast: t('toast.saved') })
+  }
+
+  return (
+    <div className="view settings-view">
+      <header className="view-header">
+        <div>
+          <h1 className="view-title">{t('settings.title')}</h1>
+          <p className="view-subtitle">{t('app.tagline')}</p>
+        </div>
+      </header>
+
+      <div className="settings-columns">
+        <div className="settings-column">
+          <Section title={t('settings.appearance')}>
+            <Row label={t('settings.theme')}>
+              <select value={settings.theme} onChange={(event) => void update({ theme: event.target.value })}>
+                {THEMES.map((theme) => (
+                  <option key={theme} value={theme}>
+                    {t(`settings.theme.${theme}`)}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label={t('settings.accent')}>
+              <div className="swatch-row">
+                {ACCENTS.map((color) => (
+                  <button
+                    key={color}
+                    className={`swatch ${settings.accent === color ? 'selected' : ''}`}
+                    style={{ background: color }}
+                    onClick={() => void update({ accent: color })}
+                    aria-label={color}
+                  />
+                ))}
+              </div>
+            </Row>
+            <Row label={t('settings.fontScale')} hint={`${Math.round(settings.fontScale * 100)}%`}>
+              <input
+                type="range"
+                min={0.8}
+                max={1.4}
+                step={0.05}
+                value={settings.fontScale}
+                onChange={(event) => void update({ fontScale: Number(event.target.value) })}
+              />
+            </Row>
+            <Row label={t('settings.density')}>
+              <select value={settings.density} onChange={(event) => void update({ density: event.target.value as Density })}>
+                <option value="comfortable">{t('settings.density.comfortable')}</option>
+                <option value="compact">{t('settings.density.compact')}</option>
+              </select>
+            </Row>
+            <Row label={t('settings.language')}>
+              <select value={settings.locale} onChange={(event) => void update({ locale: event.target.value as Locale })}>
+                <option value="zh-CN">简体中文</option>
+                <option value="en-US">English</option>
+              </select>
+            </Row>
+          </Section>
+
+          <Section title={t('settings.playback')}>
+            <Row label={t('settings.skipBack')}>
+              <select value={String(settings.skipBackSec)} onChange={(event) => void update({ skipBackSec: Number(event.target.value) })}>
+                {SKIP_OPTIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {value} 秒
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label={t('settings.skipForward')}>
+              <select
+                value={String(settings.skipForwardSec)}
+                onChange={(event) => void update({ skipForwardSec: Number(event.target.value) })}
+              >
+                {SKIP_OPTIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {value} 秒
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label={t('settings.playbackRate')}>
+              <select value={String(settings.playbackRate)} onChange={(event) => void update({ playbackRate: Number(event.target.value) })}>
+                {RATES.map((rate) => (
+                  <option key={rate} value={rate}>
+                    {rate.toFixed(1)}×
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label={t('settings.autoArchive')}>
+              <Toggle checked={settings.autoArchivePlayed} onChange={(value) => void update({ autoArchivePlayed: value })} />
+            </Row>
+          </Section>
+
+          <Section title={t('settings.downloads')}>
+            <Row label={t('downloads.dir')} stacked>
+              <div className="path-row">
+                <code className="path-text" title={settings.downloadDir}>
+                  {settings.downloadDir || '—'}
+                </code>
+                <button className="ghost-button small" onClick={() => void app.runTask(() => api.download.pickDirectory(), { silentError: true })}>
+                  {t('downloads.pickDir')}
+                </button>
+              </div>
+            </Row>
+            <Row label={t('settings.maxConcurrent')}>
+              <select
+                value={String(settings.maxConcurrentDownloads)}
+                onChange={(event) => void update({ maxConcurrentDownloads: Number(event.target.value) })}
+              >
+                {[1, 2, 3, 4, 5, 6].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label={t('settings.autoDownload')}>
+              <Toggle checked={settings.autoDownloadNew} onChange={(value) => void update({ autoDownloadNew: value })} />
+            </Row>
+          </Section>
+        </div>
+
+        <div className="settings-column">
+          <Section title={t('settings.search')}>
+            <Row label={t('settings.searchCountry')}>
+              <select
+                value={settings.searchCountry}
+                onChange={(event) => void update({ searchCountry: event.target.value })}
+              >
+                <option value="auto">{t('settings.searchCountry.auto')}</option>
+                <option value="cn">{t('settings.searchCountry.cn')}</option>
+                <option value="us">{t('settings.searchCountry.us')}</option>
+              </select>
+            </Row>
+          </Section>
+
+          <Section title={t('settings.desktop')}>
+            <Row label={t('settings.notifications')}>
+              <Toggle checked={settings.notifications} onChange={(value) => void update({ notifications: value })} />
+            </Row>
+            <Row label={t('settings.closeToTray')}>
+              <Toggle checked={settings.closeToTray} onChange={(value) => void update({ closeToTray: value })} />
+            </Row>
+          </Section>
+
+          <Section title={t('settings.data')}>
+            <p className="settings-note">
+              <Icon name="check" size={14} /> {t('settings.localOnly')}
+            </p>
+            <Row label={t('settings.dataDir')} stacked>
+              <code className="path-text" title={app.snapshot?.paths.userData ?? ''}>
+                {app.snapshot?.paths.userData ?? '—'}
+              </code>
+            </Row>
+            <div className="button-row">
+              <button className="ghost-button" onClick={() => void exportOpml()}>
+                {t('settings.exportOpml')}
+              </button>
+              <button className="ghost-button" onClick={() => void importOpml()}>
+                {t('settings.importOpml')}
+              </button>
+              <button className="ghost-button" onClick={() => void exportLibrary()}>
+                {t('settings.exportLibrary')}
+              </button>
+              <button className="ghost-button" onClick={() => setConfirmTraces(true)}>
+                {t('settings.clearTraces')}
+              </button>
+              <button className="ghost-button danger-ghost" onClick={() => setConfirmReset(true)}>
+                {t('settings.reset')}
+              </button>
+            </div>
+          </Section>
+
+          <Section title={t('settings.keyboard')}>
+            <table className="shortcut-table">
+              <tbody>
+                {[
+                  ['settings.keys.playPause', 'Space'],
+                  ['settings.keys.seek', '← / →'],
+                  ['settings.keys.prevNext', 'P / N'],
+                  ['settings.keys.mute', 'M'],
+                  ['settings.keys.volume', '[ / ]'],
+                  ['settings.keys.search', 'Ctrl + K'],
+                  ['settings.keys.escape', 'Esc']
+                ].map(([key, value]) => (
+                  <tr key={key}>
+                    <td>{t(key)}</td>
+                    <td>
+                      <kbd>{value}</kbd>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Section>
+
+          <Section title={t('settings.about')}>
+            <Row label={t('settings.version', { v: app.snapshot?.appVersion ?? '0.0.0' })}>
+              <span className="muted small">REQ 覆盖：v0.1.0 核心闭环</span>
+            </Row>
+            <Row label="数据版本">
+              <span className="muted small">schema v{app.snapshot?.schemaVersion ?? 1}</span>
+            </Row>
+            <Row label="许可">
+              <span className="muted small">MIT · 本地优先，无遥测</span>
+            </Row>
+          </Section>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmTraces}
+        title={t('settings.clearTraces')}
+        message={t('settings.clearTracesConfirm')}
+        danger
+        confirmLabel={t('settings.clearTraces')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => void clearTraces()}
+        onCancel={() => setConfirmTraces(false)}
+      >
+        <label className="checkbox-field">
+          <input type="checkbox" checked={clearHistory} onChange={(event) => setClearHistory(event.target.checked)} />
+          <span>包含播放历史</span>
+        </label>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmReset}
+        title={t('settings.reset')}
+        message={t('settings.resetConfirm')}
+        danger
+        confirmLabel={t('settings.reset')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => void resetSettings()}
+        onCancel={() => setConfirmReset(false)}
+      />
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <section className="settings-section">
+      <h2 className="settings-section-title">{title}</h2>
+      <div className="settings-section-body">{children}</div>
+    </section>
+  )
+}
+
+function Row({ label, hint, stacked, children }: { label: string; hint?: string; stacked?: boolean; children: ReactNode }): JSX.Element {
+  return (
+    <div className={`settings-row ${stacked ? 'stacked' : ''}`}>
+      <div className="settings-row-label">
+        {label}
+        {hint ? <span className="settings-row-hint">{hint}</span> : null}
+      </div>
+      <div className="settings-row-control">{children}</div>
+    </div>
+  )
+}
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }): JSX.Element {
+  return (
+    <button
+      className={`toggle ${checked ? 'on' : ''}`}
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      type="button"
+    >
+      <span className="toggle-knob" />
+    </button>
+  )
+}

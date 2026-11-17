@@ -1,0 +1,66 @@
+/**
+ * 自动化截图冒烟（用于 UI 验证与交付证据，见 docs/07-测试计划与结果.md）。
+ *
+ * 前置：`pnpm build` 已产出 out/。
+ * 行为：以隔离的数据目录启动应用（SHIYIN_SEED=1 注入演示数据），
+ *      依次截取 订阅库 / 发现 / 设置 / 播放队列 四个视图，输出到 screenshots/。
+ *
+ * 用法：node scripts/screenshot.mjs [--keep]
+ */
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import electronPath from 'electron'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const outDir = join(root, 'screenshots')
+const userDataDir = join(root, '.tmp', 'screenshot-userdata')
+const mainEntry = join(root, 'out', 'main', 'index.js')
+
+if (!existsSync(mainEntry)) {
+  console.error('[screenshot] 缺少 out/main/index.js，请先运行 pnpm build')
+  process.exit(1)
+}
+mkdirSync(outDir, { recursive: true })
+if (!process.argv.includes('--keep')) rmSync(userDataDir, { recursive: true, force: true })
+mkdirSync(userDataDir, { recursive: true })
+
+const views = [
+  { view: 'library', file: '01-library.png' },
+  { view: 'discover', file: '02-discover.png' },
+  { view: 'settings', file: '03-settings.png' },
+  { view: 'queue', file: '04-queue.png' }
+]
+
+const baseEnv = { ...process.env }
+// 从 DSH 等 Electron 宿主继承的 ELECTRON_RUN_AS_NODE 会让 electron.exe 退化成纯 Node，
+// 必须剔除，否则主进程拿不到 app 模块。
+delete baseEnv.ELECTRON_RUN_AS_NODE
+delete baseEnv.NODE_OPTIONS
+
+const runOnce = (view, output) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(electronPath, [root], {
+      env: {
+        ...baseEnv,
+        SHIYIN_SCREENSHOT: output,
+        SHIYIN_SCREENSHOT_VIEW: view,
+        SHIYIN_SCREENSHOT_DELAY: '6000',
+        SHIYIN_SEED: '1',
+        SHIYIN_USER_DATA: userDataDir
+      },
+      stdio: 'inherit',
+      windowsHide: false
+    })
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`electron exited with ${code}`))))
+    child.on('error', reject)
+  })
+
+for (const item of views) {
+  const target = join(outDir, item.file)
+  process.stdout.write(`[screenshot] ${item.view} -> ${target}\n`)
+  // eslint-disable-next-line no-await-in-loop
+  await runOnce(item.view, target)
+}
+process.stdout.write('[screenshot] 完成\n')

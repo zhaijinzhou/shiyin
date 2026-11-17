@@ -1,0 +1,610 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
+import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
+import { audioSrcFor } from '@shared/media'
+import { translate } from '@shared/i18n'
+import { api } from '../lib/api'
+import { useApp } from './AppProvider'
+
+/**
+ * 播放引擎（REQ-03-001 ~ 03-013）。
+ *
+ * 设计：
+ * - 单一 HTMLAudioElement，作为唯一的播放事实来源；
+ * - 每 5 秒 + 暂停/切集/结束时把进度写回主进程（断点续播 REQ-03-012）；
+ * - 播放队列语义：开始播放时把该集从队列移除，队列头部永远是「接下来」；
+ * - 快捷键、托盘命令、媒体键通过同一组动作函数进入。
+ */
+
+export interface PlayerStatus {
+  episodeId: string | null
+  playing: boolean
+  /** 播放位置（秒）。 */
+  position: number
+  /** 总时长（秒），元数据加载前取单集元数据值。 */
+  duration: number
+  buffering: boolean
+  ready: boolean
+  rate: number
+  volume: number
+  muted: boolean
+  error: string | null
+  /** 睡眠定时剩余秒数（v0.2 启用，这里保留字段避免契约反复变更）。 */
+  sleepRemaining: number
+}
+
+interface PlayerContextValue {
+  status: PlayerStatus
+  currentEpisode: Episode | null
+  playEpisode: (episodeId: string, options?: { autoplay?: boolean }) => void
+  toggle: () => void
+  seekTo: (seconds: number) => void
+  skip: (delta: number) => void
+  next: () => void
+  previous: () => void
+  setRate: (rate: number) => void
+  setVolume: (volume: number) => void
+  toggleMute: () => void
+  stop: () => void
+}
+
+const PlayerContext = createContext<PlayerContextValue | null>(null)
+const SAVE_INTERVAL_MS = 5000
+const COMPLETED_MARGIN_SEC = 5
+
+export function PlayerProvider({ children }: { children: ReactNode }): JSX.Element {
+  const app = useApp()
+  const { snapshot, settings, toast, locale } = {
+    ...app,
+    locale: app.settings.locale
+  }
+  const [status, setStatus] = useState<PlayerStatus>({
+    episodeId: null,
+    playing: false,
+    position: 0,
+    duration: 0,
+    buffering: false,
+    ready: false,
+    rate: settings.playbackRate,
+    volume: settings.volume,
+    muted: settings.muted,
+    error: null,
+    sleepRemaining: 0
+  })
+
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const statusRef = useRef(status)
+  const snapshotRef = useRef(snapshot)
+  const settingsRef = useRef(settings)
+  const resumeRef = useRef(0)
+  const autoplayRef = useRef(false)
+  const lastPositionRef = useRef(0)
+  const listenedAccumRef = useRef(0)
+  const lastSaveAtRef = useRef(0)
+  const playedStackRef = useRef<string[]>([])
+  const suppressStackPushRef = useRef(false)
+
+  statusRef.current = status
+  snapshotRef.current = snapshot
+  settingsRef.current = settings
+
+  const currentEpisode = useMemo<Episode | null>(() => {
+    if (!snapshot || !status.episodeId) return null
+    return snapshot.episodes.find((episode) => episode.id === status.episodeId) ?? null
+  }, [snapshot, status.episodeId])
+
+  const t = useCallback((key: string, params?: Record<string, string | number>) => translate(locale, key, params), [locale])
+
+  /* -------------------------------------------------------------- */
+  /* 进度写回                                                        */
+  /* -------------------------------------------------------------- */
+
+  const flushProgress = useCallback((override?: { position?: number; duration?: number; extraListened?: number }) => {
+    const audio = audioRef.current
+    const current = statusRef.current
+    if (!audio || !current.episodeId) return
+    const duration = override?.duration ?? (Number.isFinite(audio.duration) ? audio.duration : current.duration)
+    const position = override?.position ?? audio.currentTime
+    const listened = Math.round(listenedAccumRef.current + (override?.extraListened ?? 0))
+    listenedAccumRef.current = 0
+    lastSaveAtRef.current = Date.now()
+    void api.progress
+      .save({ episodeId: current.episodeId, positionSec: position, durationSec: duration, listenedSec: listened })
+      .catch((error) => console.error('[player] 保存进度失败', error))
+  }, [])
+
+  /* -------------------------------------------------------------- */
+  /* 媒体会话（Windows SMTC / 媒体键，能力随 Chromium 支持情况而定）   */
+  /* -------------------------------------------------------------- */
+
+  const updateMediaSession = useCallback((episode: Episode | null) => {
+    if (!('mediaSession' in navigator)) return
+    if (!episode) {
+      navigator.mediaSession.metadata = null
+      return
+    }
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: episode.title,
+        artist: snapshotRef.current?.podcasts.find((podcast) => podcast.id === episode.podcastId)?.title ?? '',
+        album: '拾音',
+        artwork: episode.imageUrl ? [{ src: episode.imageUrl, sizes: '600x600' }] : []
+      })
+    } catch (error) {
+      console.error('[player] 媒体会话元数据失败', error)
+    }
+  }, [])
+
+  /* -------------------------------------------------------------- */
+  /* 核心动作                                                        */
+  /* -------------------------------------------------------------- */
+
+  const ensureAudio = useCallback((): HTMLAudioElement => {
+    if (audioRef.current) return audioRef.current
+    const audio = new Audio()
+    audio.preload = 'metadata'
+    audio.volume = settingsRef.current.volume
+    audio.muted = settingsRef.current.muted
+    audio.playbackRate = settingsRef.current.playbackRate
+    audioRef.current = audio
+    return audio
+  }, [])
+
+  const playAudio = useCallback(async () => {
+    const audio = ensureAudio()
+    try {
+      await audio.play()
+      setStatus((current) => ({ ...current, playing: true, error: null }))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      setStatus((current) => ({ ...current, playing: false, error: t('error.audio') }))
+      toast('error', `${t('player.error', { message })}`)
+    }
+  }, [ensureAudio, t, toast])
+
+  const loadEpisode = useCallback(
+    (episodeId: string, options: { autoplay?: boolean; pushStack?: boolean } = {}) => {
+      const data = snapshotRef.current
+      const episode = data?.episodes.find((item) => item.id === episodeId)
+      if (!episode) return
+      const audio = ensureAudio()
+
+      flushProgress()
+
+      const progress = episode.progress
+      const duration = progress?.durationSec || episode.durationSec || 0
+      const finished = progress?.completed === true || (duration > 0 && (progress?.positionSec ?? 0) >= duration - COMPLETED_MARGIN_SEC)
+      resumeRef.current = finished ? 0 : progress?.positionSec ?? 0
+      autoplayRef.current = options.autoplay !== false
+      lastPositionRef.current = resumeRef.current
+      listenedAccumRef.current = 0
+      lastSaveAtRef.current = Date.now()
+
+      if (options.pushStack !== false) {
+        if (suppressStackPushRef.current) suppressStackPushRef.current = false
+        else if (playedStackRef.current[playedStackRef.current.length - 1] !== episodeId) {
+          playedStackRef.current.push(episodeId)
+        }
+      }
+
+      audio.src = audioSrcFor(episode)
+      audio.playbackRate = settingsRef.current.playbackRate
+      audio.volume = settingsRef.current.volume
+      audio.muted = settingsRef.current.muted
+      setStatus((current) => ({
+        ...current,
+        episodeId,
+        playing: false,
+        buffering: true,
+        ready: false,
+        position: resumeRef.current,
+        duration,
+        error: null
+      }))
+      updateMediaSession(episode)
+      audio.load()
+
+      // 队列语义：开始播放即从待播列表中移除
+      if (data?.queue.some((ref) => ref.episodeId === episodeId)) {
+        void api.queue.remove({ episodeId }).catch(() => undefined)
+      }
+    },
+    [ensureAudio, flushProgress, updateMediaSession]
+  )
+
+  const playEpisode = useCallback(
+    (episodeId: string) => {
+      loadEpisode(episodeId, { autoplay: true })
+    },
+    [loadEpisode]
+  )
+
+  const toggle = useCallback(() => {
+    const audio = ensureAudio()
+    if (!statusRef.current.episodeId) {
+      const nextEpisode = snapshotRef.current?.queue[0]
+      if (nextEpisode) loadEpisode(nextEpisode.episodeId, { autoplay: true })
+      return
+    }
+    if (audio.paused) void playAudio()
+    else {
+      audio.pause()
+      setStatus((current) => ({ ...current, playing: false }))
+      flushProgress()
+    }
+  }, [ensureAudio, flushProgress, loadEpisode, playAudio])
+
+  const seekTo = useCallback(
+    (seconds: number) => {
+      const audio = ensureAudio()
+      if (!statusRef.current.episodeId) return
+      const duration = Number.isFinite(audio.duration) ? audio.duration : statusRef.current.duration
+      const target = Math.max(0, Math.min(duration > 0 ? duration - 0.5 : seconds, seconds))
+      try {
+        audio.currentTime = target
+      } catch (error) {
+        console.error('[player] seek 失败', error)
+      }
+      lastPositionRef.current = target
+      setStatus((current) => ({ ...current, position: target }))
+      flushProgress({ position: target })
+    },
+    [ensureAudio, flushProgress]
+  )
+
+  const skip = useCallback(
+    (delta: number) => {
+      const audio = ensureAudio()
+      seekTo(Math.max(0, audio.currentTime + delta))
+    },
+    [ensureAudio, seekTo]
+  )
+
+  const next = useCallback(() => {
+    const data = snapshotRef.current
+    if (!data) return
+    const upcoming = data.queue[0]
+    if (upcoming) {
+      loadEpisode(upcoming.episodeId, { autoplay: true })
+      return
+    }
+    // 队列空时尝试同节目更早一集（基础「连播」行为）
+    const current = statusRef.current.episodeId
+    if (!current) return
+    const episode = data.episodes.find((item) => item.id === current)
+    if (!episode) return
+    const siblings = data.episodes
+      .filter((item) => item.podcastId === episode.podcastId && item.id !== episode.id && !item.archived)
+      .sort((a, b) => b.pubDate - a.pubDate)
+    const index = siblings.findIndex((item) => item.id === episode.id)
+    const candidate = index >= 0 ? siblings[index + 1] ?? siblings[0] : siblings[0]
+    if (candidate) loadEpisode(candidate.id, { autoplay: true })
+  }, [loadEpisode])
+
+  const previous = useCallback(() => {
+    const audio = ensureAudio()
+    if (!statusRef.current.episodeId) return
+    if (audio.currentTime > 3) {
+      seekTo(0)
+      return
+    }
+    const stack = playedStackRef.current
+    if (stack.length < 2) {
+      seekTo(0)
+      return
+    }
+    stack.pop()
+    const target = stack[stack.length - 1]
+    suppressStackPushRef.current = true
+    loadEpisode(target, { autoplay: true, pushStack: false })
+  }, [ensureAudio, loadEpisode, seekTo])
+
+  const setRate = useCallback(
+    (rate: number) => {
+      const audio = ensureAudio()
+      const clamped = Math.max(0.5, Math.min(3, Math.round(rate * 10) / 10))
+      audio.playbackRate = clamped
+      setStatus((current) => ({ ...current, rate: clamped }))
+      void api.settings.update({ playbackRate: clamped }).catch(() => undefined)
+    },
+    [ensureAudio]
+  )
+
+  const setVolume = useCallback(
+    (volume: number) => {
+      const audio = ensureAudio()
+      const clamped = Math.max(0, Math.min(1, volume))
+      audio.volume = clamped
+      audio.muted = clamped === 0 ? true : false
+      setStatus((current) => ({ ...current, volume: clamped, muted: audio.muted }))
+      void api.settings.update({ volume: clamped, muted: audio.muted }).catch(() => undefined)
+    },
+    [ensureAudio]
+  )
+
+  const toggleMute = useCallback(() => {
+    const audio = ensureAudio()
+    audio.muted = !audio.muted
+    setStatus((current) => ({ ...current, muted: audio.muted }))
+    void api.settings.update({ muted: audio.muted }).catch(() => undefined)
+  }, [ensureAudio])
+
+  const stop = useCallback(() => {
+    const audio = audioRef.current
+    flushProgress()
+    if (audio) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    setStatus((current) => ({ ...current, episodeId: null, playing: false, position: 0, duration: 0, ready: false }))
+    updateMediaSession(null)
+  }, [flushProgress, updateMediaSession])
+
+  /* -------------------------------------------------------------- */
+  /* 音频事件绑定                                                    */
+  /* -------------------------------------------------------------- */
+
+  useEffect(() => {
+    const audio = ensureAudio()
+
+    const onLoadedMetadata = (): void => {
+      const resume = resumeRef.current
+      if (resume > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
+        try {
+          audio.currentTime = Math.min(resume, Math.max(0, audio.duration - 1))
+        } catch (error) {
+          console.error('[player] 恢复进度失败', error)
+        }
+      }
+      const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : statusRef.current.duration
+      setStatus((current) => ({ ...current, duration, ready: true, buffering: false, position: audio.currentTime }))
+      if (autoplayRef.current) void playAudio()
+    }
+
+    const onTimeUpdate = (): void => {
+      const position = audio.currentTime
+      const delta = position - lastPositionRef.current
+      if (!audio.paused && delta > 0 && delta < 3) {
+        listenedAccumRef.current += delta
+      }
+      lastPositionRef.current = position
+      setStatus((current) => ({
+        ...current,
+        position,
+        duration: Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : current.duration
+      }))
+      const now = Date.now()
+      if (now - lastSaveAtRef.current >= SAVE_INTERVAL_MS) flushProgress()
+    }
+
+    const onWaiting = (): void => setStatus((current) => ({ ...current, buffering: true }))
+    const onPlaying = (): void => setStatus((current) => ({ ...current, buffering: false, playing: true, ready: true }))
+    const onPause = (): void => setStatus((current) => ({ ...current, playing: false }))
+    const onPlay = (): void => setStatus((current) => ({ ...current, playing: true }))
+    const onEnded = (): void => {
+      const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : statusRef.current.duration
+      flushProgress({ position: duration, duration })
+      setStatus((current) => ({ ...current, playing: false, position: duration }))
+      next()
+    }
+    const onError = (): void => {
+      const message = t('error.audio')
+      setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
+      toast('error', `${t('player.error', { message })}`)
+    }
+
+    audio.addEventListener('loadedmetadata', onLoadedMetadata)
+    audio.addEventListener('timeupdate', onTimeUpdate)
+    audio.addEventListener('waiting', onWaiting)
+    audio.addEventListener('playing', onPlaying)
+    audio.addEventListener('pause', onPause)
+    audio.addEventListener('play', onPlay)
+    audio.addEventListener('ended', onEnded)
+    audio.addEventListener('error', onError)
+
+    return () => {
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata)
+      audio.removeEventListener('timeupdate', onTimeUpdate)
+      audio.removeEventListener('waiting', onWaiting)
+      audio.removeEventListener('playing', onPlaying)
+      audio.removeEventListener('pause', onPause)
+      audio.removeEventListener('play', onPlay)
+      audio.removeEventListener('ended', onEnded)
+      audio.removeEventListener('error', onError)
+    }
+  }, [ensureAudio, flushProgress, next, playAudio, t, toast])
+
+  /* 退出前尽力保存一次（主进程退出时还会 flushNow） */
+  useEffect(() => {
+    const handler = (): void => flushProgress()
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [flushProgress])
+
+  /* -------------------------------------------------------------- */
+  /* 快捷键与托盘命令（REQ-03-013 / 11-001）                          */
+  /* -------------------------------------------------------------- */
+
+  useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null): boolean => {
+      const element = target as HTMLElement | null
+      if (!element) return false
+      const tag = element.tagName
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable
+    }
+
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (isTypingTarget(event.target)) return
+      if (event.metaKey || event.ctrlKey) {
+        if (event.key.toLowerCase() === 'k') {
+          const search = document.querySelector<HTMLInputElement>('[data-search-input]')
+          if (search) {
+            event.preventDefault()
+            search.focus()
+          }
+        }
+        return
+      }
+      switch (event.key) {
+        case ' ':
+          event.preventDefault()
+          toggle()
+          break
+        case 'ArrowLeft':
+          event.preventDefault()
+          skip(-10)
+          break
+        case 'ArrowRight':
+          event.preventDefault()
+          skip(10)
+          break
+        case 'j':
+        case 'J':
+          skip(-settingsRef.current.skipBackSec)
+          break
+        case 'l':
+        case 'L':
+          skip(settingsRef.current.skipForwardSec)
+          break
+        case 'k':
+        case 'K':
+          toggle()
+          break
+        case 'm':
+        case 'M':
+          toggleMute()
+          break
+        case 'n':
+        case 'N':
+          next()
+          break
+        case 'p':
+        case 'P':
+          previous()
+          break
+        case 'f':
+        case 'F':
+          if (document.fullscreenElement) void document.exitFullscreen()
+          else void document.documentElement.requestFullscreen().catch(() => undefined)
+          break
+        case '[':
+          setVolume(Math.max(0, statusRef.current.volume - 0.05))
+          break
+        case ']':
+          setVolume(Math.min(1, statusRef.current.volume + 0.05))
+          break
+        default: {
+          if (/^[0-9]$/.test(event.key)) {
+            const audio = audioRef.current
+            const duration = audio && Number.isFinite(audio.duration) ? audio.duration : statusRef.current.duration
+            if (duration > 0) seekTo((Number(event.key) / 10) * duration)
+          }
+        }
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [next, previous, seekTo, setVolume, skip, toggle, toggleMute])
+
+  useEffect(() => {
+    const off = api.onEvent((event: AppEvent) => {
+      if (event.type !== 'command') return
+      switch (event.command) {
+        case 'play-pause':
+          toggle()
+          break
+        case 'next':
+          next()
+          break
+        case 'prev':
+          previous()
+          break
+        case 'seek-forward':
+          skip(settingsRef.current.skipForwardSec)
+          break
+        case 'seek-back':
+          skip(-settingsRef.current.skipBackSec)
+          break
+      }
+    })
+    return off
+  }, [next, previous, skip, toggle])
+
+  /* 媒体键 / SMTC 动作处理 */
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ['play', () => toggle()],
+      ['pause', () => toggle()],
+      ['nexttrack', () => next()],
+      ['previoustrack', () => previous()],
+      ['seekbackward', () => skip(-settingsRef.current.skipBackSec)],
+      ['seekforward', () => skip(settingsRef.current.skipForwardSec)]
+    ]
+    for (const [action, handler] of handlers) {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler)
+      } catch {
+        /* 某些动作在旧 Chromium 不支持 */
+      }
+    }
+    return () => {
+      for (const [action] of handlers) {
+        try {
+          navigator.mediaSession.setActionHandler(action, null)
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }, [next, previous, skip, toggle])
+
+  const value = useMemo<PlayerContextValue>(
+    () => ({
+      status,
+      currentEpisode,
+      playEpisode,
+      toggle,
+      seekTo,
+      skip,
+      next,
+      previous,
+      setRate,
+      setVolume,
+      toggleMute,
+      stop
+    }),
+    [status, currentEpisode, playEpisode, toggle, seekTo, skip, next, previous, setRate, setVolume, toggleMute, stop]
+  )
+
+  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>
+}
+
+export function usePlayer(): PlayerContextValue {
+  const context = useContext(PlayerContext)
+  if (!context) throw new Error('usePlayer 必须在 PlayerProvider 内使用')
+  return context
+}
+
+/** 队列头部 + 当前播放派生信息，供各视图共享。 */
+export function useUpcoming(): { current: Episode | null; upcoming: QueueRef[] } {
+  const app = useApp()
+  const player = usePlayer()
+  return useMemo(
+    () => ({
+      current: player.currentEpisode,
+      upcoming: app.snapshot?.queue ?? []
+    }),
+    [player.currentEpisode, app.snapshot]
+  )
+}

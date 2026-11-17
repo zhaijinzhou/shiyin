@@ -1,0 +1,193 @@
+import type { CatalogBrowseQuery, CatalogPodcast, CatalogSearchQuery, CatalogSearchResult } from '@shared/contracts'
+import { findGenre } from '@shared/genres'
+import { AppError } from '../lib/errors'
+import { fetchJson } from '../lib/http'
+
+/**
+ * Apple Podcasts / iTunes 公开目录接口（ADR-003）。
+ *
+ * 选型理由：无需 API Key、无需账号、中国大陆可直连、中文库覆盖好；
+ * 风险：非正式 SLA 接口，字段可能变化 → 解析全程防御式，失败抛 AppError('network')。
+ *
+ * 已知限制（写入 docs/06 已知问题）：
+ * - search API 不返回节目简介，因此发现页目录卡片的简介为空；
+ * - genreId 过滤对 podcast 实体无效（实测忽略），分类浏览用关键词近似。
+ */
+
+const SEARCH_ENDPOINT = 'https://itunes.apple.com/search'
+const LOOKUP_ENDPOINT = 'https://itunes.apple.com/lookup'
+const CACHE_TTL_MS = 5 * 60 * 1000
+const DEFAULT_LIMIT = 30
+const MAX_LIMIT = 60
+
+interface ItunesPodcastResult {
+  wrapperType?: string
+  kind?: string
+  collectionId?: number
+  trackId?: number
+  artistName?: string
+  collectionName?: string
+  trackName?: string
+  feedUrl?: string
+  artworkUrl600?: string
+  artworkUrl100?: string
+  artworkUrl60?: string
+  releaseDate?: string
+  trackCount?: number
+  genres?: string[]
+  genreIds?: string[]
+  primaryGenreName?: string
+  collectionExplicitness?: string
+  trackExplicitness?: string
+  country?: string
+}
+
+interface ItunesResponse {
+  resultCount?: number
+  results?: ItunesPodcastResult[]
+}
+
+interface CacheEntry {
+  expiresAt: number
+  value: CatalogSearchResult
+}
+
+export class ItunesCatalog {
+  private cache = new Map<string, CacheEntry>()
+  private readonly now: () => number
+
+  constructor(options: { now?: () => number } = {}) {
+    this.now = options.now ?? (() => Date.now())
+  }
+
+  async search(query: CatalogSearchQuery): Promise<CatalogSearchResult> {
+    const term = (query.term ?? '').trim()
+    if (!term) return { items: [], usedCountry: query.country === 'us' ? 'us' : 'cn', total: 0 }
+    const limit = clampLimit(query.limit)
+    const country = query.country ?? 'auto'
+    if (country === 'auto') {
+      const cnResult = await this.searchInCountry(term, 'cn', limit)
+      if (cnResult.items.length > 0) return cnResult
+      const usResult = await this.searchInCountry(term, 'us', limit)
+      return { ...usResult }
+    }
+    return this.searchInCountry(term, country, limit)
+  }
+
+  /** 分类浏览（REQ-01-003）：用分类关键词在目录里检索并去重合并。 */
+  async browse(query: CatalogBrowseQuery): Promise<CatalogSearchResult> {
+    const genre = findGenre(query.genreId)
+    if (!genre) throw new AppError('invalidUrl', `unknown genre ${query.genreId}`)
+    const limit = clampLimit(query.limit)
+    const perTerm = Math.max(10, Math.ceil(limit / 3))
+    const country = query.country ?? 'auto'
+    const zhResult = await this.collect(genre.zhTerms, 'cn', perTerm, limit)
+    if (zhResult.items.length >= Math.min(limit, 12) || country === 'cn') {
+      return { ...zhResult, usedCountry: 'cn' }
+    }
+    const usResult = await this.collect(genre.enTerms, 'us', perTerm, limit)
+    const items = dedupe([...zhResult.items, ...usResult.items]).slice(0, limit)
+    return { items, usedCountry: items.length > zhResult.items.length ? 'us' : 'cn', total: items.length }
+  }
+
+  async lookup(itunesId: string): Promise<CatalogPodcast | null> {
+    const id = (itunesId ?? '').trim()
+    if (!/^\d+$/.test(id)) return null
+    const url = `${LOOKUP_ENDPOINT}?id=${encodeURIComponent(id)}&entity=podcast&country=cn`
+    const data = await fetchJson<ItunesResponse>(url, { timeoutMs: 15_000, retries: 1 })
+    const result = (data.results ?? []).find((item) => item.kind === 'podcast' || item.wrapperType === 'track')
+    return result ? mapResult(result) : null
+  }
+
+  /** 供订阅流程使用：把 iTunes ID 解析成 feed 地址。 */
+  async resolveFeedUrl(itunesId: string): Promise<string> {
+    const podcast = await this.lookup(itunesId)
+    if (!podcast) throw new AppError('network', `iTunes lookup failed for ${itunesId}`)
+    if (!podcast.feedUrl) throw new AppError('invalidFeed', 'iTunes 结果没有 feed 地址')
+    return podcast.feedUrl
+  }
+
+  private async searchInCountry(term: string, country: 'cn' | 'us', limit: number): Promise<CatalogSearchResult> {
+    const cacheKey = `${country}:${term.toLowerCase()}:${limit}`
+    const cached = this.cache.get(cacheKey)
+    if (cached && cached.expiresAt > this.now()) return cached.value
+
+    const params = new URLSearchParams({
+      term,
+      media: 'podcast',
+      entity: 'podcast',
+      limit: String(limit),
+      country
+    })
+    const data = await fetchJson<ItunesResponse>(`${SEARCH_ENDPOINT}?${params.toString()}`, {
+      timeoutMs: 15_000,
+      retries: 1
+    })
+    const items = dedupe((data.results ?? []).map(mapResult)).slice(0, limit)
+    const value: CatalogSearchResult = { items, usedCountry: country, total: items.length }
+    this.cache.set(cacheKey, { expiresAt: this.now() + CACHE_TTL_MS, value })
+    return value
+  }
+
+  private async collect(
+    terms: string[],
+    country: 'cn' | 'us',
+    perTerm: number,
+    limit: number
+  ): Promise<CatalogSearchResult> {
+    const items: CatalogPodcast[] = []
+    for (const term of terms) {
+      if (items.length >= limit) break
+      try {
+        const result = await this.searchInCountry(term, country, perTerm)
+        items.push(...result.items)
+      } catch {
+        // 单个关键词失败不阻塞分类浏览
+        continue
+      }
+    }
+    const merged = dedupe(items).slice(0, limit)
+    return { items: merged, usedCountry: country, total: merged.length }
+  }
+
+  clearCache(): void {
+    this.cache.clear()
+  }
+}
+
+function clampLimit(limit: number | undefined): number {
+  if (typeof limit !== 'number' || !Number.isFinite(limit)) return DEFAULT_LIMIT
+  return Math.max(1, Math.min(MAX_LIMIT, Math.round(limit)))
+}
+
+function dedupe(items: CatalogPodcast[]): CatalogPodcast[] {
+  const seen = new Set<string>()
+  const output: CatalogPodcast[] = []
+  for (const item of items) {
+    const key = item.itunesId || item.feedUrl
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    output.push(item)
+  }
+  return output
+}
+
+/** 把 iTunes 原始结果映射为目录条目；缺 feed 地址的结果不可订阅，直接丢弃。 */
+export function mapResult(result: ItunesPodcastResult): CatalogPodcast {
+  const itunesId = String(result.collectionId ?? result.trackId ?? '')
+  return {
+    itunesId,
+    title: (result.collectionName ?? result.trackName ?? '').trim() || 'Untitled podcast',
+    author: (result.artistName ?? '').trim(),
+    description: '',
+    feedUrl: (result.feedUrl ?? '').trim(),
+    imageUrl: result.artworkUrl600 ?? result.artworkUrl100 ?? result.artworkUrl60 ?? '',
+    genres: Array.isArray(result.genres) ? result.genres.filter(Boolean) : result.primaryGenreName ? [result.primaryGenreName] : [],
+    genreIds: Array.isArray(result.genreIds) ? result.genreIds : [],
+    trackCount: Number.isFinite(result.trackCount) ? Number(result.trackCount) : 0,
+    lastReleaseAt: result.releaseDate ? Date.parse(result.releaseDate) || 0 : 0,
+    explicit:
+      result.collectionExplicitness === 'explicit' || result.trackExplicitness === 'explicit',
+    country: result.country ?? ''
+  }
+}

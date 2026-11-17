@@ -1,0 +1,285 @@
+# 拾音（ShiYin）架构说明与架构决策记录
+
+- 文档编号：DOC-ARCH-07 ｜ 版本：v1.0 ｜ 编制日期：2026-11-17
+- 对应阶段：阶段二「方案设计」（指南 §3），门禁 G2
+- 关联文档：`docs/01-需求目录.md`、`docs/03-版本范围矩阵.md`、`docs/05-需求依赖图.md`、`docs/08-环境准备指南.md`、`docs/09-测试计划与结果.md`、`docs/11-决策登记与问题答复.md`
+- 事实基线：本文件描述**已实现**的 v0.1.0 架构；标注「计划」的部分尚未实现，不得当作已交付能力。
+
+> 说明：指南 §1.2 要求「不预设技术栈」，因此本文件先记录选型对比（§2），再记录产品负责人已确认的技术栈结论（§1 C-1/C-2），最后给出实际架构。若后续推翻选型，本文件与 ADR-001 一并修订。
+
+---
+
+## 1 决策前提（已由产品负责人确认）
+
+| 编号 | 前提 | 结论 |
+|---|---|---|
+| C-1 | 平台 | Windows 桌面优先；macOS/Linux 不在 v0.1.0 承诺范围 |
+| C-2 | 技术栈 | Electron + React + TypeScript |
+| C-3 | 外部依赖 | 仅公开目录（Apple Podcasts / iTunes Search API）+ RSS feed；核心数据全本地 |
+| C-4 | 版本策略 | v0.1.0 核心闭环 MVP；v0.2.0 / v0.3.0 逐步覆盖；实验项单独风险验证 |
+| C-5 | 首版范围 | 38 项（详见 `docs/03` §3） |
+
+---
+
+## 2 系统上下文
+
+```mermaid
+graph LR
+  U[用户] -->|桌面操作| APP[拾音桌面客户端]
+  APP -->|HTTPS 搜索| ITUNES[iTunes Search API]
+  APP -->|HTTPS 抓取| FEED[播客 RSS feed]
+  APP -->|HTTPS 音频流/下载| CDN[播客音频 CDN]
+  APP -->|本地磁盘| LOCAL[(library.json + 下载目录)]
+  APP -.->|系统通知/托盘| OS[Windows 系统]
+```
+
+**离线边界**：订阅、单集元数据、播放进度、播放历史、队列、设置全部在本机；只有「发现/目录搜索」「抓取新单集」「下载音频」需要网络。断网时本地库、本地已下载音频、历史、设置完全可用（REQ-12-001 / 09-001）。
+
+**外部服务失败时的行为**：目录搜索失败 → 界面提示可重试，不写库；feed 抓取失败 → 记录 `lastError/failureCount`，连续 3 次失败标记「订阅源可能已失效」，其余订阅不受影响；音频失败 → 播放器提示错误，进度不丢失。
+
+---
+
+## 3 进程模型与模块边界
+
+```mermaid
+graph TB
+  subgraph Renderer[渲染进程 renderer]
+    UI[React 视图层<br/>views/components/state]
+    SHARED1[shared/contracts · i18n · media · genres]
+  end
+  subgraph Preload[preload]
+    BRIDGE[contextBridge 白名单 API]
+  end
+  subgraph Main[主进程 main]
+    IPC[main/ipc.ts 处理函数]
+    FEED[main/feed 抓取/解析/订阅/OPML]
+    CAT[main/catalog iTunes 目录]
+    DL[main/download 下载队列]
+    STORE[main/store 本地数据仓]
+    NET[main/lib/http 网络层]
+    PROTO[shiyin-media 自定义协议]
+  end
+  UI --> BRIDGE --> IPC
+  IPC --> FEED --> NET
+  IPC --> CAT --> NET
+  IPC --> DL
+  FEED --> STORE
+  IPC --> STORE
+  DL --> STORE
+  UI --> PROTO
+  PROTO --> DL
+```
+
+**依赖方向规则（强制）**：
+
+1. 渲染进程**不得**导入 `node:*`、`electron`、`src/main/**`；只能导入 `@shared/**` 与 `src/renderer/**`。
+2. 主进程不得依赖渲染层；`@shared` 是唯一双向共享层，且其中不得出现 Node/Electron API。
+3. 所有跨进程能力必须经 `src/shared/contracts.ts` 的 `ShiYinApi` 与 `IPC` 常量，不允许零散字符串通道。
+4. `main/store` 不依赖网络；`main/feed`、`main/download` 通过 store 落库，不直接写文件（下载文件除外）。
+
+**模块职责表**：
+
+| 模块 | 路径 | 职责 | 明确不做 |
+|---|---|---|---|
+| IPC 层 | `src/main/ipc.ts` | 参数校验、错误本地化、快照广播 | 业务规则 |
+| 目录 | `src/main/catalog/itunes.ts` | 搜索/分类/详情查询、结果映射、5 分钟内存缓存 | 抓取 feed |
+| feed | `src/main/feed/{discover,rss,mapper,service,opml}.ts` | feed 地址发现、RSS/Atom 解析、领域映射、订阅/刷新/OPML | UI 文案 |
+| 下载 | `src/main/download/downloader.ts` | 并发队列、`.part` 落盘、Range 续传、路径校验 | 下载调度策略（v0.2） |
+| 数据仓 | `src/main/store/{library-store,stats,defaults}.ts` | JSON 原子持久化、迁移/备份、领域状态变更、统计口径 | 网络 |
+| 网络 | `src/main/lib/http.ts` | 超时/体积上限/重试/编码识别/错误分类 | 业务解析 |
+| 主进程外壳 | `src/main/index.ts` | 窗口、托盘、通知、定时刷新、协议、生命周期 | 业务规则 |
+| preload | `src/preload/index.ts` | 白名单 API、错误前缀清理 | 任何业务 |
+| 渲染状态 | `src/renderer/src/state/{AppProvider,PlayerProvider}.tsx` | 快照订阅、导航、Toast、播放引擎 | 直接读写磁盘 |
+| 视图 | `src/renderer/src/views/*` | 发现/订阅库/节目/队列/历史/下载/设置 | 业务持久化 |
+
+---
+
+## 4 领域模型与数据所有权
+
+```mermaid
+graph LR
+  P[podcast 节目] --> E[episode 单集]
+  E --> PR[progress 播放进度]
+  E --> D[download 下载信息]
+  E --> S[starred/archived 收藏与归档]
+  Q[queue 队列] -->|引用 episodeId| E
+  H[history 播放历史] -->|引用 episodeId| E
+  ST[settings 设置]
+  P --> P2[podcasting2 能力标记]
+```
+
+| 领域对象 | 唯一事实来源 | 更新者 | 关键不变量 |
+|---|---|---|---|
+| `Podcast` | `library.json` `podcasts[]` | feed 服务（元数据）、用户（排序/标签/刷新间隔） | `id = podcastIdForFeed(feedUrl)`，与抓取次数无关 |
+| `Episode` | `library.json` `episodes[]` | feed 服务（内容字段）、播放器（progress）、下载器（download） | `id` 由 guid/音频地址/标题+时间派生，跨刷新稳定；抓取合并只更新内容字段，不覆盖用户状态 |
+| `Progress` | `Episode.progress` | `PlayerProvider` → `progress.save` IPC | 位置、时长单调可信；从未播放为 `null`（不写 0 进度） |
+| `DownloadInfo` | `Episode.download` | `DownloadManager` | `state === 'done'` 时 `filePath` 必须存在且位于下载目录内 |
+| `QueueRef` | `library.json` `queue[]` | IPC 队列命令 | 单集唯一；播放开始时移出队列 |
+| `HistoryEntry` | `library.json` `history[]` | store.saveProgress | 同一单集 30 分钟内合并且累加 `listenedSec`；上限 2000 条 |
+| `Settings` | `library.json` `settings` | IPC 设置命令（经 `sanitizeSettingsPatch` 白名单校验） | 非法值被丢弃而不是写入 |
+
+**共享数据更新规则**：进度写回为 5 秒节流 + 暂停/切集/结束强制写；写回失败不阻塞播放（内存态继续），数据落盘由主进程在退出前 `flushNow()`。并发写只发生在主进程单线程事件循环内，无需锁。
+
+---
+
+## 5 本地数据布局、模式版本与迁移恢复
+
+```text
+<userData>/                      # Windows: %APPDATA%/拾音
+  library.json                   # 唯一事实来源（schema v1）
+  library.json.tmp               # 原子写临时文件（写下后 rename）
+  library.corrupt-<时间>.json    # 损坏现场备份（读取失败时）
+  backups/library-<时间>.json    # 版本迁移前备份（保留最近 5 份）
+  Cache/ …                       # Chromium HTTP 缓存（封面等）
+<下载目录默认:%USERPROFILE%/Downloads/拾音>/
+  <节目名>/<单集名> [短ID].mp3
+  <单集名> [短ID].mp3.part       # 未完成分片（支持续传）
+```
+
+- **原子性**：写 `.tmp` → `rename`，中断不会留下半截正式文件。
+- **备份**：仅在「读到的数据 schemaVersion < 当前版本」时备份当前文件到 `backups/`，保留 5 份；更高版本数据直接拒绝启动以免降级破坏（提示升级应用）。
+- **恢复**：`library.json` 解析失败 → 保留 `library.corrupt-*` 现场 → 尝试最近的 `backups/` → 都失败则空库启动（并在 UI 提示，不静默删数据）。
+- **迁移**：`LibraryStore.migrate()` 负责字段归一化；新增字段必须给默认值，版本号 +1；**禁止**在原地改变已有字段语义。
+- **退出**：`before-quit` 中 `downloads.dispose()` + `store.flushNow()`。
+- **反例（明确不做）**：回滚应用版本时不会自动回滚数据；因此禁止在不知道前向兼容性的情况下提高 schema。
+
+---
+
+## 6 IPC 契约与状态推送
+
+- 类型契约：`src/shared/contracts.ts`（`ShiYinApi`、`LibrarySnapshot`、`AppEvent`、`IPC` 常量）。
+- 通道命名：`shiyin:<域>:<动作>`；主进程与 preload 共用同一常量对象，禁止手写字符串。
+- 两条数据通道：
+  1. **请求/响应**：`ipcRenderer.invoke`，用于命令与查询；错误在 IPC 边界被 `localizeError()` 转成本地化 `Error`，preload 去掉 Electron 前缀后抛出，界面直接展示；
+  2. **推送**：`IPC.snapshotPush` 广播完整快照（每次写操作后），`IPC.eventPush` 推送瞬时事件（下载进度、Toast、托盘命令）。渲染层以快照为唯一事实来源，不做跨进程乐观更新（播放位置例外，由播放引擎本地维护）。
+- 快照成本：v0.1.0 全量广播；单库上限（22 集演示 / 每节目 1500 集）下实测可接受；若后续库规模超过 2 万集，改为增量推送（见 §11 技术债）。
+- 参数校验：IPC 入口按类型转换 + `sanitizeSettingsPatch` 白名单；文件路径一律经过 `isInsideRoot` 校验后才允许删除/展示。
+
+---
+
+## 7 安全与隐私设计
+
+| 面 | 措施 |
+|---|---|
+| 渲染进程隔离 | `contextIsolation: true`、`nodeIntegration: false`、`webviewTag: false`、`sandbox: false`（preload 需 require electron） |
+| 暴露面 | preload 只暴露 `ShiYinApi` 白名单，不暴露 `ipcRenderer/process/require` |
+| CSP | `default-src 'self'`；`img-src` 仅 `self/data/https`；`media-src` 仅 `self/https/http/shiyin-media/blob`；禁止 `object-src`/`base-uri`/`form-action` |
+| 不可信内容 | RSS/HTML shownotes 一律 `htmlToText()` 剥离标签后以纯文本渲染（不 `dangerouslySetInnerHTML`），杜绝 XSS |
+| 外部链接 | `setWindowOpenHandler` 一律拦截并交系统浏览器；`openExternal` 只允许 `http(s)` |
+| 本地文件 | 播放走 `shiyin-media://` 自定义协议，只允许下载目录内文件；删除/显示文件前 `isInsideRoot` 校验，防路径穿越 |
+| 网络 | 仅 http(s)；20s 超时；响应体积上限（feed 20MB / 其它 16MB）；HTML 错误页识别为无效 feed |
+| 隐私 | 无账号、无遥测、无云端同步；日志只写 stderr，不落用户数据；导出的 JSON 由用户主动选择路径 |
+| 权限 | `setPermissionRequestHandler` 默认拒绝网页权限（仅允许剪贴板读取） |
+
+---
+
+## 8 架构决策记录（ADR）
+
+### ADR-001 桌面技术栈：Electron + React + TypeScript
+
+- **背景**：需要 Windows 桌面客户端，具备本地文件、托盘、通知、系统媒体集成能力；团队（代理）需要可验证、可维护、生态成熟的技术。
+- **备选**：
+  - A. Electron + React + TS：生态最成熟，媒体/文件/托盘 API 齐全，调试与自动化成熟；代价是安装包约 80–120MB、内存占用较高。
+  - B. Tauri 2 + React + TS：包小、内存低，但 SMTC/媒体控制等需自写 Rust 插件，迭代成本高；本机虽具备 Rust 1.98 + MSVC 2022，但代理调试链路更长。
+  - C. 纯本地 Web 应用（浏览器打开）：验证最快，但托盘/媒体键/全局快捷键/本地文件能力不足。
+- **决策**：选 A（产品负责人已确认）。
+- **后果**：接受体积与内存代价换取交付速度与可验证性；平台能力通过主进程实现；跨平台打包在发布阶段单独评估。
+
+### ADR-002 进程模型与安全边界
+
+- **背景**：渲染进程会展示不可信的远程文本/封面；本地文件能力必须受控。
+- **备选**：A. 渲染进程直接开 `nodeIntegration`（快但危险）；B. 严格隔离 + 白名单 preload（本方案）；C. 把界面放进主进程（不可行）。
+- **决策**：B。渲染层零特权；所有特权操作经 `ShiYinApi`；CSP 收紧；不可信文本纯文本渲染。
+- **后果**：新增能力必须同时改 contracts + preload + IPC + 类型检查；换来可审计的攻击面。
+
+### ADR-003 外部目录：iTunes Search API + 自建 RSS 解析
+
+- **背景**：需要中文可用的目录搜索，且不得引入账号或 API Key 依赖。
+- **备选**：A. Apple Podcasts / iTunes Search API：无需 Key、中国大陆可直连（实测 2026-11-17 可用）、中文库覆盖好；但非正式 SLA、无简介字段、genre 过滤不可用。B. Podcast Index：覆盖好但需 API Key 与用户配置凭据。C. fyyd：需 Key、中文覆盖弱。
+- **决策**：v0.1.0 选 A；B/C 放入 v0.2.0 的「多目录聚合」需求（REQ-01-002），届时需要产品负责人确认凭据策略。
+- **后果**：发现页卡片无简介；分类浏览用「分类关键词 + 地区目录」近似（`shared/genres.ts` 注释说明）；所有解析防御式处理，接口变化时只影响发现页，不影响订阅与播放。
+
+### ADR-004 IPC 契约与快照推送
+
+- **背景**：多视图需要一致数据；频繁进度写回不能刷爆 IPC。
+- **备选**：A. 每个视图各自查询（一致性与时序难保证）；B. 命令 + 全量快照推送（本方案）；C. 增量补丁推送（实现复杂，v0.1.0 不需要）。
+- **决策**：B；进度写回不广播快照（播放器本地维护位置），其它写操作后广播。
+- **后果**：渲染层代码简单、状态一致；快照体积随库增长，超过阈值时升级为增量（技术债 TD-001）。
+
+### ADR-005 本地存储：JSON + 原子写（暂不上 SQLite）
+
+- **背景**：需本地持久化、可备份、可迁移；v0.1.0 单库规模为千级单集。
+- **备选**：
+  - A. 单文件 JSON + 原子写：零原生依赖、易导出/备份/诊断、可直接阅读；写入需全量序列化（千级单集 < 5ms）。
+  - B. `better-sqlite3`：查询/索引强，但需要 Electron ABI 重编译，打包与升级风险高。
+  - C. Node 内置 `node:sqlite`：Electron 33 的 Node 20 不含稳定版本，跨版本可用性未验证。
+- **决策**：v0.1.0 选 A，并预留清晰迁移路径。
+- **触发迁移 SQLite 的条件**（任一满足）：单库 > 2 万集；快照推送 > 50ms；需要跨单集全文检索（REQ-06-005）或复杂智能播放列表（REQ-02-010）。
+- **后果**：容量上限受内存与序列化速度约束；已实现每节目 1500 集清理与历史 2000 条上限作为护栏；导出即备份（`导出数据备份`）。
+
+### ADR-006 网络层与解析：统一超时/体积/重试与纯文本化
+
+- **背景**：外部 feed 质量参差（编码错误、超大文件、HTML 错误页、恶意标签）。
+- **决策**：`main/lib/http.ts` 统一处理（超时 20s、体积上限、可重试状态码、`windows-1252`/`gb18030` 识别）；`rss.ts` 只输出中间模型并剥离 HTML；错误统一 `AppError(code)`，边界处本地化。
+- **后果**：所有外部调用共享一套行为；新增数据源必须复用该层。
+
+### ADR-007 下载：`.part` + Range 续传 + 原子 rename
+
+- **背景**：REQ-05-001/05-005 要求流式落盘、续传、失败重试、路径可控。
+- **决策**：单任务写 `<file>.part`；有分片则 `Range` 续传（服务端不支持则从头覆盖）；完成 `rename`；并发数取设置（1–6，默认 2）；失败退避重试 2 次后进入 `error` 可重试；路径必须位于下载目录内。
+- **后果**：不出现「半截却标记完成」的文件；改变下载目录不迁移旧文件（已知限制 KI-004，v0.2 处理）。
+
+### ADR-008 界面层：不引 UI 框架，CSS 变量主题 + 字典 i18n
+
+- **背景**：需要深/浅/纯黑主题、字号缩放、紧凑密度、中英双语；避免引入大型 UI 依赖带来的体积与风格约束。
+- **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
+- **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
+
+### ADR-009 测试策略：单元 + 真实 HTTP 集成 + 截图冒烟
+
+- **背景**：无浏览器 E2E 框架；需要可复现证据且能覆盖下载/续传这种真实 I/O 行为。
+- **决策**：
+  1. 纯逻辑单元测试（解析/ID/存储/OPML/i18n/统计）；
+  2. 集成测试在本机起 HTTP 服务，覆盖「订阅→刷新→下载→断点续传→失败重试」；
+  3. UI 用 `scripts/screenshot.mjs` 启动真实 Electron 并截图（隔离数据目录 + 种子数据），人工检查视觉与布局；
+  4. 全量门禁命令 `pnpm run check`（typecheck + test + build）。
+- **后果**：不引入 Playwright 等重依赖；交互级自动化（点击流）在 v0.2.0 评估补充（已知缺口，见 `docs/09`）。
+
+---
+
+## 9 非功能目标（暂定值，待产品负责人批准，见 Q-010）
+
+| 指标 | 暂定目标 | 当前状态 |
+|---|---|---|
+| 冷启动到可交互 | ≤ 3s（本机 SSD） | 未实测（截图含 6s 等待，不能作为指标） |
+| 目录搜索响应（国内网络） | p95 ≤ 2s | 未实测 |
+| 本地库操作（写一次快照） | ≤ 50ms（≤2000 集） | 未实测 |
+| 内存占用（空库/常规使用） | ≤ 350MB / ≤ 500MB | 未实测 |
+| 下载并发 | 默认 2，可调 1–6 | 已实现 |
+| 数据安全 | 任何中断不产生半截正式文件；解析失败保留现场 | 已实现（有测试） |
+| 可访问性 | 键盘可完成播放/暂停/切集/搜索聚焦 | 已实现（部分） |
+
+以上数值为**待批准目标**，不是已达成结论；G7 前必须实测或经批准调整。
+
+---
+
+## 10 技术债与后续动作
+
+| 编号 | 内容 | 触发/计划 |
+|---|---|---|
+| TD-001 | 快照全量广播；库规模大时改增量 | 单库 > 2 万集或推送 > 50ms |
+| TD-002 | JSON 存储迁移 SQLite | 见 ADR-005 触发条件 |
+| TD-003 | 分类浏览为关键词近似；接入真实分类榜单 | v0.2.0（REQ-01-003） |
+| TD-004 | 下载目录变更不迁移旧文件 | v0.2.0（REQ-05-008 完善） |
+| TD-005 | 无交互级 E2E（点击流） | v0.2.0 评估 Playwright |
+| TD-006 | 打包/签名未开始（electron-builder 未安装） | 发布阶段 G8（Q-019） |
+| TD-007 | 转写/笔记/导出执行器模块尚未建（对应 Q-021） | v0.2.0+，规划 `main/transcribe`、`main/notes`、`main/export` |
+| TD-008 | 托盘/通知/无边框窗口仅 Windows 实测 | 跨平台版本前补验 |
+
+---
+
+## 11 变更记录
+
+| 日期 | 版本 | 变更 |
+|---|---|---|
+| 2026-11-17 | v1.0 | 初版：v0.1.0 架构、8 条 ADR、安全与数据设计 |

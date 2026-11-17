@@ -1,0 +1,419 @@
+import { app, BrowserWindow, Menu, Notification, Tray, nativeImage, net, protocol, session, shell } from 'electron'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast } from '@shared/contracts'
+import { ItunesCatalog } from './catalog/itunes'
+import { DownloadManager } from './download/downloader'
+import { FeedService } from './feed/service'
+import { registerIpcHandlers } from './ipc'
+import { seedDemoLibrary, shouldSeed } from './seed'
+import { LibraryStore } from './store/library-store'
+
+/**
+ * 主进程入口（ADR-001 / ADR-004）。
+ *
+ * 启动顺序：单实例锁 → 自定义协议注册 → ready 后初始化数据仓 → 服务 → IPC → 窗口 → 托盘 → 定时刷新。
+ * 退出顺序：before-quit 标记 → 数据 flush → 下载中断（保留 .part）。
+ */
+
+const SCREENSHOT_PATH = process.env.SHIYIN_SCREENSHOT
+const SCREENSHOT_DELAY = Number(process.env.SHIYIN_SCREENSHOT_DELAY ?? '3200')
+const CUSTOM_SCHEME = 'shiyin-media'
+
+if (process.env.SHIYIN_USER_DATA) {
+  app.setPath('userData', process.env.SHIYIN_USER_DATA)
+}
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: CUSTOM_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }
+  }
+])
+
+let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let store: LibraryStore
+let catalog: ItunesCatalog
+let feeds: FeedService
+let downloads: DownloadManager
+let quitting = false
+let refreshTimer: ReturnType<typeof setInterval> | null = null
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    showMainWindow()
+  })
+  app.whenReady().then(bootstrap).catch((error) => {
+    console.error('[main] 启动失败', error)
+    app.quit()
+  })
+}
+
+/* ------------------------------------------------------------------ */
+/* 工具                                                                */
+/* ------------------------------------------------------------------ */
+
+function resourcePath(file: string): string {
+  return app.isPackaged ? join(process.resourcesPath, file) : join(app.getAppPath(), 'resources', file)
+}
+
+function appIcon(): Electron.NativeImage {
+  const iconPath = resourcePath('icon.png')
+  if (existsSync(iconPath)) return nativeImage.createFromPath(iconPath)
+  return nativeImage.createEmpty()
+}
+
+function defaultDownloadDir(): string {
+  try {
+    return join(app.getPath('downloads'), APP_NAME)
+  } catch {
+    return join(app.getPath('userData'), 'downloads')
+  }
+}
+
+function getSnapshot(): LibrarySnapshot {
+  return store.snapshot()
+}
+
+function broadcastSnapshot(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.webContents.send(IPC.snapshotPush, getSnapshot())
+}
+
+function emitEvent(event: AppEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.webContents.send(IPC.eventPush, event)
+}
+
+function notify(title: string, body: string): void {
+  if (!store.getSettings().notifications) return
+  if (!Notification.isSupported()) return
+  try {
+    new Notification({ title, body, icon: resourcePath('icon.png'), silent: false }).show()
+  } catch (error) {
+    console.error('[main] 通知失败', error)
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 启动                                                                */
+/* ------------------------------------------------------------------ */
+
+async function bootstrap(): Promise<void> {
+  app.setAppUserModelId(APP_ID)
+  Menu.setApplicationMenu(null)
+
+  const userData = app.getPath('userData')
+  const downloadDir = defaultDownloadDir()
+  try {
+    mkdirSync(downloadDir, { recursive: true })
+  } catch (error) {
+    console.error('[main] 创建下载目录失败', error)
+  }
+
+  store = new LibraryStore({
+    dataDir: userData,
+    downloadDir,
+    appVersion: app.getVersion()
+  })
+  store.load()
+  if (shouldSeed()) seedDemoLibrary(store)
+
+  catalog = new ItunesCatalog()
+  feeds = new FeedService({
+    store,
+    catalog,
+    onNewEpisodes: (podcast: Podcast, episodeIds: string[]) => {
+      if (podcast.autoDownload) {
+        const limit = Math.max(1, podcast.autoDownloadLimit || 1)
+        downloads.enqueue(episodeIds.slice(0, limit))
+      }
+      notify(
+        store.getSettings().locale === 'en-US' ? 'New episodes' : '有新单集了',
+        store.getSettings().locale === 'en-US'
+          ? `${podcast.title}: ${episodeIds.length} new episode(s)`
+          : `${podcast.title}：新增 ${episodeIds.length} 集`
+      )
+      broadcastSnapshot()
+    },
+    onFeedFailure: (podcast: Podcast) => {
+      notify(
+        store.getSettings().locale === 'en-US' ? 'Feed may be dead' : '订阅源可能已失效',
+        store.getSettings().locale === 'en-US'
+          ? `${podcast.title} failed to refresh repeatedly`
+          : `${podcast.title} 连续刷新失败，请检查订阅源`
+      )
+    }
+  })
+
+  downloads = new DownloadManager({
+    store,
+    onChange: () => {
+      broadcastSnapshot()
+    },
+    onProgress: (episodeId, received, total, state) => {
+      emitEvent({ type: 'download-progress', episodeId, received, total, state })
+    },
+    onComplete: (episode, podcast) => {
+      notify(
+        store.getSettings().locale === 'en-US' ? 'Download complete' : '下载完成',
+        `${podcast?.title ?? ''} · ${episode.title}`
+      )
+      broadcastSnapshot()
+    },
+    onFailed: (episode, podcast, message) => {
+      notify(
+        store.getSettings().locale === 'en-US' ? 'Download failed' : '下载失败',
+        `${podcast?.title ?? ''} · ${episode.title}：${message}`
+      )
+      broadcastSnapshot()
+    }
+  })
+
+  registerIpcHandlers({
+    store,
+    catalog,
+    feeds,
+    downloads,
+    getSnapshot,
+    broadcastSnapshot,
+    emit: emitEvent,
+    getWindow: () => mainWindow,
+    appVersion: app.getVersion()
+  })
+
+  registerCustomProtocol()
+  configureSession()
+  createWindow()
+  createTray()
+  startRefreshScheduler()
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    else showMainWindow()
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin' && !store.getSettings().closeToTray) app.quit()
+  })
+}
+
+function configureSession(): void {
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    // 本地优先客户端不需要摄像头/麦克风/通知等网页权限（通知由主进程发）
+    const allowed = permission === 'clipboard-read'
+    callback(allowed)
+  })
+}
+
+/* ------------------------------------------------------------------ */
+/* 自定义协议：只允许读取下载目录内的文件（本地音频播放）               */
+/* ------------------------------------------------------------------ */
+
+function registerCustomProtocol(): void {
+  protocol.handle(CUSTOM_SCHEME, async (request) => {
+    try {
+      const url = new URL(request.url)
+      const encodedPath = url.pathname.replace(/^\//, '')
+      const filePath = decodeURIComponent(encodedPath)
+      if (!filePath) return new Response('missing path', { status: 400 })
+      const downloadRoot = resolve(store.getSettings().downloadDir)
+      const resolved = resolve(filePath)
+      if (resolved !== downloadRoot && !resolved.startsWith(downloadRoot + sep)) {
+        return new Response('forbidden', { status: 403 })
+      }
+      if (!existsSync(resolved)) return new Response('not found', { status: 404 })
+      return await net.fetch(pathToFileURL(resolved).toString())
+    } catch (error) {
+      console.error('[protocol] shiyin-media 失败', error)
+      return new Response('bad request', { status: 400 })
+    }
+  })
+}
+
+/* ------------------------------------------------------------------ */
+/* 窗口                                                                */
+/* ------------------------------------------------------------------ */
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 1024,
+    minHeight: 680,
+    show: false,
+    frame: false,
+    backgroundColor: '#0b0e14',
+    title: APP_NAME,
+    icon: appIcon(),
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      webviewTag: false,
+      spellcheck: false
+    }
+  })
+
+  mainWindow.on('ready-to-show', () => {
+    if (mainWindow) mainWindow.show()
+  })
+
+  mainWindow.on('close', (event) => {
+    if (quitting) return
+    if (store.getSettings().closeToTray && tray) {
+      event.preventDefault()
+      mainWindow?.hide()
+    }
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  const initialView = process.env.SHIYIN_SCREENSHOT_VIEW || process.env.SHIYIN_INITIAL_VIEW
+  if (!app.isPackaged && devUrl) {
+    const url = initialView ? `${devUrl}?view=${encodeURIComponent(initialView)}` : devUrl
+    void mainWindow.loadURL(url)
+  } else if (initialView) {
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'), { query: { view: initialView } })
+  } else {
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+
+  if (SCREENSHOT_PATH) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        void captureScreenshot(SCREENSHOT_PATH)
+      }, SCREENSHOT_DELAY)
+    })
+  }
+}
+
+async function captureScreenshot(target: string): Promise<void> {
+  try {
+    if (!mainWindow) return
+    const image = await mainWindow.webContents.capturePage()
+    writeFileSync(target, image.toPNG())
+    console.log(`[screenshot] 已保存 ${target}`)
+  } catch (error) {
+    console.error('[screenshot] 失败', error)
+  } finally {
+    quitting = true
+    app.quit()
+  }
+}
+
+function showMainWindow(): void {
+  if (!mainWindow) {
+    createWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+/* ------------------------------------------------------------------ */
+/* 托盘                                                                */
+/* ------------------------------------------------------------------ */
+
+function createTray(): void {
+  const trayIconPath = resourcePath('tray.png')
+  const image = existsSync(trayIconPath) ? nativeImage.createFromPath(trayIconPath) : appIcon().resize({ width: 16, height: 16 })
+  try {
+    tray = new Tray(image)
+  } catch (error) {
+    console.error('[main] 托盘创建失败', error)
+    return
+  }
+  tray.setToolTip(APP_NAME)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `打开 ${APP_NAME}`, click: () => showMainWindow() },
+      { type: 'separator' },
+      { label: '播放 / 暂停', click: () => emitEvent({ type: 'command', command: 'play-pause' }) },
+      { label: '上一集', click: () => emitEvent({ type: 'command', command: 'prev' }) },
+      { label: '下一集', click: () => emitEvent({ type: 'command', command: 'next' }) },
+      { type: 'separator' },
+      {
+        label: '退出',
+        click: () => {
+          quitting = true
+          app.quit()
+        }
+      }
+    ])
+  )
+  tray.on('click', () => showMainWindow())
+}
+
+/* ------------------------------------------------------------------ */
+/* 定时刷新（REQ-02-007 基础版：全局间隔，不做 WiFi 限制——桌面端无意义）*/
+/* ------------------------------------------------------------------ */
+
+function startRefreshScheduler(): void {
+  if (refreshTimer) clearInterval(refreshTimer)
+  refreshTimer = setInterval(() => {
+    const settings = store.getSettings()
+    const interval = settings.refreshIntervalMin
+    if (!interval || interval <= 0) return
+    if (quitting) return
+    void feeds
+      .refreshStale(interval)
+      .then((result) => {
+        if (result.updated > 0) broadcastSnapshot()
+      })
+      .catch((error) => {
+        console.error('[main] 定时刷新失败', error)
+      })
+  }, 60_000)
+  if (typeof refreshTimer === 'object' && refreshTimer && 'unref' in refreshTimer) refreshTimer.unref()
+}
+
+/* ------------------------------------------------------------------ */
+/* 退出清理                                                            */
+/* ------------------------------------------------------------------ */
+
+app.on('before-quit', () => {
+  quitting = true
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
+  }
+  try {
+    downloads?.dispose()
+  } catch (error) {
+    console.error('[main] 关闭下载管理器失败', error)
+  }
+  try {
+    store?.flushNow()
+  } catch (error) {
+    console.error('[main] 退出前写盘失败', error)
+  }
+})
+
+app.on('will-quit', () => {
+  tray?.destroy()
+  tray = null
+})
+
+process.on('uncaughtException', (error) => {
+  console.error('[main] 未捕获异常', error)
+})
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[main] 未处理的 Promise 拒绝', reason)
+})

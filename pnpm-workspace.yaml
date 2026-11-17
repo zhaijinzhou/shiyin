@@ -1,0 +1,5 @@
+allowBuilds:
+  electron: true
+  esbuild: true
+# pnpm 12 起，构建脚本白名单配置迁移到 pnpm-workspace.yaml。
+# electron 的 postinstall 负责释放本地缓存的二进制，esbuild 需要下载平台二进制。

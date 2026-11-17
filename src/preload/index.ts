@@ -1,0 +1,109 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { IPC, type AppEvent, type LibrarySnapshot, type ShiYinApi } from '@shared/contracts'
+
+/**
+ * preload 桥（ADR-004）：渲染进程唯一的特权入口。
+ *
+ * 安全约束：
+ * - contextIsolation 开启，只暴露白名单方法，不暴露 ipcRenderer / require / process；
+ * - IPC 错误统一去掉 Electron 的「Error invoking remote method」前缀，方便界面直接展示。
+ */
+
+function stripInvokePrefix(message: string, channel: string): string {
+  return message
+    .replace(new RegExp(`^Error invoking remote method '${channel}': (Error: )?`), '')
+    .replace(/^Error: /, '')
+}
+
+async function invoke<T>(channel: string, payload?: unknown): Promise<T> {
+  try {
+    return (await ipcRenderer.invoke(channel, payload)) as T
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(stripInvokePrefix(message, channel))
+  }
+}
+
+const api: ShiYinApi = {
+  platform: process.platform as ShiYinApi['platform'],
+  getSnapshot: () => invoke<LibrarySnapshot>(IPC.getSnapshot),
+  catalog: {
+    search: (query) => invoke(IPC.catalogSearch, query),
+    browse: (query) => invoke(IPC.catalogBrowse, query),
+    lookup: (itunesId) => invoke(IPC.catalogLookup, { itunesId })
+  },
+  feed: {
+    preview: (feedUrl) => invoke(IPC.feedPreview, { feedUrl }),
+    discover: (input) => invoke(IPC.feedDiscover, { input }),
+    subscribe: (input) => invoke(IPC.feedSubscribe, input),
+    refresh: (podcastId) => invoke(IPC.feedRefresh, { podcastId })
+  },
+  subscriptions: {
+    remove: (input) => invoke(IPC.unsubscribe, input),
+    reorder: (input) => invoke(IPC.reorder, input),
+    setSort: (mode) => invoke(IPC.setSort, { mode }),
+    update: (input) => invoke(IPC.podcastUpdate, input),
+    setStarred: (input) => invoke(IPC.setStarred, input),
+    setArchived: (input) => invoke(IPC.setArchived, input),
+    markPlayed: (input) => invoke(IPC.markPlayed, input)
+  },
+  progress: {
+    save: (input) => invoke(IPC.progressSave, input),
+    clear: (input) => invoke(IPC.progressClear, input)
+  },
+  queue: {
+    set: (episodeIds) => invoke(IPC.queueSet, { episodeIds }),
+    add: (input) => invoke(IPC.queueAdd, input),
+    remove: (input) => invoke(IPC.queueRemove, input),
+    move: (input) => invoke(IPC.queueMove, input),
+    clear: () => invoke(IPC.queueClear)
+  },
+  download: {
+    start: (input) => invoke(IPC.downloadStart, input),
+    cancel: (input) => invoke(IPC.downloadCancel, input),
+    remove: (input) => invoke(IPC.downloadRemove, input),
+    openFolder: (input) => invoke(IPC.downloadReveal, input),
+    pickDirectory: () => invoke(IPC.downloadPickDir)
+  },
+  history: {
+    clear: () => invoke(IPC.historyClear),
+    remove: (input) => invoke(IPC.historyRemove, input)
+  },
+  settings: {
+    update: (patch) => invoke(IPC.settingsUpdate, { patch }),
+    reset: () => invoke(IPC.settingsReset)
+  },
+  data: {
+    exportOpml: () => invoke(IPC.exportOpml),
+    importOpml: () => invoke(IPC.importOpml),
+    exportLibrary: () => invoke(IPC.exportLibrary),
+    clearTraces: (input) => invoke(IPC.clearTraces, input)
+  },
+  app: {
+    version: () => invoke(IPC.appVersion),
+    openExternal: (url) => invoke(IPC.openExternal, { url }),
+    revealPath: (path) => invoke(IPC.revealPath, { path })
+  },
+  window: {
+    minimize: () => ipcRenderer.send(IPC.winMinimize),
+    toggleMaximize: () => invoke<boolean>(IPC.winToggleMaximize),
+    close: () => ipcRenderer.send(IPC.winClose),
+    isMaximized: () => invoke<boolean>(IPC.winIsMaximized)
+  },
+  onSnapshot: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, snapshot: LibrarySnapshot): void => listener(snapshot)
+    ipcRenderer.on(IPC.snapshotPush, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.snapshotPush, handler)
+    }
+  },
+  onEvent: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: AppEvent): void => listener(payload)
+    ipcRenderer.on(IPC.eventPush, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.eventPush, handler)
+    }
+  }
+}
+
+contextBridge.exposeInMainWorld('shiyin', api)

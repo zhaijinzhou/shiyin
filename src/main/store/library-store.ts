@@ -1,0 +1,658 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, copyFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  SCHEMA_VERSION,
+  type Episode,
+  type HistoryEntry,
+  type LibrarySnapshot,
+  type LibraryStats,
+  type Podcast,
+  type Progress,
+  type QueueRef,
+  type Settings
+} from '@shared/contracts'
+import { historyIdFor } from '../lib/id'
+import { defaultSettings } from './defaults'
+import { computeStats } from './stats'
+
+/**
+ * 本地数据仓（ADR-005）。
+ *
+ * - 单一事实来源：`<userData>/library.json`，原子写入（临时文件 + rename）。
+ * - 每次变更只标记脏标记，400ms 防抖落盘；退出前必须 flushNow()。
+ * - 迁移失败时保留原文件副本，绝不静默清空用户数据。
+ * - 本类不导入 electron，可在测试中用临时目录直接实例化。
+ */
+
+export interface LibraryData {
+  schemaVersion: number
+  podcasts: Podcast[]
+  episodes: Episode[]
+  queue: QueueRef[]
+  history: HistoryEntry[]
+  settings: Settings
+}
+
+export interface StoreOptions {
+  dataDir: string
+  downloadDir: string
+  appVersion: string
+  now?: () => number
+}
+
+const FLUSH_DEBOUNCE_MS = 400
+const MAX_HISTORY = 2000
+const MAX_EPISODES_PER_PODCAST = 1500
+const BACKUP_KEEP = 5
+
+export class LibraryStore {
+  readonly libraryFile: string
+  readonly backupDir: string
+  readonly dataDir: string
+  readonly appVersion: string
+
+  private data: LibraryData
+  private dirty = false
+  private flushTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly now: () => number
+  private readonly downloadDirDefault: string
+
+  constructor(options: StoreOptions) {
+    this.dataDir = options.dataDir
+    this.appVersion = options.appVersion
+    this.downloadDirDefault = options.downloadDir
+    this.now = options.now ?? (() => Date.now())
+    this.libraryFile = join(options.dataDir, 'library.json')
+    this.backupDir = join(options.dataDir, 'backups')
+    mkdirSync(this.dataDir, { recursive: true })
+    mkdirSync(this.backupDir, { recursive: true })
+    this.data = this.empty()
+  }
+
+  private empty(): LibraryData {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      podcasts: [],
+      episodes: [],
+      queue: [],
+      history: [],
+      settings: defaultSettings(this.downloadDirDefault)
+    }
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 加载 / 保存                                                     */
+  /* -------------------------------------------------------------- */
+
+  load(): void {
+    const loaded = this.readLibraryFile()
+    if (loaded) {
+      this.data = loaded
+      return
+    }
+    const fromBackup = this.tryRestoreFromBackup()
+    if (fromBackup) {
+      this.data = fromBackup
+      this.dirty = true
+      this.flushNow()
+      return
+    }
+    this.data = this.empty()
+    this.dirty = true
+    this.flushNow()
+  }
+
+  private readLibraryFile(): LibraryData | null {
+    if (!existsSync(this.libraryFile)) return null
+    try {
+      const raw = readFileSync(this.libraryFile, 'utf8')
+      const parsed = JSON.parse(raw) as unknown
+      return this.migrate(parsed)
+    } catch (error) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+      const corruptPath = join(this.dataDir, `library.corrupt-${stamp}.json`)
+      try {
+        copyFileSync(this.libraryFile, corruptPath)
+      } catch {
+        /* 保留现场失败也不能阻塞启动 */
+      }
+      console.error(`[store] library.json 无法读取，已备份为 ${corruptPath}`, error)
+      return null
+    }
+  }
+
+  private tryRestoreFromBackup(): LibraryData | null {
+    if (!existsSync(this.backupDir)) return null
+    const files = readdirSync(this.backupDir)
+      .filter((name) => name.startsWith('library-') && name.endsWith('.json'))
+      .sort()
+      .reverse()
+    for (const file of files) {
+      try {
+        const parsed = JSON.parse(readFileSync(join(this.backupDir, file), 'utf8')) as unknown
+        const migrated = this.migrate(parsed)
+        console.warn(`[store] 已从备份恢复：${file}`)
+        return migrated
+      } catch {
+        continue
+      }
+    }
+    return null
+  }
+
+  /** 结构校验 + 版本迁移。未知版本不猜，直接抛错交由上层备份并重建。 */
+  private migrate(raw: unknown): LibraryData {
+    if (typeof raw !== 'object' || raw === null) throw new Error('library.json 不是对象')
+    const source = raw as Partial<LibraryData>
+    const version = typeof source.schemaVersion === 'number' ? source.schemaVersion : 0
+    if (version > SCHEMA_VERSION) {
+      throw new Error(`数据来自更高版本（${version} > ${SCHEMA_VERSION}），请升级应用`)
+    }
+    if (version < SCHEMA_VERSION) {
+      this.backupCurrentFile()
+    }
+    const settings: Settings = {
+      ...defaultSettings(this.downloadDirDefault),
+      ...(typeof source.settings === 'object' && source.settings !== null ? source.settings : {})
+    }
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      podcasts: Array.isArray(source.podcasts) ? source.podcasts.map((podcast) => normalizePodcast(podcast)) : [],
+      episodes: Array.isArray(source.episodes) ? source.episodes.map((episode) => normalizeEpisode(episode)) : [],
+      queue: Array.isArray(source.queue) ? source.queue.filter(isQueueRef) : [],
+      history: Array.isArray(source.history) ? source.history.filter(isHistoryEntry).slice(0, MAX_HISTORY) : [],
+      settings
+    }
+  }
+
+  private backupCurrentFile(): void {
+    if (!existsSync(this.libraryFile)) return
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+    try {
+      copyFileSync(this.libraryFile, join(this.backupDir, `library-${stamp}.json`))
+      this.pruneBackups()
+    } catch (error) {
+      console.error('[store] 备份失败', error)
+    }
+  }
+
+  /** 只保留最近 BACKUP_KEEP 份迁移前备份。 */
+  private pruneBackups(): void {
+    try {
+      const entries = readdirSync(this.backupDir)
+        .filter((name) => name.startsWith('library-') && name.endsWith('.json'))
+        .map((name) => ({ name, mtime: statSync(join(this.backupDir, name)).mtimeMs }))
+        .sort((a, b) => b.mtime - a.mtime)
+      for (const entry of entries.slice(BACKUP_KEEP)) {
+        try {
+          unlinkSync(join(this.backupDir, entry.name))
+        } catch {
+          /* 忽略单个删除失败 */
+        }
+      }
+    } catch {
+      /* 忽略 */
+    }
+  }
+
+  markDirty(): void {
+    this.dirty = true
+    if (this.flushTimer) return
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null
+      this.flushNow()
+    }, FLUSH_DEBOUNCE_MS)
+    if (typeof this.flushTimer === 'object' && this.flushTimer && 'unref' in this.flushTimer) {
+      this.flushTimer.unref()
+    }
+  }
+
+  flushNow(): void {
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+    }
+    if (!this.dirty) return
+    try {
+      mkdirSync(this.dataDir, { recursive: true })
+      const tempFile = `${this.libraryFile}.tmp`
+      writeFileSync(tempFile, JSON.stringify(this.data), 'utf8')
+      renameSync(tempFile, this.libraryFile)
+      this.dirty = false
+    } catch (error) {
+      console.error('[store] 写入 library.json 失败', error)
+    }
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 快照                                                            */
+  /* -------------------------------------------------------------- */
+
+  snapshot(extra?: { storageBytes?: number }): LibrarySnapshot {
+    const episodes = [...this.data.episodes].sort((a, b) => b.pubDate - a.pubDate)
+    return {
+      schemaVersion: this.data.schemaVersion,
+      podcasts: [...this.data.podcasts].sort((a, b) => a.sortIndex - b.sortIndex),
+      episodes,
+      queue: [...this.data.queue],
+      history: [...this.data.history].sort((a, b) => b.startedAt - a.startedAt),
+      settings: { ...this.data.settings },
+      stats: computeStats(this.data, this.now(), extra?.storageBytes),
+      appVersion: this.appVersion,
+      paths: {
+        userData: this.dataDir,
+        downloadDir: this.data.settings.downloadDir,
+        libraryFile: this.libraryFile
+      }
+    }
+  }
+
+  /* -------------------------------------------------------------- */
+  /* Podcast                                                         */
+  /* -------------------------------------------------------------- */
+
+  getPodcasts(): Podcast[] {
+    return this.data.podcasts
+  }
+
+  getPodcast(podcastId: string): Podcast | undefined {
+    return this.data.podcasts.find((podcast) => podcast.id === podcastId)
+  }
+
+  findPodcastByFeed(feedUrl: string): Podcast | undefined {
+    return this.data.podcasts.find((podcast) => podcast.feedUrl === feedUrl)
+  }
+
+  addPodcast(podcast: Podcast): void {
+    if (this.getPodcast(podcast.id)) return
+    const maxSort = this.data.podcasts.reduce((max, item) => Math.max(max, item.sortIndex), 0)
+    this.data.podcasts.push({ ...podcast, sortIndex: podcast.sortIndex || maxSort + 1 })
+    this.markDirty()
+  }
+
+  updatePodcast(podcastId: string, patch: Partial<Podcast>): Podcast | null {
+    const podcast = this.getPodcast(podcastId)
+    if (!podcast) return null
+    Object.assign(podcast, patch)
+    this.markDirty()
+    return podcast
+  }
+
+  /** 删除订阅，返回需要清理的下载文件路径。 */
+  removePodcast(podcastId: string): string[] {
+    const filePaths: string[] = []
+    this.data.episodes = this.data.episodes.filter((episode) => {
+      if (episode.podcastId !== podcastId) return true
+      if (episode.download.filePath) filePaths.push(episode.download.filePath)
+      return false
+    })
+    this.data.podcasts = this.data.podcasts.filter((podcast) => podcast.id !== podcastId)
+    this.data.queue = this.data.queue.filter((ref) => ref.podcastId !== podcastId)
+    this.markDirty()
+    return filePaths
+  }
+
+  reorderPodcasts(podcastIds: string[]): void {
+    const order = new Map(podcastIds.map((id, index) => [id, index + 1]))
+    for (const podcast of this.data.podcasts) {
+      const index = order.get(podcast.id)
+      if (index !== undefined) podcast.sortIndex = index
+    }
+    this.markDirty()
+  }
+
+  /* -------------------------------------------------------------- */
+  /* Episode                                                         */
+  /* -------------------------------------------------------------- */
+
+  getEpisode(episodeId: string): Episode | undefined {
+    return this.data.episodes.find((episode) => episode.id === episodeId)
+  }
+
+  getEpisodesOf(podcastId: string): Episode[] {
+    return this.data.episodes.filter((episode) => episode.podcastId === podcastId)
+  }
+
+  /**
+   * 合并抓取结果：保留既有单集的用户状态（进度/收藏/归档/下载），
+   * 只更新内容字段并追加新单集。返回新增数量。
+   */
+  mergeEpisodes(podcastId: string, incoming: Episode[]): { added: number; addedEpisodes: Episode[] } {
+    const existing = new Map<string, Episode>()
+    for (const episode of this.data.episodes) {
+      if (episode.podcastId === podcastId) existing.set(episode.id, episode)
+    }
+    const addedEpisodes: Episode[] = []
+    for (const fresh of incoming) {
+      const current = existing.get(fresh.id)
+      if (current) {
+        current.title = fresh.title || current.title
+        current.description = fresh.description || current.description
+        current.pubDate = fresh.pubDate || current.pubDate
+        current.durationSec = fresh.durationSec || current.durationSec
+        current.audioUrl = fresh.audioUrl || current.audioUrl
+        current.fileSize = fresh.fileSize || current.fileSize
+        current.imageUrl = fresh.imageUrl || current.imageUrl
+        current.episodeNumber = fresh.episodeNumber ?? current.episodeNumber
+        current.seasonNumber = fresh.seasonNumber ?? current.seasonNumber
+        current.link = fresh.link || current.link
+        current.chaptersUrl = fresh.chaptersUrl || current.chaptersUrl
+        current.transcriptUrl = fresh.transcriptUrl || current.transcriptUrl
+        current.explicit = fresh.explicit
+        current.guid = fresh.guid || current.guid
+      } else {
+        this.data.episodes.push(fresh)
+        existing.set(fresh.id, fresh)
+        addedEpisodes.push(fresh)
+      }
+    }
+    if (addedEpisodes.length > 0) {
+      const podcast = this.getPodcast(podcastId)
+      if (podcast) {
+        const latest = Math.max(...addedEpisodes.map((episode) => episode.pubDate), podcast.lastEpisodeAt)
+        podcast.lastEpisodeAt = latest
+        podcast.episodeCount = this.getEpisodesOf(podcastId).length
+      }
+      this.pruneEpisodes(podcastId)
+    }
+    this.markDirty()
+    return { added: addedEpisodes.length, addedEpisodes }
+  }
+
+  /** 单节目单集数上限：超出时只丢弃「无用户状态」的最旧单集。 */
+  private pruneEpisodes(podcastId: string): void {
+    const episodes = this.getEpisodesOf(podcastId).sort((a, b) => b.pubDate - a.pubDate)
+    if (episodes.length <= MAX_EPISODES_PER_PODCAST) return
+    const removable = episodes
+      .slice(MAX_EPISODES_PER_PODCAST)
+      .filter((episode) => !episode.progress && !episode.starred && episode.download.state === 'none')
+    if (removable.length === 0) return
+    const removeIds = new Set(removable.map((episode) => episode.id))
+    this.data.episodes = this.data.episodes.filter((episode) => !removeIds.has(episode.id))
+    this.data.queue = this.data.queue.filter((ref) => !removeIds.has(ref.episodeId))
+  }
+
+  patchEpisode(episodeId: string, patch: Partial<Episode>): Episode | null {
+    const episode = this.getEpisode(episodeId)
+    if (!episode) return null
+    Object.assign(episode, patch)
+    this.markDirty()
+    return episode
+  }
+
+  setStarred(episodeId: string, starred: boolean): Episode | null {
+    return this.patchEpisode(episodeId, { starred })
+  }
+
+  setArchived(episodeId: string, archived: boolean): Episode | null {
+    return this.patchEpisode(episodeId, { archived })
+  }
+
+  markPlayed(episodeId: string, played: boolean): Episode | null {
+    const episode = this.getEpisode(episodeId)
+    if (!episode) return null
+    const now = this.now()
+    if (played) {
+      episode.progress = {
+        positionSec: episode.durationSec || episode.progress?.positionSec || 0,
+        durationSec: episode.durationSec || episode.progress?.durationSec || 0,
+        completed: true,
+        lastPlayedAt: episode.progress?.lastPlayedAt ?? now,
+        playCount: (episode.progress?.playCount ?? 0) + 1
+      }
+      this.data.queue = this.data.queue.filter((ref) => ref.episodeId !== episodeId)
+      if (this.data.settings.autoArchivePlayed) episode.archived = true
+    } else {
+      episode.progress = episode.progress ? { ...episode.progress, completed: false, positionSec: 0 } : null
+      episode.archived = false
+    }
+    this.markDirty()
+    return episode
+  }
+
+  setDownload(episodeId: string, info: Partial<Episode['download']>): Episode | null {
+    const episode = this.getEpisode(episodeId)
+    if (!episode) return null
+    episode.download = { ...episode.download, ...info }
+    this.markDirty()
+    return episode
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 播放进度与历史                                                   */
+  /* -------------------------------------------------------------- */
+
+  saveProgress(input: { episodeId: string; positionSec: number; durationSec: number; listenedSec?: number }): Episode | null {
+    const episode = this.getEpisode(input.episodeId)
+    if (!episode) return null
+    const now = this.now()
+    const duration = input.durationSec > 0 ? input.durationSec : episode.progress?.durationSec ?? episode.durationSec
+    const position = Math.max(0, Math.min(input.positionSec, duration > 0 ? duration : input.positionSec))
+    const previous: Progress | null = episode.progress
+    const completed = duration > 0 && position >= duration - 5
+    episode.progress = {
+      positionSec: completed ? duration : position,
+      durationSec: duration,
+      completed,
+      lastPlayedAt: now,
+      playCount: previous?.playCount ?? (position > 0 ? 1 : 0)
+    }
+    if (completed && this.data.settings.autoArchivePlayed) episode.archived = true
+    const listened = Math.max(0, Math.round(input.listenedSec ?? 0))
+    if (listened > 0) this.recordHistory(episode, listened)
+    this.markDirty()
+    return episode
+  }
+
+  private recordHistory(episode: Episode, listenedSec: number): void {
+    const now = this.now()
+    const last = this.data.history[0]
+    if (last && last.episodeId === episode.id && now - last.startedAt < 30 * 60 * 1000) {
+      last.listenedSec += listenedSec
+      last.startedAt = now
+    } else {
+      this.data.history.unshift({
+        id: historyIdFor(episode.id, now),
+        episodeId: episode.id,
+        podcastId: episode.podcastId,
+        startedAt: now,
+        listenedSec
+      })
+    }
+    if (this.data.history.length > MAX_HISTORY) this.data.history.length = MAX_HISTORY
+  }
+
+  clearProgress(episodeId: string): void {
+    const episode = this.getEpisode(episodeId)
+    if (!episode) return
+    episode.progress = null
+    episode.archived = false
+    this.markDirty()
+  }
+
+  removeHistoryEntry(entryId: string): void {
+    this.data.history = this.data.history.filter((entry) => entry.id !== entryId)
+    this.markDirty()
+  }
+
+  clearHistory(): void {
+    this.data.history = []
+    this.markDirty()
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 队列                                                            */
+  /* -------------------------------------------------------------- */
+
+  getQueue(): QueueRef[] {
+    return this.data.queue
+  }
+
+  setQueue(episodeIds: string[]): void {
+    const seen = new Set<string>()
+    const refs: QueueRef[] = []
+    for (const episodeId of episodeIds) {
+      if (seen.has(episodeId)) continue
+      const episode = this.getEpisode(episodeId)
+      if (!episode) continue
+      seen.add(episodeId)
+      refs.push({ episodeId, podcastId: episode.podcastId })
+    }
+    this.data.queue = refs
+    this.markDirty()
+  }
+
+  addToQueue(episodeIds: string[], position: 'next' | 'end' = 'end'): void {
+    const existing = new Set(this.data.queue.map((ref) => ref.episodeId))
+    const refs: QueueRef[] = []
+    for (const episodeId of episodeIds) {
+      if (existing.has(episodeId)) continue
+      const episode = this.getEpisode(episodeId)
+      if (!episode) continue
+      existing.add(episodeId)
+      refs.push({ episodeId, podcastId: episode.podcastId })
+    }
+    if (refs.length === 0) return
+    this.data.queue = position === 'next' ? [...refs, ...this.data.queue] : [...this.data.queue, ...refs]
+    this.markDirty()
+  }
+
+  removeFromQueue(episodeId: string): void {
+    this.data.queue = this.data.queue.filter((ref) => ref.episodeId !== episodeId)
+    this.markDirty()
+  }
+
+  moveInQueue(episodeId: string, toIndex: number): void {
+    const index = this.data.queue.findIndex((ref) => ref.episodeId === episodeId)
+    if (index < 0) return
+    const [item] = this.data.queue.splice(index, 1)
+    const target = Math.max(0, Math.min(toIndex, this.data.queue.length))
+    this.data.queue.splice(target, 0, item)
+    this.markDirty()
+  }
+
+  clearQueue(): void {
+    this.data.queue = []
+    this.markDirty()
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 设置                                                            */
+  /* -------------------------------------------------------------- */
+
+  getSettings(): Settings {
+    return this.data.settings
+  }
+
+  updateSettings(patch: Partial<Settings>): Settings {
+    this.data.settings = { ...this.data.settings, ...patch }
+    this.markDirty()
+    return this.data.settings
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 其他                                                            */
+  /* -------------------------------------------------------------- */
+
+  stats(extra?: { storageBytes?: number }): LibraryStats {
+    return computeStats(this.data, this.now(), extra?.storageBytes)
+  }
+
+  /** 清理「痕迹」（REQ-12-004）：历史、缓存目录，不动订阅与进度。 */
+  clearTraces(options: { history: boolean }): void {
+    if (options.history) this.data.history = []
+    this.markDirty()
+  }
+
+  /** 供测试与诊断使用。 */
+  raw(): LibraryData {
+    return this.data
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 数据校验/归一化                                                     */
+/* ------------------------------------------------------------------ */
+
+function normalizePodcast(input: unknown): Podcast {
+  const source = (typeof input === 'object' && input !== null ? input : {}) as Partial<Podcast>
+  return {
+    id: String(source.id ?? ''),
+    title: String(source.title ?? 'Untitled'),
+    author: String(source.author ?? ''),
+    description: String(source.description ?? ''),
+    imageUrl: String(source.imageUrl ?? ''),
+    feedUrl: String(source.feedUrl ?? ''),
+    siteUrl: String(source.siteUrl ?? ''),
+    language: String(source.language ?? ''),
+    categories: Array.isArray(source.categories) ? source.categories.map(String) : [],
+    explicit: Boolean(source.explicit),
+    itunesId: source.itunesId ? String(source.itunesId) : null,
+    subscribedAt: Number(source.subscribedAt ?? 0),
+    lastFetchedAt: Number(source.lastFetchedAt ?? 0),
+    lastEpisodeAt: Number(source.lastEpisodeAt ?? 0),
+    sortIndex: Number(source.sortIndex ?? 0),
+    tags: Array.isArray(source.tags) ? source.tags.map(String) : [],
+    podcasting2: {
+      chapters: Boolean(source.podcasting2?.chapters),
+      transcripts: Boolean(source.podcasting2?.transcripts),
+      funding: Boolean(source.podcasting2?.funding)
+    },
+    fetchIntervalMin: Number(source.fetchIntervalMin ?? 0),
+    autoDownload: Boolean(source.autoDownload),
+    autoDownloadLimit: Number(source.autoDownloadLimit ?? 0),
+    lastError: source.lastError ? String(source.lastError) : null,
+    failureCount: Number(source.failureCount ?? 0),
+    episodeCount: Number(source.episodeCount ?? 0)
+  }
+}
+
+function normalizeEpisode(input: unknown): Episode {
+  const source = (typeof input === 'object' && input !== null ? input : {}) as Partial<Episode>
+  const progress = source.progress
+  return {
+    id: String(source.id ?? ''),
+    podcastId: String(source.podcastId ?? ''),
+    title: String(source.title ?? 'Untitled'),
+    description: String(source.description ?? ''),
+    pubDate: Number(source.pubDate ?? 0),
+    durationSec: Number(source.durationSec ?? 0),
+    audioUrl: String(source.audioUrl ?? ''),
+    fileSize: Number(source.fileSize ?? 0),
+    imageUrl: String(source.imageUrl ?? ''),
+    episodeNumber: source.episodeNumber ?? null,
+    seasonNumber: source.seasonNumber ?? null,
+    link: String(source.link ?? ''),
+    chaptersUrl: String(source.chaptersUrl ?? ''),
+    transcriptUrl: String(source.transcriptUrl ?? ''),
+    explicit: Boolean(source.explicit),
+    guid: String(source.guid ?? ''),
+    progress:
+      progress && typeof progress === 'object'
+        ? {
+            positionSec: Number(progress.positionSec ?? 0),
+            durationSec: Number(progress.durationSec ?? 0),
+            completed: Boolean(progress.completed),
+            lastPlayedAt: Number(progress.lastPlayedAt ?? 0),
+            playCount: Number(progress.playCount ?? 0)
+          }
+        : null,
+    starred: Boolean(source.starred),
+    archived: Boolean(source.archived),
+    download: {
+      state: source.download?.state ?? 'none',
+      filePath: source.download?.filePath ?? null,
+      bytes: Number(source.download?.bytes ?? 0),
+      totalBytes: Number(source.download?.totalBytes ?? 0),
+      error: source.download?.error ?? null
+    }
+  }
+}
+
+function isQueueRef(value: unknown): value is QueueRef {
+  return typeof value === 'object' && value !== null && typeof (value as QueueRef).episodeId === 'string'
+}
+
+function isHistoryEntry(value: unknown): value is HistoryEntry {
+  return typeof value === 'object' && value !== null && typeof (value as HistoryEntry).id === 'string'
+}

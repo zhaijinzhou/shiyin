@@ -1,0 +1,56 @@
+import { useApp, type View } from '../state/AppProvider'
+import { useI18n } from '../hooks/useI18n'
+import { Icon, type IconName } from './Icons'
+
+interface NavItem {
+  key: View['name']
+  view: View
+  icon: IconName
+  labelKey: string
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { key: 'library', view: { name: 'library' }, icon: 'library', labelKey: 'nav.library' },
+  { key: 'discover', view: { name: 'discover' }, icon: 'discover', labelKey: 'nav.discover' },
+  { key: 'queue', view: { name: 'queue' }, icon: 'queue', labelKey: 'nav.queue' },
+  { key: 'downloads', view: { name: 'downloads' }, icon: 'downloads', labelKey: 'nav.downloads' },
+  { key: 'history', view: { name: 'history' }, icon: 'history', labelKey: 'nav.history' },
+  { key: 'settings', view: { name: 'settings' }, icon: 'settings', labelKey: 'nav.settings' }
+]
+
+export function Sidebar(): JSX.Element {
+  const { view, navigate, snapshot } = useApp()
+  const { t } = useI18n()
+
+  const activeKey: View['name'] = view.name === 'podcast' ? 'library' : view.name
+  const queueCount = snapshot?.queue.length ?? 0
+  const downloadingCount =
+    snapshot?.episodes.filter((episode) => episode.download.state === 'downloading' || episode.download.state === 'queued').length ?? 0
+
+  return (
+    <nav className="sidebar" aria-label="主导航">
+      <ul className="nav-list">
+        {NAV_ITEMS.map((item) => {
+          const badge = item.key === 'queue' ? queueCount : item.key === 'downloads' ? downloadingCount : 0
+          return (
+            <li key={item.key}>
+              <button
+                className={`nav-item ${activeKey === item.key ? 'active' : ''}`}
+                onClick={() => navigate(item.view)}
+                aria-current={activeKey === item.key ? 'page' : undefined}
+              >
+                <Icon name={item.icon} size={19} />
+                <span className="nav-label">{t(item.labelKey)}</span>
+                {badge > 0 ? <span className="nav-badge">{badge > 99 ? '99+' : badge}</span> : null}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="sidebar-footer">
+        <div className="sidebar-note">{snapshot ? `${snapshot.stats.podcastCount} 个节目 · ${snapshot.stats.episodeCount} 集` : ''}</div>
+        <div className="sidebar-note subtle">本地优先 · 无账号</div>
+      </div>
+    </nav>
+  )
+}

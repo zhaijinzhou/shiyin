@@ -1,0 +1,62 @@
+import type { Episode } from './contracts'
+
+/**
+ * 本地音频播放地址（ADR-004）。
+ *
+ * 已完成下载的单集走主进程注册的 `shiyin-media://` 自定义协议
+ * （只允许读取下载目录内的文件），未下载的走原始 https 地址。
+ */
+export function audioSrcFor(episode: Episode): string {
+  if (episode.download.state === 'done' && episode.download.filePath) {
+    return `shiyin-media://local/${encodeURIComponent(episode.download.filePath)}`
+  }
+  return episode.audioUrl
+}
+
+/** 界面展示用时长/大小格式化。 */
+export function formatDuration(seconds: number, _locale: 'zh-CN' | 'en-US' = 'zh-CN'): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '--:--'
+  const total = Math.round(seconds)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  const pad = (value: number): string => `${value}`.padStart(2, '0')
+  if (hours > 0) return `${hours}:${pad(minutes)}:${pad(secs)}`
+  return `${minutes}:${pad(secs)}`
+}
+
+/** 收听时长的人话格式：1 小时 12 分 / 3 分。 */
+export function formatListened(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total} 秒`
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.round((total % 3600) / 60)
+  if (hours > 0) return minutes > 0 ? `${hours} 小时 ${minutes} 分` : `${hours} 小时`
+  return `${minutes} 分钟`
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
+  const value = bytes / Math.pow(1024, index)
+  return `${value >= 100 || index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`
+}
+
+/** 相对时间：今天 / 昨天 / N 天前 / 日期。 */
+export function formatRelativeDate(timestamp: number, now = Date.now(), locale: 'zh-CN' | 'en-US' = 'zh-CN'): string {
+  if (!timestamp) return ''
+  const diff = now - timestamp
+  const day = 24 * 60 * 60 * 1000
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0)
+  const date = new Date(timestamp)
+  if (timestamp >= startOfToday) {
+    return locale === 'zh-CN' ? '今天' : 'Today'
+  }
+  if (timestamp >= startOfToday - day) return locale === 'zh-CN' ? '昨天' : 'Yesterday'
+  if (diff < 30 * day) {
+    const days = Math.floor((now - timestamp) / day)
+    return locale === 'zh-CN' ? `${days} 天前` : `${days} days ago`
+  }
+  return `${date.getFullYear()}/${`${date.getMonth() + 1}`.padStart(2, '0')}/${`${date.getDate()}`.padStart(2, '0')}`
+}

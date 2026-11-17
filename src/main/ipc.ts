@@ -1,0 +1,370 @@
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
+import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type Podcast } from '@shared/contracts'
+import { localizeError } from './lib/errors'
+import type { DownloadManager } from './download/downloader'
+import type { ItunesCatalog } from './catalog/itunes'
+import type { FeedService } from './feed/service'
+import type { LibraryStore } from './store/library-store'
+import { sanitizeSettingsPatch, defaultSettings } from './store/defaults'
+
+/**
+ * IPC 注册（ADR-004）。
+ *
+ * 约定：
+ * - 所有 handler 统一经过 `handle()` 包装：业务异常 → 已本地化 Error；
+ * - 渲染进程只能通过这些 handler 触达文件系统与网络；
+ * - 每次写操作后广播快照，渲染层始终以快照为唯一事实来源。
+ */
+
+export interface IpcContext {
+  store: LibraryStore
+  catalog: ItunesCatalog
+  feeds: FeedService
+  downloads: DownloadManager
+  getSnapshot(): LibrarySnapshot
+  broadcastSnapshot(): void
+  emit(event: AppEvent): void
+  getWindow(): BrowserWindow | null
+  appVersion: string
+}
+
+type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
+
+export function registerIpcHandlers(context: IpcContext): void {
+  const { store } = context
+
+  const handle = <TInput, TOutput>(channel: string, handler: Handler<TInput, TOutput>): void => {
+    ipcMain.handle(channel, async (_event, input: TInput) => {
+      try {
+        return await handler(input)
+      } catch (error) {
+        const locale = store.getSettings().locale
+        console.error(`[ipc] ${channel} failed`, error)
+        throw localizeError(error, locale)
+      }
+    })
+  }
+
+  const afterWrite = (): LibrarySnapshot => {
+    const snapshot = context.getSnapshot()
+    context.broadcastSnapshot()
+    return snapshot
+  }
+
+  /* ---------------- 快照 ---------------- */
+  handle<undefined, LibrarySnapshot>(IPC.getSnapshot, () => context.getSnapshot())
+
+  /* ---------------- 目录搜索 ---------------- */
+  handle(IPC.catalogSearch, async (query: { term: string; country?: 'cn' | 'us' | 'auto'; limit?: number }) => {
+    return context.catalog.search({
+      term: String(query?.term ?? ''),
+      country: query?.country,
+      limit: query?.limit
+    })
+  })
+  handle(IPC.catalogBrowse, async (query: { genreId: string; country?: 'cn' | 'us' | 'auto'; limit?: number }) => {
+    return context.catalog.browse({ genreId: String(query?.genreId ?? ''), country: query?.country, limit: query?.limit })
+  })
+  handle(IPC.catalogLookup, async (input: { itunesId: string }) => context.catalog.lookup(String(input?.itunesId ?? '')))
+
+  /* ---------------- feed ---------------- */
+  handle(IPC.feedPreview, async (input: { feedUrl: string }) => context.feeds.preview(String(input?.feedUrl ?? '')))
+  handle(IPC.feedDiscover, async (input: { input: string }) => context.feeds.discover(String(input?.input ?? '')))
+  handle(IPC.feedSubscribe, async (input: { feedUrl?: string; itunesId?: string }) => {
+    const result = await context.feeds.subscribe({ feedUrl: input?.feedUrl, itunesId: input?.itunesId })
+    afterWrite()
+    return result
+  })
+  handle(IPC.feedRefresh, async (input?: { podcastId?: string }) => {
+    const result = await context.feeds.refresh(input?.podcastId)
+    afterWrite()
+    return result
+  })
+
+  /* ---------------- 订阅管理 ---------------- */
+  handle(IPC.unsubscribe, async (input: { podcastId: string; keepFiles: boolean }) => {
+    const podcast = store.getPodcast(String(input?.podcastId ?? ''))
+    if (!podcast) return
+    const filePaths = store.removePodcast(podcast.id)
+    if (!input?.keepFiles) {
+      for (const filePath of filePaths) {
+        try {
+          if (isInsideRoot(filePath, [store.getSettings().downloadDir]) && existsSync(filePath)) {
+            unlinkSync(filePath)
+          }
+        } catch (error) {
+          console.error('[ipc] 删除下载文件失败', filePath, error)
+        }
+      }
+    }
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.reorder, async (input: { podcastIds: string[] }) => {
+    store.reorderPodcasts(Array.isArray(input?.podcastIds) ? input.podcastIds.map(String) : [])
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.setSort, async (input: { mode: 'manual' | 'recent' | 'unplayed' }) => {
+    const mode = input?.mode
+    if (mode !== 'manual' && mode !== 'recent' && mode !== 'unplayed') return
+    store.updateSettings({ librarySort: mode })
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.podcastUpdate, async (input: { podcastId: string; patch: Record<string, unknown> }) => {
+    const podcastId = String(input?.podcastId ?? '')
+    const allowed = pickPodcastPatch(input?.patch ?? {})
+    store.updatePodcast(podcastId, allowed)
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.setStarred, async (input: { episodeId: string; starred: boolean }) => {
+    store.setStarred(String(input?.episodeId ?? ''), Boolean(input?.starred))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.setArchived, async (input: { episodeId: string; archived: boolean }) => {
+    store.setArchived(String(input?.episodeId ?? ''), Boolean(input?.archived))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.markPlayed, async (input: { episodeId: string; played: boolean }) => {
+    store.markPlayed(String(input?.episodeId ?? ''), Boolean(input?.played))
+    store.flushNow()
+    afterWrite()
+  })
+
+  /* ---------------- 进度 ---------------- */
+  handle(IPC.progressSave, async (input: { episodeId: string; positionSec: number; durationSec: number; listenedSec?: number }) => {
+    store.saveProgress({
+      episodeId: String(input?.episodeId ?? ''),
+      positionSec: Number(input?.positionSec ?? 0),
+      durationSec: Number(input?.durationSec ?? 0),
+      listenedSec: Number(input?.listenedSec ?? 0)
+    })
+    // 进度写盘防抖即可，不广播快照（避免每 5 秒全量刷新界面）；退出前会 flushNow
+  })
+  handle(IPC.progressClear, async (input: { episodeId: string }) => {
+    store.clearProgress(String(input?.episodeId ?? ''))
+    store.flushNow()
+    afterWrite()
+  })
+
+  /* ---------------- 队列 ---------------- */
+  handle(IPC.queueSet, async (input: { episodeIds: string[] }) => {
+    store.setQueue(Array.isArray(input?.episodeIds) ? input.episodeIds.map(String) : [])
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.queueAdd, async (input: { episodeIds: string[]; position?: 'next' | 'end' }) => {
+    store.addToQueue(
+      Array.isArray(input?.episodeIds) ? input.episodeIds.map(String) : [],
+      input?.position === 'next' ? 'next' : 'end'
+    )
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.queueRemove, async (input: { episodeId: string }) => {
+    store.removeFromQueue(String(input?.episodeId ?? ''))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.queueMove, async (input: { episodeId: string; toIndex: number }) => {
+    store.moveInQueue(String(input?.episodeId ?? ''), Number(input?.toIndex ?? 0))
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.queueClear, async () => {
+    store.clearQueue()
+    store.flushNow()
+    afterWrite()
+  })
+
+  /* ---------------- 下载 ---------------- */
+  handle(IPC.downloadStart, async (input: { episodeIds: string[] }) => {
+    context.downloads.enqueue(Array.isArray(input?.episodeIds) ? input.episodeIds.map(String) : [])
+    afterWrite()
+  })
+  handle(IPC.downloadCancel, async (input: { episodeId: string }) => {
+    context.downloads.cancel(String(input?.episodeId ?? ''))
+    afterWrite()
+  })
+  handle(IPC.downloadRemove, async (input: { episodeId: string }) => {
+    context.downloads.remove(String(input?.episodeId ?? ''))
+    afterWrite()
+  })
+  handle(IPC.downloadReveal, async (input: { episodeId: string }) => {
+    const episode = store.getEpisode(String(input?.episodeId ?? ''))
+    if (!episode?.download.filePath) return
+    if (!isInsideRoot(episode.download.filePath, [store.getSettings().downloadDir])) return
+    shell.showItemInFolder(episode.download.filePath)
+  })
+  handle<undefined, string | null>(IPC.downloadPickDir, async () => {
+    const dir = await chooseDirectory(context.getWindow(), {
+      title: '选择下载目录',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (!dir) return null
+    store.updateSettings({ downloadDir: dir })
+    store.flushNow()
+    afterWrite()
+    return dir
+  })
+
+  /* ---------------- 历史 ---------------- */
+  handle(IPC.historyClear, async () => {
+    store.clearHistory()
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.historyRemove, async (input: { entryId: string }) => {
+    store.removeHistoryEntry(String(input?.entryId ?? ''))
+    store.flushNow()
+    afterWrite()
+  })
+
+  /* ---------------- 设置 ---------------- */
+  handle(IPC.settingsUpdate, async (input: { patch: Record<string, unknown> }) => {
+    const patch = sanitizeSettingsPatch((input?.patch ?? {}) as never)
+    const settings = store.updateSettings(patch)
+    store.flushNow()
+    afterWrite()
+    return settings
+  })
+  handle(IPC.settingsReset, async () => {
+    const defaults = defaultSettings(store.getSettings().downloadDir)
+    store.updateSettings(defaults)
+    store.flushNow()
+    afterWrite()
+    return defaults
+  })
+
+  /* ---------------- 数据导出/导入 ---------------- */
+  handle<undefined, { canceled: boolean; path?: string }>(IPC.exportOpml, async () => {
+    const target = await saveAs(context.getWindow(), {
+      title: '导出 OPML',
+      defaultPath: join(app.getPath('documents'), `${APP_NAME}-订阅-${dateStamp()}.opml`),
+      filters: [{ name: 'OPML', extensions: ['opml'] }]
+    })
+    if (!target) return { canceled: true }
+    writeFileSync(target, context.feeds.exportOpml(), 'utf8')
+    return { canceled: false, path: target }
+  })
+  handle<undefined, { canceled: boolean; imported: number; failed: Array<{ title: string; reason: string }> }>(
+    IPC.importOpml,
+    async () => {
+      const source = await chooseFile(context.getWindow(), {
+        title: '导入 OPML',
+        properties: ['openFile'],
+        filters: [{ name: 'OPML', extensions: ['opml', 'xml'] }]
+      })
+      if (!source) return { canceled: true, imported: 0, failed: [] }
+      const xml = readFileSync(source, 'utf8')
+      const imported = await context.feeds.importOpml(xml)
+      afterWrite()
+      return { canceled: false, ...imported }
+    }
+  )
+  handle<undefined, { canceled: boolean; path?: string }>(IPC.exportLibrary, async () => {
+    const target = await saveAs(context.getWindow(), {
+      title: '导出数据备份',
+      defaultPath: join(app.getPath('documents'), `${APP_NAME}-数据备份-${dateStamp()}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (!target) return { canceled: true }
+    store.flushNow()
+    copyFileSync(store.libraryFile, target)
+    return { canceled: false, path: target }
+  })
+  handle(IPC.clearTraces, async (input: { history: boolean; caches: boolean }) => {
+    store.clearTraces({ history: Boolean(input?.history) })
+    store.flushNow()
+    if (input?.caches) {
+      try {
+        await session.defaultSession.clearCache()
+      } catch (error) {
+        console.error('[ipc] 清理缓存失败', error)
+      }
+    }
+    afterWrite()
+  })
+
+  /* ---------------- 应用/窗口 ---------------- */
+  handle<undefined, string>(IPC.appVersion, () => context.appVersion)
+  handle(IPC.openExternal, async (input: { url: string }) => {
+    const url = String(input?.url ?? '')
+    if (!/^https?:\/\//i.test(url)) return
+    await shell.openExternal(url)
+  })
+  handle(IPC.revealPath, async (input: { path: string }) => {
+    const target = String(input?.path ?? '')
+    const roots = [app.getPath('userData'), store.getSettings().downloadDir]
+    if (!isInsideRoot(target, roots)) return
+    shell.showItemInFolder(target)
+  })
+
+  ipcMain.handle(IPC.winMinimize, () => {
+    context.getWindow()?.minimize()
+  })
+  ipcMain.handle(IPC.winToggleMaximize, () => {
+    const window = context.getWindow()
+    if (!window) return false
+    if (window.isMaximized()) window.unmaximize()
+    else window.maximize()
+    return window.isMaximized()
+  })
+  ipcMain.handle(IPC.winClose, () => {
+    context.getWindow()?.close()
+  })
+  ipcMain.handle(IPC.winIsMaximized, () => context.getWindow()?.isMaximized() ?? false)
+}
+
+function pickPodcastPatch(patch: Record<string, unknown>): Partial<Podcast> {
+  const output: Partial<Podcast> = {}
+  if (typeof patch.fetchIntervalMin === 'number') {
+    output.fetchIntervalMin = Math.max(0, Math.min(24 * 60, Math.round(patch.fetchIntervalMin)))
+  }
+  if (typeof patch.autoDownload === 'boolean') output.autoDownload = patch.autoDownload
+  if (typeof patch.autoDownloadLimit === 'number') {
+    output.autoDownloadLimit = Math.max(1, Math.min(50, Math.round(patch.autoDownloadLimit)))
+  }
+  if (typeof patch.title === 'string') output.title = patch.title
+  if (Array.isArray(patch.tags)) output.tags = patch.tags.map(String).slice(0, 20)
+  return output
+}
+
+async function chooseDirectory(
+  window: BrowserWindow | null,
+  options: Electron.OpenDialogOptions
+): Promise<string | null> {
+  const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return null
+  return result.filePaths[0]
+}
+
+async function chooseFile(window: BrowserWindow | null, options: Electron.OpenDialogOptions): Promise<string | null> {
+  return chooseDirectory(window, options)
+}
+
+async function saveAs(window: BrowserWindow | null, options: Electron.SaveDialogOptions): Promise<string | null> {
+  const result = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options)
+  if (result.canceled || !result.filePath) return null
+  return result.filePath
+}
+
+function isInsideRoot(filePath: string, roots: string[]): boolean {
+  const resolved = resolve(filePath)
+  return roots.some((root) => {
+    const base = resolve(root)
+    return resolved === base || resolved.startsWith(base + sep)
+  })
+}
+
+function dateStamp(): string {
+  const now = new Date()
+  const pad = (value: number): string => `${value}`.padStart(2, '0')
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
+}

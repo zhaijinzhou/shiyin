@@ -1,0 +1,234 @@
+import type { Episode, Podcast } from '@shared/contracts'
+import type { LibraryStore } from './store/library-store'
+
+/**
+ * 演示数据种子（仅在 `SHIYIN_SEED=1` 且库为空时使用）。
+ *
+ * 用途：
+ * - 自动化截图冒烟（scripts/screenshot.mjs），保证界面验证与网络无关；
+ * - 新环境手工验收时快速得到可点击的界面。
+ * 生产构建不会触发：需要显式环境变量。
+ *
+ * 封面使用内联 SVG data URL，零网络依赖。
+ */
+
+const now = Date.now()
+const DAY = 24 * 60 * 60 * 1000
+
+interface SeedPodcast {
+  id: string
+  title: string
+  author: string
+  description: string
+  categories: string[]
+  color: [string, string]
+  glyph: string
+  episodes: Array<{ title: string; daysAgo: number; durationMin: number; description: string }>
+}
+
+const SEEDS: SeedPodcast[] = [
+  {
+    id: 'pod_seed_tech',
+    title: '科技早知道',
+    author: '声动活泼',
+    description: '用一杯咖啡的时间，聊清科技行业正在发生的事。每周一期，关注 AI、产品与创业。',
+    categories: ['科技', '商业'],
+    color: ['#2b4bff', '#7b3cff'],
+    glyph: 'TECH',    episodes: [
+      { title: '第 412 期｜Agent 时代的产品经理在做什么', daysAgo: 1, durationMin: 48, description: '这一期我们请到三位在一线做 Agent 产品的朋友，聊聊需求、评测和冷启动。' },
+      { title: '第 411 期｜推理成本下降之后', daysAgo: 8, durationMin: 52, description: '推理价格一年降了两个数量级，应用层的形态会发生什么变化？' },
+      { title: '第 410 期｜大模型创业的第二次机会', daysAgo: 15, durationMin: 45, description: '从工具到工作流，我们复盘了三个真实案例。' },
+      { title: '第 409 期｜桌面端为什么又回来了', daysAgo: 22, durationMin: 39, description: '本地优先、隐私和性能，正在把用户拉回桌面。' },
+      { title: '第 408 期｜播客客户端的产品设计', daysAgo: 29, durationMin: 57, description: '和两位播客重度用户聊：订阅、队列、断点续播怎么做才对。' },
+      { title: '第 407 期｜开源硬件的十年', daysAgo: 36, durationMin: 44, description: '从树莓派到 RISC-V，硬件开源走到了哪一步。' }
+    ]
+  },
+  {
+    id: 'pod_seed_culture',
+    title: '忽左忽右',
+    author: '程衍樑',
+    description: '一档关于历史、政治与观念的播客，邀请学者与写作者长谈。',
+    categories: ['社会文化', '历史'],
+    color: ['#0f766e', '#0ea5a4'],
+    glyph: 'HIST',
+    episodes: [
+      { title: '246｜近代东亚的港口城市', daysAgo: 2, durationMin: 76, description: '港口如何塑造了近代东亚的商业网络与城市气质。' },
+      { title: '245｜从档案看日常生活史', daysAgo: 9, durationMin: 68, description: '档案里的普通人，如何被历史书写看见。' },
+      { title: '244｜货币与帝国', daysAgo: 16, durationMin: 71, description: '从银本位到金本位，货币制度如何影响国家命运。' },
+      { title: '243｜口述史的方法与困境', daysAgo: 30, durationMin: 82, description: '访谈者的记忆、偏差与责任。' }
+    ]
+  },
+  {
+    id: 'pod_seed_story',
+    title: '故事 FM',
+    author: '寇爱哲',
+    description: '用你的声音，讲述你的故事。每周两期，普通人的真实经历。',
+    categories: ['社会文化', '故事'],
+    color: ['#b91c1c', '#f97316'],
+    glyph: 'FM',
+    episodes: [
+      { title: 'E795｜我在南极修设备', daysAgo: 3, durationMin: 34, description: '一名工程师在南极科考站的两个月。' },
+      { title: 'E794｜深夜食堂的老板娘', daysAgo: 5, durationMin: 28, description: '一家开到凌晨四点的小店，和它的常客们。' },
+      { title: 'E793｜高三那年我退学了', daysAgo: 12, durationMin: 31, description: '一个关于选择与代价的故事。' },
+      { title: 'E792｜父亲的录音带', daysAgo: 19, durationMin: 36, description: '整理遗物时发现的二十盘磁带。' }
+    ]
+  },
+  {
+    id: 'pod_seed_business',
+    title: '半拿铁 | 商业沉浮录',
+    author: '半拿铁',
+    description: '商业史上的公司与人物，讲得细、讲得久，偶尔跑题。',
+    categories: ['商业', '历史'],
+    color: ['#a16207', '#facc15'],
+    glyph: 'BIZ',
+    episodes: [
+      { title: 'No.220｜一家录像带公司的四十年', daysAgo: 4, durationMin: 96, description: '从租赁柜台到流媒体时代，一家公司的四次转身。' },
+      { title: 'No.219｜薯片战争', daysAgo: 11, durationMin: 88, description: '两个品牌如何在货架上打了三十年。' },
+      { title: 'No.218｜便利店的中国往事', daysAgo: 25, durationMin: 92, description: '便利店密度背后的供应链与城市结构。' }
+    ]
+  },
+  {
+    id: 'pod_seed_design',
+    title: '一日一设计',
+    author: '设计小站',
+    description: '每天十分钟，聊一个界面、一件产品、一个设计决策。',
+    categories: ['艺术', '科技'],
+    color: ['#7c3aed', '#ec4899'],
+    glyph: 'DSGN',
+    episodes: [
+      { title: 'Vol.328｜播放器进度条为什么这么难做', daysAgo: 1, durationMin: 12, description: '拖动、预览、跳转、缓冲，四个状态如何不打架。' },
+      { title: 'Vol.327｜深色模式不是把颜色反过来', daysAgo: 2, durationMin: 14, description: '对比度、层次和色彩空间。' },
+      { title: 'Vol.326｜列表密度与阅读节奏', daysAgo: 6, durationMin: 11, description: '信息密度如何影响操作效率。' }
+    ]
+  },
+  {
+    id: 'pod_seed_sleep',
+    title: '睡前冥想 · 雨声与白噪音',
+    author: 'Quiet Studio',
+    description: '帮助入睡的自然声音合集，建议配合睡眠定时使用。',
+    categories: ['健康与健身'],
+    color: ['#1e3a8a', '#0f172a'],
+    glyph: 'SLEEP',
+    episodes: [
+      { title: '雨夜书房 · 60 分钟', daysAgo: 2, durationMin: 60, description: '持续的雨声与远处的雷声。' },
+      { title: '海边篝火 · 45 分钟', daysAgo: 9, durationMin: 45, description: '潮汐、木柴噼啪声。' }
+    ]
+  }
+]
+
+function coverSvg(title: string, glyph: string, colors: [string, string]): string {
+  const label = escapeXml(title.length > 9 ? `${title.slice(0, 8)}…` : title)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[1]}"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g)"/>
+  <circle cx="520" cy="70" r="190" fill="rgba(255,255,255,0.10)"/>
+  <circle cx="70" cy="550" r="230" fill="rgba(0,0,0,0.16)"/>
+  <circle cx="300" cy="300" r="205" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+  <circle cx="300" cy="300" r="150" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="2"/>
+  <text x="300" y="352" text-anchor="middle" font-family="Segoe UI, Arial" font-size="168" font-weight="800" fill="rgba(255,255,255,0.22)" letter-spacing="4">${escapeXml(glyph)}</text>
+  <text x="300" y="512" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Arial" font-size="58" font-weight="700" fill="rgba(255,255,255,0.96)">${label}</text>
+</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/[<>&'"]/g, (char) => {
+    switch (char) {
+      case '<':
+        return '&lt;'
+      case '>':
+        return '&gt;'
+      case '&':
+        return '&amp;'
+      case "'":
+        return '&apos;'
+      default:
+        return '&quot;'
+    }
+  })
+}
+
+export function shouldSeed(): boolean {
+  return process.env.SHIYIN_SEED === '1'
+}
+
+export function seedDemoLibrary(store: LibraryStore): void {
+  if (store.getPodcasts().length > 0) return
+
+  SEEDS.forEach((seed, podcastIndex) => {
+    const podcast: Podcast = {
+      id: seed.id,
+      title: seed.title,
+      author: seed.author,
+      description: seed.description,
+      imageUrl: coverSvg(seed.title, seed.glyph, seed.color),
+      feedUrl: `https://example.com/feeds/${seed.id}.xml`,
+      siteUrl: `https://example.com/${seed.id}`,
+      language: 'zh-CN',
+      categories: seed.categories,
+      explicit: false,
+      itunesId: null,
+      subscribedAt: now - (SEEDS.length - podcastIndex) * DAY,
+      lastFetchedAt: now - (podcastIndex + 1) * 3600_000,
+      lastEpisodeAt: now - seed.episodes[0].daysAgo * DAY,
+      sortIndex: podcastIndex + 1,
+      tags: seed.categories.slice(0, 1),
+      podcasting2: { chapters: podcastIndex % 2 === 0, transcripts: podcastIndex % 3 === 0, funding: false },
+      fetchIntervalMin: 0,
+      autoDownload: false,
+      autoDownloadLimit: 1,
+      lastError: null,
+      failureCount: 0,
+      episodeCount: seed.episodes.length
+    }
+    store.addPodcast(podcast)
+    const episodes: Episode[] = seed.episodes.map((episode, index) => ({
+      id: `${seed.id}_ep${index}`,
+      podcastId: seed.id,
+      title: episode.title,
+      description: episode.description,
+      pubDate: now - episode.daysAgo * DAY,
+      durationSec: episode.durationMin * 60,
+      audioUrl: `https://example.com/audio/${seed.id}-${index}.mp3`,
+      fileSize: episode.durationMin * 60 * 16000,
+      imageUrl: podcast.imageUrl,
+      episodeNumber: seed.episodes.length - index,
+      seasonNumber: null,
+      link: `https://example.com/${seed.id}/${index}`,
+      chaptersUrl: '',
+      transcriptUrl: '',
+      explicit: false,
+      guid: `${seed.id}-guid-${index}`,
+      progress: null,
+      starred: false,
+      archived: false,
+      download: { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null }
+    }))
+    store.mergeEpisodes(seed.id, episodes)
+  })
+
+  // 进度、收藏、归档、下载状态：让首屏统计与列表状态都有真实内容
+  const techEpisodes = store.getEpisodesOf('pod_seed_tech')
+  if (techEpisodes[0]) store.saveProgress({ episodeId: techEpisodes[0].id, positionSec: 1340, durationSec: techEpisodes[0].durationSec, listenedSec: 1340 })
+  if (techEpisodes[1]) store.saveProgress({ episodeId: techEpisodes[1].id, positionSec: techEpisodes[1].durationSec, durationSec: techEpisodes[1].durationSec, listenedSec: 900 })
+  if (techEpisodes[2]) store.setStarred(techEpisodes[2].id, true)
+  if (techEpisodes[3]) store.setDownload(techEpisodes[3].id, { state: 'done', filePath: 'demo-download.mp3', bytes: 26_400_000, totalBytes: 26_400_000 })
+  const cultureEpisode = store.getEpisodesOf('pod_seed_culture')[0]
+  if (cultureEpisode) store.saveProgress({ episodeId: cultureEpisode.id, positionSec: 900, durationSec: cultureEpisode.durationSec, listenedSec: 900 })
+  const storyEpisode = store.getEpisodesOf('pod_seed_story')[0]
+  if (storyEpisode) store.setStarred(storyEpisode.id, true)
+
+  const queue = store
+    .getEpisodesOf('pod_seed_tech')
+    .slice(0, 2)
+    .concat(store.getEpisodesOf('pod_seed_design').slice(0, 1))
+    .map((episode) => episode.id)
+  store.addToQueue(queue)
+
+  store.updateSettings({ theme: 'dark', locale: 'zh-CN' })
+  store.flushNow()
+}

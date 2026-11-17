@@ -1,0 +1,412 @@
+/**
+ * 拾音（ShiYin）— 主进程与渲染进程之间的共享契约。
+ *
+ * 规则（见 docs/ADR-004）：
+ * - 本文件不导入 electron / node 内置模块，渲染进程可直接引用。
+ * - 所有跨进程调用都必须经过 {@link ShiYinApi}，渲染进程不得直接触碰文件系统。
+ * - 领域对象字段一旦发布，只能新增（向后兼容），不得改名或改语义。
+ */
+
+/* ------------------------------------------------------------------ */
+/* 基础类型                                                            */
+/* ------------------------------------------------------------------ */
+
+export type ThemeMode = 'system' | 'light' | 'dark' | 'oled'
+export type Locale = 'zh-CN' | 'en-US'
+export type Density = 'comfortable' | 'compact'
+export type SortMode = 'manual' | 'recent' | 'unplayed'
+export type DownloadState = 'none' | 'queued' | 'downloading' | 'done' | 'error'
+
+/** 数据模式版本；每次结构变更必须 +1 并提供迁移（ADR-005）。 */
+export const SCHEMA_VERSION = 1
+
+/** 应用稳定标识。 */
+export const APP_ID = 'com.shiyin.podcast'
+export const APP_NAME = '拾音'
+
+/* ------------------------------------------------------------------ */
+/* 领域对象                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Podcasting 2.0 能力探测结果（REQ-01-010 依赖它做过滤）。 */
+export interface Podcasting2Flags {
+  chapters: boolean
+  transcripts: boolean
+  funding: boolean
+}
+
+export interface Podcast {
+  /** 稳定 ID：订阅时由 feedUrl 规范化后哈希得到，重新订阅不会变化。 */
+  id: string
+  title: string
+  author: string
+  /** 纯文本简介（已去除 HTML，渲染进程按纯文本显示，避免 XSS）。 */
+  description: string
+  imageUrl: string
+  feedUrl: string
+  siteUrl: string
+  language: string
+  categories: string[]
+  explicit: boolean
+  itunesId: string | null
+  subscribedAt: number
+  lastFetchedAt: number
+  /** 最新单集发布时间，用于「按最近更新」排序。 */
+  lastEpisodeAt: number
+  /** 手动排序序号，越小越靠前。 */
+  sortIndex: number
+  tags: string[]
+  podcasting2: Podcasting2Flags
+  /** 自动刷新间隔（分钟），0 表示只在手动刷新时抓取。 */
+  fetchIntervalMin: number
+  autoDownload: boolean
+  autoDownloadLimit: number
+  /** 最近一次抓取失败原因；成功刷新后清空。 */
+  lastError: string | null
+  /** 连续失败标记：用于「长期 404 失效检测」（REQ-02-013）。 */
+  failureCount: number
+  episodeCount: number
+}
+
+export interface Progress {
+  positionSec: number
+  /** 已知总时长；音频元数据加载前可能为 0。 */
+  durationSec: number
+  completed: boolean
+  lastPlayedAt: number
+  playCount: number
+}
+
+export interface DownloadInfo {
+  state: DownloadState
+  filePath: string | null
+  /** 已落盘字节数，用于断点续传提示。 */
+  bytes: number
+  /** 总字节数，未知为 0。 */
+  totalBytes: number
+  error: string | null
+}
+
+export interface Episode {
+  /** 稳定 ID：优先 RSS guid，其次 audioUrl 哈希。 */
+  id: string
+  podcastId: string
+  title: string
+  /** 纯文本 shownotes（已去 HTML）。 */
+  description: string
+  pubDate: number
+  durationSec: number
+  audioUrl: string
+  fileSize: number
+  imageUrl: string
+  episodeNumber: number | null
+  seasonNumber: number | null
+  link: string
+  chaptersUrl: string
+  transcriptUrl: string
+  explicit: boolean
+  guid: string
+  progress: Progress | null
+  starred: boolean
+  archived: boolean
+  download: DownloadInfo
+}
+
+export interface HistoryEntry {
+  id: string
+  episodeId: string
+  podcastId: string
+  startedAt: number
+  listenedSec: number
+}
+
+export interface QueueRef {
+  episodeId: string
+  podcastId: string
+}
+
+export interface Settings {
+  locale: Locale
+  theme: ThemeMode
+  /** 强调色（CSS 颜色值）。 */
+  accent: string
+  /** 字号缩放 0.8 – 1.4。 */
+  fontScale: number
+  density: Density
+  skipBackSec: number
+  skipForwardSec: number
+  playbackRate: number
+  /** 0 – 1，独立于系统音量（REQ-03-009）。 */
+  volume: number
+  muted: boolean
+  downloadDir: string
+  maxConcurrentDownloads: number
+  autoDownloadNew: boolean
+  /** 听完自动归档（REQ-02-012）。 */
+  autoArchivePlayed: boolean
+  /** 全局默认刷新间隔（分钟），0 = 不自动刷新。 */
+  refreshIntervalMin: number
+  notifications: boolean
+  /** 关闭窗口时最小化到托盘而不是退出（REQ-11-001）。 */
+  closeToTray: boolean
+  /** 搜索时使用的目录地区。 */
+  searchCountry: 'cn' | 'us' | 'auto'
+  /** 单集列表默认排序。 */
+  episodeSortDesc: boolean
+  /** 订阅库排序方式（REQ-02-008）。 */
+  librarySort: SortMode
+}
+
+export interface LibraryStats {
+  podcastCount: number
+  episodeCount: number
+  downloadedCount: number
+  /** 所有单集的累计收听秒数（含已删除单集的历史）。 */
+  listenedSec: number
+  /** 下载目录占用字节。 */
+  storageBytes: number
+  /** 播放历史条数。 */
+  historyCount: number
+  /** 连续收听天数（按本地时区，REQ-14-001 的基础口径）。 */
+  streakDays: number
+}
+
+/** 主进程 → 渲染进程的完整状态快照。渲染进程所有视图都从它派生。 */
+export interface LibrarySnapshot {
+  schemaVersion: number
+  podcasts: Podcast[]
+  episodes: Episode[]
+  queue: QueueRef[]
+  history: HistoryEntry[]
+  settings: Settings
+  stats: LibraryStats
+  appVersion: string
+  paths: { userData: string; downloadDir: string; libraryFile: string }
+}
+
+/* ------------------------------------------------------------------ */
+/* 目录搜索（REQ-01-001 / 01-003 / 01-004）                            */
+/* ------------------------------------------------------------------ */
+
+export interface CatalogPodcast {
+  itunesId: string
+  title: string
+  author: string
+  description: string
+  feedUrl: string
+  imageUrl: string
+  genres: string[]
+  genreIds: string[]
+  trackCount: number
+  lastReleaseAt: number
+  explicit: boolean
+  country: string
+}
+
+export interface CatalogSearchQuery {
+  term: string
+  /** auto = 先用 cn，无结果回退 us（REQ-01-001）。 */
+  country?: 'cn' | 'us' | 'auto'
+  limit?: number
+}
+
+export interface CatalogSearchResult {
+  items: CatalogPodcast[]
+  /** 实际使用的地区，便于界面提示「已回退到英文库」。 */
+  usedCountry: 'cn' | 'us'
+  total: number
+}
+
+export interface CatalogBrowseQuery {
+  /** shared/genres.ts 中定义的分类 ID。 */
+  genreId: string
+  country?: 'cn' | 'us' | 'auto'
+  limit?: number
+}
+
+/* ------------------------------------------------------------------ */
+/* 订阅、刷新（REQ-01-007 / 02-001 / 02-007）                          */
+/* ------------------------------------------------------------------ */
+
+export interface SubscribeInput {
+  feedUrl?: string
+  itunesId?: string
+}
+
+export interface SubscribeResult {
+  podcast: Podcast
+  newEpisodes: number
+  /** 若订阅前该 feed 已在库中（去重合并）。 */
+  alreadySubscribed: boolean
+}
+
+export interface RefreshResult {
+  updated: number
+  newEpisodes: number
+  failed: Array<{ podcastId: string; title: string; error: string }>
+}
+
+export interface FeedPreview {
+  feedUrl: string
+  title: string
+  author: string
+  description: string
+  imageUrl: string
+  siteUrl: string
+  language: string
+  explicit: boolean
+  episodeCount: number
+  episodes: Array<{
+    title: string
+    pubDate: number
+    durationSec: number
+    description: string
+    audioUrl: string
+  }>
+  podcasting2: Podcasting2Flags
+}
+
+/* ------------------------------------------------------------------ */
+/* 事件                                                                */
+/* ------------------------------------------------------------------ */
+
+export type AppEvent =
+  | { type: 'snapshot'; snapshot: LibrarySnapshot }
+  | { type: 'download-progress'; episodeId: string; received: number; total: number; state: DownloadState }
+  | { type: 'toast'; level: 'info' | 'success' | 'error'; message: string }
+  | { type: 'command'; command: 'play-pause' | 'next' | 'prev' | 'seek-forward' | 'seek-back' }
+  | { type: 'busy'; busy: boolean; label?: string }
+
+/* ------------------------------------------------------------------ */
+/* API 契约                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface ProgressSaveInput {
+  episodeId: string
+  positionSec: number
+  durationSec: number
+  /** 本次新增收听的秒数，用于统计。 */
+  listenedSec?: number
+}
+
+export interface ShiYinApi {
+  readonly platform: 'win32' | 'darwin' | 'linux'
+  getSnapshot(): Promise<LibrarySnapshot>
+  catalog: {
+    search(query: CatalogSearchQuery): Promise<CatalogSearchResult>
+    browse(query: CatalogBrowseQuery): Promise<CatalogSearchResult>
+    lookup(itunesId: string): Promise<CatalogPodcast | null>
+  }
+  feed: {
+    preview(feedUrl: string): Promise<FeedPreview>
+    /** 从节目主页/任意链接发现 feed 地址（REQ-01-007）。 */
+    discover(input: string): Promise<{ feedUrl: string; title: string }>
+    subscribe(input: SubscribeInput): Promise<SubscribeResult>
+    refresh(podcastId?: string): Promise<RefreshResult>
+  }
+  subscriptions: {
+    remove(input: { podcastId: string; keepFiles: boolean }): Promise<void>
+    reorder(input: { podcastIds: string[] }): Promise<void>
+    setSort(mode: SortMode): Promise<void>
+    update(input: { podcastId: string; patch: Partial<Podcast> }): Promise<void>
+    setStarred(input: { episodeId: string; starred: boolean }): Promise<void>
+    setArchived(input: { episodeId: string; archived: boolean }): Promise<void>
+    markPlayed(input: { episodeId: string; played: boolean }): Promise<void>
+  }
+  progress: {
+    save(input: ProgressSaveInput): Promise<void>
+    clear(input: { episodeId: string }): Promise<void>
+  }
+  queue: {
+    set(episodeIds: string[]): Promise<void>
+    add(input: { episodeIds: string[]; position?: 'next' | 'end' }): Promise<void>
+    remove(input: { episodeId: string }): Promise<void>
+    move(input: { episodeId: string; toIndex: number }): Promise<void>
+    clear(): Promise<void>
+  }
+  download: {
+    start(input: { episodeIds: string[] }): Promise<void>
+    cancel(input: { episodeId: string }): Promise<void>
+    remove(input: { episodeId: string }): Promise<void>
+    openFolder(input: { episodeId: string }): Promise<void>
+    pickDirectory(): Promise<string | null>
+  }
+  history: {
+    clear(): Promise<void>
+    remove(input: { entryId: string }): Promise<void>
+  }
+  settings: {
+    update(patch: Partial<Settings>): Promise<Settings>
+    reset(): Promise<Settings>
+  }
+  data: {
+    exportOpml(): Promise<{ canceled: boolean; path?: string }>
+    importOpml(): Promise<{ canceled: boolean; imported: number; failed: Array<{ title: string; reason: string }> }>
+    exportLibrary(): Promise<{ canceled: boolean; path?: string }>
+    clearTraces(input: { history: boolean; caches: boolean; downloads?: boolean }): Promise<void>
+  }
+  app: {
+    version(): Promise<string>
+    openExternal(url: string): Promise<void>
+    revealPath(path: string): Promise<void>
+  }
+  /** 无边框窗口的自定义标题栏控制。 */
+  window: {
+    minimize(): void
+    toggleMaximize(): Promise<boolean>
+    close(): void
+    isMaximized(): Promise<boolean>
+  }
+  onSnapshot(listener: (snapshot: LibrarySnapshot) => void): () => void
+  onEvent(listener: (event: AppEvent) => void): () => void
+}
+
+/** IPC 通道名。主进程与 preload 必须引用同一份常量，避免字符串漂移。 */
+export const IPC = {
+  getSnapshot: 'shiyin:snapshot:get',
+  snapshotPush: 'shiyin:snapshot:push',
+  eventPush: 'shiyin:event:push',
+  catalogSearch: 'shiyin:catalog:search',
+  catalogBrowse: 'shiyin:catalog:browse',
+  catalogLookup: 'shiyin:catalog:lookup',
+  feedPreview: 'shiyin:feed:preview',
+  feedDiscover: 'shiyin:feed:discover',
+  feedSubscribe: 'shiyin:feed:subscribe',
+  feedRefresh: 'shiyin:feed:refresh',
+  unsubscribe: 'shiyin:sub:remove',
+  reorder: 'shiyin:sub:reorder',
+  setSort: 'shiyin:sub:set-sort',
+  podcastUpdate: 'shiyin:sub:update',
+  setStarred: 'shiyin:ep:star',
+  setArchived: 'shiyin:ep:archive',
+  markPlayed: 'shiyin:ep:played',
+  progressSave: 'shiyin:progress:save',
+  progressClear: 'shiyin:progress:clear',
+  queueSet: 'shiyin:queue:set',
+  queueAdd: 'shiyin:queue:add',
+  queueRemove: 'shiyin:queue:remove',
+  queueMove: 'shiyin:queue:move',
+  queueClear: 'shiyin:queue:clear',
+  downloadStart: 'shiyin:download:start',
+  downloadCancel: 'shiyin:download:cancel',
+  downloadRemove: 'shiyin:download:remove',
+  downloadReveal: 'shiyin:download:reveal',
+  downloadPickDir: 'shiyin:download:pick-dir',
+  historyClear: 'shiyin:history:clear',
+  historyRemove: 'shiyin:history:remove',
+  settingsUpdate: 'shiyin:settings:update',
+  settingsReset: 'shiyin:settings:reset',
+  exportOpml: 'shiyin:data:export-opml',
+  importOpml: 'shiyin:data:import-opml',
+  exportLibrary: 'shiyin:data:export-library',
+  clearTraces: 'shiyin:data:clear-traces',
+  appVersion: 'shiyin:app:version',
+  openExternal: 'shiyin:app:open-external',
+  revealPath: 'shiyin:app:reveal',
+  winMinimize: 'shiyin:win:minimize',
+  winToggleMaximize: 'shiyin:win:toggle-maximize',
+  winClose: 'shiyin:win:close',
+  winIsMaximized: 'shiyin:win:is-maximized'
+} as const
+
+export type IpcChannel = (typeof IPC)[keyof typeof IPC]

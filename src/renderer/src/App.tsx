@@ -1,0 +1,80 @@
+import { AppProvider, useApp } from './state/AppProvider'
+import { PlayerProvider } from './state/PlayerProvider'
+import { TitleBar } from './components/TitleBar'
+import { Sidebar } from './components/Sidebar'
+import { PlayerBar } from './components/PlayerBar'
+import { ToastHost } from './components/ToastHost'
+import { Icon } from './components/Icons'
+import { DiscoverView } from './views/DiscoverView'
+import { LibraryView } from './views/LibraryView'
+import { PodcastView } from './views/PodcastView'
+import { QueueView } from './views/QueueView'
+import { HistoryView } from './views/HistoryView'
+import { DownloadsView } from './views/DownloadsView'
+import { SettingsView } from './views/SettingsView'
+
+/** 渲染进程根组件：状态 Provider → 外壳布局 → 视图路由。 */
+export default function App(): JSX.Element {
+  return (
+    <AppProvider>
+      <PlayerProvider>
+        <Shell />
+      </PlayerProvider>
+    </AppProvider>
+  )
+}
+
+function Shell(): JSX.Element {
+  const app = useApp()
+
+  if (!app.snapshot) {
+    return (
+      <div className="app-shell booting">
+        <div className="splash">
+          <span className="splash-mark">
+            <Icon name="wave" size={26} />
+          </span>
+          <h1>拾音</h1>
+          <p>正在读取本地订阅库…</p>
+          <div className="spinner" />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="app-shell">
+      <TitleBar />
+      <div className="app-body">
+        <Sidebar />
+        <main className="app-content" id="main-content">
+          <ViewRouter />
+        </main>
+      </div>
+      <PlayerBar />
+      <ToastHost />
+    </div>
+  )
+}
+
+function ViewRouter(): JSX.Element {
+  const { view } = useApp()
+  switch (view.name) {
+    case 'discover':
+      return <DiscoverView />
+    case 'library':
+      return <LibraryView />
+    case 'podcast':
+      return <PodcastView podcastId={view.podcastId} />
+    case 'queue':
+      return <QueueView />
+    case 'history':
+      return <HistoryView />
+    case 'downloads':
+      return <DownloadsView />
+    case 'settings':
+      return <SettingsView />
+    default:
+      return <LibraryView />
+  }
+}
