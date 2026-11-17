@@ -19,6 +19,7 @@ const steps = [
   { name: 'E2E 播放冒烟（远程直连）', command: pnpm, args: ['test:e2e'] },
   { name: 'E2E 播放冒烟（本地 Web Audio）', command: pnpm, args: ['test:e2e:local'] },
   { name: 'E2E 离线场景（外部网络拦截）', command: pnpm, args: ['test:e2e:offline'] },
+  { name: 'E2E 长音频（10 分钟本地音频 seek/内存）', command: pnpm, args: ['test:e2e:long'] },
   { name: 'E2E 崩溃恢复', command: pnpm, args: ['test:crash'] }
 ]
 

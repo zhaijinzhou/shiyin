@@ -1,3 +1,4 @@
+import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -88,10 +89,11 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   const expectLocal = process.env.SHIYIN_E2E_LOCAL === '1' || process.env.SHIYIN_E2E_ASR === '1'
   const expectAsr = process.env.SHIYIN_E2E_ASR === '1'
   const expectOffline = process.env.SHIYIN_E2E_OFFLINE === '1'
+  const expectLong = process.env.SHIYIN_E2E_LONG === '1'
   if (expectLocal) {
     if (sourceInfo.sourceKind !== 'local') return fail(`本地模式应走本地音频（实际 ${sourceInfo.sourceKind}）`)
     if (!sourceInfo.audioGraph) return fail('本地音频未接入 Web Audio 图')
-    const durationRange = expectAsr ? [30, 35] : [15, 25]
+    const durationRange = expectAsr ? [30, 35] : expectLong ? [595, 605] : [15, 25]
     if (!(duration > durationRange[0] && duration < durationRange[1])) {
       return fail(`本地音频时长异常（应在 ${durationRange[0]}-${durationRange[1]}s，实际 ${duration}s）`)
     }
@@ -125,8 +127,32 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ voiceEnhance: false })", true)
     log('voice enhance switch ok')
 
+    // 长音频（G7 M-07）：10 分钟本地音频的中点/尾部 seek 与进度
+    if (expectLong) {
+      await window.webContents.executeJavaScript('window.__shiyinTest.seek(300)', true)
+      await sleep(800)
+      const mid = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
+        playing: boolean
+        position: number
+        duration: number
+      }
+      if (!mid.playing) return fail('长音频中点 seek 后播放中断')
+      if (!(mid.position >= 295 && mid.position <= 315)) return fail(`长音频中点 seek 异常（position=${mid.position.toFixed(2)}）`)
+      await window.webContents.executeJavaScript('window.__shiyinTest.seek(598)', true)
+      await sleep(800)
+      const tail = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as { position: number }
+      if (!(tail.position >= 590)) return fail(`长音频尾部 seek 异常（position=${tail.position.toFixed(2)}）`)
+      const metrics = app.getAppMetrics()
+      const totalMb = metrics.reduce((sum, metric) => sum + (metric.memory?.privateBytes ?? 0), 0) / 1024
+      const rendererMb = metrics
+        .filter((metric) => metric.type === 'Tab')
+        .reduce((sum, metric) => sum + (metric.memory?.privateBytes ?? 0), 0) / 1024
+      log(`long audio ok（中点 ${mid.position.toFixed(1)}s / 尾部 ${tail.position.toFixed(1)}s；进程内存 total=${totalMb.toFixed(0)}MB renderer=${rendererMb.toFixed(0)}MB）`)
+      await window.webContents.executeJavaScript('window.__shiyinTest.seek(0)', true)
+    }
+
     // 跳过静音（REQ-04-001）：本地 WAV 在 1-6s 为静音，开启后应快进
-    if (!expectAsr && !expectOffline) {
+    if (!expectAsr && !expectOffline && !expectLong) {
     await window.webContents.executeJavaScript(
       "window.__shiyinTest.seek(0); window.__shiyinTest.setSettings({ skipSilence: true, skipSilenceMinSec: 1 })",
       true

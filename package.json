@@ -41,7 +41,8 @@
     "asr:model:verify": "node scripts/asr-model-verify.mjs",
     "dist:asr:selftest": "node scripts/dist-asr-selftest.mjs",
     "test:installer": "node scripts/installer-check.mjs",
-    "test:e2e:offline": "node scripts/e2e-playback.mjs --offline"
+    "test:e2e:offline": "node scripts/e2e-playback.mjs --offline",
+    "test:e2e:long": "node scripts/e2e-playback.mjs --long"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"

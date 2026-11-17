@@ -19,9 +19,10 @@ const electronPath = customExe || electronPathImport
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const asrMode = process.argv.includes('--asr')
 const offlineMode = process.argv.includes('--offline')
-const localMode = process.argv.includes('--local') || asrMode || offlineMode
+const longMode = process.argv.includes('--long')
+const localMode = process.argv.includes('--local') || asrMode || offlineMode || longMode
 const mainEntry = join(root, 'out', 'main', 'index.js')
-const userDataDir = join(root, '.tmp', asrMode ? 'e2e-userdata-asr' : offlineMode ? 'e2e-userdata-offline' : localMode ? 'e2e-userdata-local' : 'e2e-userdata')
+const userDataDir = join(root, '.tmp', asrMode ? 'e2e-userdata-asr' : offlineMode ? 'e2e-userdata-offline' : longMode ? 'e2e-userdata-long' : localMode ? 'e2e-userdata-local' : 'e2e-userdata')
 
 if (!customExe && !existsSync(mainEntry)) {
   console.error('[e2e] 缺少 out/main/index.js，请先运行 pnpm build')
@@ -56,7 +57,7 @@ function makeWav(seconds = 3, frequency = 440, silentFrom = -1, silentTo = -1) {
   return buffer
 }
 
-const wav = asrMode ? makeWav(20, 440, 1, 6) : makeWav(20, 440, 1, 6)
+const wav = longMode ? makeWav(600) : asrMode ? makeWav(20, 440, 1, 6) : makeWav(20, 440, 1, 6)
 // asr 模式：使用真实中文语音样本（默认 docs 中生成的 32s 样本），并让 seed 标记为已下载
 const asrWavPath = process.env.SHIYIN_E2E_ASR_WAV || join(root, '.tmp', 'asr-long-zh.wav')
 
@@ -120,6 +121,7 @@ const child = spawn(electronPath, customExe ? [] : [root], {
     SHIYIN_E2E_LOCAL: localMode ? '1' : '',
     SHIYIN_E2E_ASR: asrMode ? '1' : '',
     SHIYIN_E2E_OFFLINE: offlineMode ? '1' : '',
+    SHIYIN_E2E_LONG: longMode ? '1' : '',
     SHIYIN_TEST_AUDIO_URL: audioUrl,
     ...(localMode ? { SHIYIN_TEST_LOCAL_WAV: localWavPath } : {})
   },
