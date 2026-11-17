@@ -35,7 +35,8 @@
     "asr:poc": "node scripts/asr-poc.mjs",
     "asr:poc2": "node scripts/asr-poc2.mjs",
     "probe:webaudio": "electron scripts/webaudio-probe.cjs",
-    "test:e2e:local": "node scripts/e2e-playback.mjs --local"
+    "test:e2e:local": "node scripts/e2e-playback.mjs --local",
+    "asr:poc3": "node scripts/asr-poc3.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"

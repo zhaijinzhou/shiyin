@@ -246,6 +246,15 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-045 本地转写流水线：渲染层解码 → 分块 PCM → 主进程 VAD+识别 → 字幕缓存
+
+- **背景**：POC1/POC2/POC3 已验证 sherpa-onnx + SenseVoice + Silero VAD 的可行性与长音频性能（`docs/18`）；需要把 POC 变成应用内可用的转写能力。
+- **范围（受 D-071 同类限制）**：转写输入为**已下载/本地音频**（`shiyin-media://`）；远程流不抓取/不解码（CORS 与隐私约束），UI 提示「下载后可转写」。
+- **流水线**：渲染进程对本地音频 `fetch` → `AudioContext.decodeAudioData` → 下混/重采样到 16kHz 单声道 Float32 → 按约 30s 分块经 IPC 发送；主进程 `TranscriptionService`（`src/main/transcribe/service.ts`）注入 VAD/识别器实现：切段 → 逐段识别 → `shared/asr` 合并句子 cue；完成后用既有 `TranscriptService` 缓存为 VTT/JSON，复用逐字稿面板/高亮/导出。
+- **内存约束**：POC3 一次性保留所有 VAD 段样本时 RSS 增长明显（148s 音频 Δ385MB，含模型/运行时）；集成实现必须**逐段处理并释放样本**，不累积全量音频。
+- **模型分发（未决 Q-018）**：SenseVoice 模型约 240MB，暂不内置；预留 `<userData>/models/sensevoice` 或设置项指定目录，缺失时功能置灰并给出说明。实验批在用户批准模型分发方式前不进入正式发布。
+- **验证**：`tests/transcribe-service.test.ts`（6 用例：切段偏移/合并、进度单调、空音频、取消、识别器异常、非法输入）；POC3 长音频 RTF 0.039 通过。
+
 ### ADR-044 跳过静音：Analyser RMS 检测 + 阈值/最短静音 + 时间轴连续
 
 - **背景**：REQ-04-001 要求开启后压缩静音段、时间轴连续、无爆音/卡顿；关闭后恢复原时间轴。范围受 D-071 限制为本地/已下载音频。
@@ -568,6 +577,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.36 | 新增 ADR-045（本地转写流水线：渲染层解码 → 分块 PCM → 主进程 VAD+识别 → 字幕缓存）与 `main/transcribe/service`、`shared/asr` |
 | 2026-11-18 | v1.35 | 新增 ADR-044（跳过静音：Analyser RMS + 阈值/最短静音 + 时间轴连续）与 `shared/silence`；设置白名单回归修复 |
 | 2026-11-18 | v1.34 | 新增 ADR-043（均衡器：本地音频图 5 段 peaking + 预设/自定义）与 `shared/equalizer` |
 | 2026-11-18 | v1.33 | 新增 ADR-042（跳过静音/均衡器：仅本地/已下载音频启用 Web Audio）与 `scripts/webaudio-probe.cjs`、`docs/19` |
