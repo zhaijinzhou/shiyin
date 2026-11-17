@@ -102,6 +102,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     return context.catalog.browse({ genreId: String(query?.genreId ?? ''), country: query?.country, limit: query?.limit })
   })
   handle(IPC.catalogLookup, async (input: { itunesId: string }) => context.catalog.lookup(String(input?.itunesId ?? '')))
+  handle(IPC.catalogGenreCounts, async (input: { country: 'cn' | 'us' | 'auto' }) =>
+    context.catalog.genreCounts({ country: input?.country ?? 'auto' })
+  )
 
   /* ---------------- feed ---------------- */
   handle(IPC.feedPreview, async (input: { feedUrl: string }) => context.feeds.preview(String(input?.feedUrl ?? '')))

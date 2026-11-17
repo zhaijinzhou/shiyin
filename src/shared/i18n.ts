@@ -509,6 +509,15 @@ const zhCN: Dict = {
   'card.themeLight': '浅色卡片',
   'transcript.backToCurrent': '回到当前',
   'transcript.followHint': '播放时自动高亮并滚动；手动滚动后暂停跟随',
+  'discover.genreCount': '{n} 个节目',
+  'discover.genreCountAtLeast': '≥{n} 个节目',
+  'discover.genreCountUnknown': '数量未知',
+  'discover.genreCountHint': '数量为目录侧估算，仅供参考',
+  'discover.genreErrorTitle': '分类内容加载失败',
+  'discover.retry': '重试',
+  'discover.searchInstead': '改用搜索',
+  'discover.pasteInstead': '粘贴 RSS / 链接',
+  'discover.pasteHint': '把 RSS 或节目链接粘贴到上方搜索框后回车即可订阅',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1015,6 +1024,15 @@ const enUS: Dict = {
   'card.themeLight': 'Light card',
   'transcript.backToCurrent': 'Back to current',
   'transcript.followHint': 'Highlights and scrolls while playing; pause on manual scroll',
+  'discover.genreCount': '{n} shows',
+  'discover.genreCountAtLeast': '≥{n} shows',
+  'discover.genreCountUnknown': 'Count unknown',
+  'discover.genreCountHint': 'Counts are directory estimates',
+  'discover.genreErrorTitle': 'Failed to load category',
+  'discover.retry': 'Retry',
+  'discover.searchInstead': 'Search instead',
+  'discover.pasteInstead': 'Paste RSS / link',
+  'discover.pasteHint': 'Paste an RSS or show link into the search box and press Enter',
   'starred.orphan': 'Show unsubscribed'
 }
 

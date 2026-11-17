@@ -395,6 +395,14 @@ export interface CatalogSearchQuery {
   limit?: number
 }
 
+export interface CatalogGenreCounts {
+  /** genreId → 目录侧估算节目数（获取失败为 null）。 */
+  counts: Record<string, number | null>
+  usedCountry: 'cn' | 'us'
+  /** 采样上限：count 达到该值表示「至少这么多」（iTunes resultCount 受 limit 限制）。 */
+  sampleLimit: number
+}
+
 export interface CatalogSearchResult {
   items: CatalogPodcast[]
   /** 实际使用的地区，便于界面提示「已回退到英文库」。 */
@@ -514,6 +522,8 @@ export interface ShiYinApi {
     search(query: CatalogSearchQuery): Promise<CatalogSearchResult>
     browse(query: CatalogBrowseQuery): Promise<CatalogSearchResult>
     lookup(itunesId: string): Promise<CatalogPodcast | null>
+    /** 分类节目数量（目录侧估算，缓存 6h；REQ-01-003）。 */
+    genreCounts(input: { country: 'cn' | 'us' | 'auto' }): Promise<CatalogGenreCounts>
   }
   feed: {
     preview(feedUrl: string): Promise<FeedPreview>
@@ -696,6 +706,7 @@ export const IPC = {
   catalogSearch: 'shiyin:catalog:search',
   catalogBrowse: 'shiyin:catalog:browse',
   catalogLookup: 'shiyin:catalog:lookup',
+  catalogGenreCounts: 'shiyin:catalog:genre-counts',
   feedPreview: 'shiyin:feed:preview',
   feedDiscover: 'shiyin:feed:discover',
   feedSubscribe: 'shiyin:feed:subscribe',

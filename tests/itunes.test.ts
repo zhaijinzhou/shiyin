@@ -105,3 +105,76 @@ describe('ItunesCatalog.search', () => {
     await expect(catalog.search({ term: 'abc', country: 'cn', limit: 5 })).rejects.toThrow()
   })
 })
+
+describe('ItunesCatalog.genreCounts（REQ-01-003 分类数量）', () => {
+  it('对每个分类取数量并缓存 6h；失败项为 null 不阻塞其它分类', async () => {
+    let calls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls += 1
+        const payload = { resultCount: 321, results: [] }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          url: 'https://itunes.apple.com/search',
+          headers: new Headers({ 'content-type': 'application/json', 'content-length': '10' }),
+          body: null,
+          arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(payload)).buffer
+        } as unknown as Response
+      })
+    )
+    let now = 1_000_000
+    const catalog = new ItunesCatalog({ now: () => now })
+    const result = await catalog.genreCounts({ country: 'cn' })
+    expect(result.usedCountry).toBe('cn')
+    expect(result.sampleLimit).toBe(50)
+    expect(Object.keys(result.counts)).toHaveLength(16)
+    expect(result.counts['tech']).toBe(321)
+    expect(Object.values(result.counts).every((value) => value === 321)).toBe(true)
+    expect(calls).toBe(16)
+    // 同一时刻再次调用命中 6h 缓存，不再发请求
+    const cached = await catalog.genreCounts({ country: 'cn' })
+    expect(cached.counts['tech']).toBe(321)
+    expect(calls).toBe(16)
+    // 时间超过 6h 后重新获取
+    now += 6 * 60 * 60 * 1000 + 1
+    await catalog.genreCounts({ country: 'cn' })
+    expect(calls).toBe(32)
+  })
+
+  it('单个分类请求失败时该项为 null，其它分类仍返回数量', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        if (String(input).includes(encodeURIComponent('社会'))) {
+          return {
+            ok: false,
+            status: 500,
+            statusText: 'Server Error',
+            url: 'https://itunes.apple.com/search',
+            headers: new Headers({ 'content-type': 'application/json', 'content-length': '0' }),
+            body: null,
+            arrayBuffer: async () => new ArrayBuffer(0)
+          } as unknown as Response
+        }
+        const payload = { resultCount: 42, results: [] }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          url: 'https://itunes.apple.com/search',
+          headers: new Headers({ 'content-type': 'application/json', 'content-length': '10' }),
+          body: null,
+          arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(payload)).buffer
+        } as unknown as Response
+      })
+    )
+    const catalog = new ItunesCatalog({ now: () => 1_000_000 })
+    const result = await catalog.genreCounts({ country: 'cn' })
+    const values = Object.values(result.counts)
+    expect(values.filter((value) => value === null)).toHaveLength(1)
+    expect(values.filter((value) => value === 42)).toHaveLength(15)
+  })
+})

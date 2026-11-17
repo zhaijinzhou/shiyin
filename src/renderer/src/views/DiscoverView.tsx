@@ -21,6 +21,10 @@ export function DiscoverView(): JSX.Element {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<CatalogSearchResult | null>(null)
   const [activeGenreId, setActiveGenreId] = useState<string | null>(null)
+  const [genreCounts, setGenreCounts] = useState<Record<string, number | null> | null>(null)
+  const [genreSampleLimit, setGenreSampleLimit] = useState(50)
+  const [genreError, setGenreError] = useState<string | null>(null)
+  const searchRef = useRef<HTMLInputElement | null>(null)
   const [preview, setPreview] = useState<{ feed: FeedPreview; catalog: CatalogPodcast | null } | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [featured, setFeatured] = useState<CatalogPodcast[]>([])
@@ -53,6 +57,34 @@ export function DiscoverView(): JSX.Element {
     return () => {
       cancelled = true
     }
+  }, [])
+
+  /** 分类节目数量（目录侧估算，REQ-01-003）：失败时静默降级为「—」。 */
+  useEffect(() => {
+    let cancelled = false
+    void api.catalog
+      .genreCounts({ country: app.settings.searchCountry })
+      .then((response) => {
+        if (!cancelled) {
+          setGenreCounts(response.counts)
+          setGenreSampleLimit(response.sampleLimit)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setGenreCounts(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [app.settings.searchCountry])
+
+  // 深链：?scroll=genres 滚动到分类区（截图/调试用）
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('scroll') !== 'genres') return
+    const timer = window.setTimeout(() => {
+      document.querySelector('.genre-grid')?.scrollIntoView({ block: 'start' })
+    }, 1200)
+    return () => window.clearTimeout(timer)
   }, [])
 
   const normalizeInput = (value: string): string => {
@@ -117,13 +149,17 @@ export function DiscoverView(): JSX.Element {
       setLoading(true)
       setMode('genre')
       setActiveGenreId(genreId)
+      setGenreError(null)
       setTerm('')
       setPreview(null)
       try {
         const response = await api.catalog.browse({ genreId, country: app.settings.searchCountry, limit: 24 })
         if (requestIdRef.current === requestId) setResult(response)
       } catch (error) {
-        app.toast('error', errorText(error))
+        if (requestIdRef.current === requestId) {
+          setGenreError(errorText(error))
+          setResult({ items: [], usedCountry: 'cn', total: 0 })
+        }
       } finally {
         if (requestIdRef.current === requestId) setLoading(false)
       }
@@ -217,6 +253,7 @@ export function DiscoverView(): JSX.Element {
         <div className="search-bar">
           <Icon name="search" size={18} />
           <input
+            ref={searchRef}
             data-search-input
             type="search"
             value={term}
@@ -337,7 +374,35 @@ export function DiscoverView(): JSX.Element {
         </section>
       ) : null}
 
-      {!loading && !preview && mode !== 'idle' && result ? (
+      {!loading && mode === 'genre' && genreError ? (
+        <div className="state-panel">
+          <Icon name="discover" size={30} />
+          <span>{t('discover.genreErrorTitle')}</span>
+          <span className="muted small">{genreError}</span>
+          <div className="button-row">
+            <button
+              className="ghost-button small"
+              onClick={() => activeGenreId && void browseGenre(activeGenreId)}
+            >
+              {t('discover.retry')}
+            </button>
+            <button className="ghost-button small" onClick={() => searchRef.current?.focus()}>
+              {t('discover.searchInstead')}
+            </button>
+            <button
+              className="ghost-button small"
+              onClick={() => {
+                searchRef.current?.focus()
+                app.toast('info', t('discover.pasteHint'))
+              }}
+            >
+              {t('discover.pasteInstead')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {!loading && !preview && mode !== 'idle' && result && !genreError ? (
         <section>
           <div className="section-head">
             <h2 className="section-title">
@@ -406,6 +471,7 @@ export function DiscoverView(): JSX.Element {
           <section>
             <div className="section-head">
               <h2 className="section-title">{t('discover.categories')}</h2>
+            <span className="muted small">{t('discover.genreCountHint')}</span>
               <span className="muted small">{t('discover.searchHint')}</span>
             </div>
             <div className="genre-grid">
@@ -416,6 +482,13 @@ export function DiscoverView(): JSX.Element {
                   </span>
                   <span className="genre-name">{genre.zh}</span>
                   <span className="genre-en">{genre.en}</span>
+                  <span className="genre-count">
+                    {genreCounts && typeof genreCounts[genre.id] === 'number'
+                      ? (genreCounts[genre.id] as number) >= genreSampleLimit
+                        ? t('discover.genreCountAtLeast', { n: genreSampleLimit })
+                        : t('discover.genreCount', { n: genreCounts[genre.id] as number })
+                      : t('discover.genreCountUnknown')}
+                  </span>
                 </button>
               ))}
             </div>

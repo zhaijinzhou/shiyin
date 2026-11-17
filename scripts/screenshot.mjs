@@ -49,6 +49,7 @@ const views = [
   { view: 'stats', file: '24-stats.png' },
   { view: 'notes', file: '25-share-card.png', card: true },
   { view: 'podcast', file: '29-transcript-follow.png', podcastId: 'pod_seed_tech', transcript: 'first', cue: '33' },
+  { view: 'discover', file: '30-discover-genres.png', scroll: 'genres' },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true }
 ]
 
@@ -85,6 +86,7 @@ const runOnce = (view, output, extra = {}) =>
         ...(extra.traces ? { SHIYIN_SEED_TRANSCRIPT: '1', SHIYIN_SCREENSHOT_TRACES: '1' } : {}),
         ...(extra.card ? { SHIYIN_SCREENSHOT_CARD: '1' } : {}),
         ...(extra.cue ? { SHIYIN_SCREENSHOT_CUE: extra.cue } : {}),
+        ...(extra.scroll ? { SHIYIN_SCREENSHOT_SCROLL: extra.scroll } : {}),
         ...(extra.search ? { SHIYIN_SCREENSHOT_SEARCH: extra.search } : {}),
         ...(extra.settingsSection ? { SHIYIN_SCREENSHOT_SECTION: extra.settingsSection } : {}),
         ...(extra.capability ? { SHIYIN_SCREENSHOT_CAPABILITY: extra.capability } : {})
@@ -112,6 +114,7 @@ for (const item of views) {
     traces: item.traces,
     card: item.card,
     cue: item.cue,
+    scroll: item.scroll,
     search: item.search,
     settingsSection: item.settingsSection,
     capability: item.capability

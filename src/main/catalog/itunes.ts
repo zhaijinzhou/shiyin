@@ -1,5 +1,11 @@
-import type { CatalogBrowseQuery, CatalogPodcast, CatalogSearchQuery, CatalogSearchResult } from '@shared/contracts'
-import { findGenre } from '@shared/genres'
+import type {
+  CatalogBrowseQuery,
+  CatalogGenreCounts,
+  CatalogPodcast,
+  CatalogSearchQuery,
+  CatalogSearchResult
+} from '@shared/contracts'
+import { PODCAST_GENRES, findGenre } from '@shared/genres'
 import { AppError } from '../lib/errors'
 import { fetchJson } from '../lib/http'
 
@@ -17,6 +23,9 @@ import { fetchJson } from '../lib/http'
 const SEARCH_ENDPOINT = 'https://itunes.apple.com/search'
 const LOOKUP_ENDPOINT = 'https://itunes.apple.com/lookup'
 const CACHE_TTL_MS = 5 * 60 * 1000
+const GENRE_COUNT_TTL_MS = 6 * 60 * 60 * 1000
+/** iTunes 的 resultCount 只反映「本次返回条数」，因此用 50 条采样并标注「至少」。 */
+const GENRE_COUNT_SAMPLE_LIMIT = 50
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 60
 
@@ -52,8 +61,15 @@ interface CacheEntry {
   value: CatalogSearchResult
 }
 
+interface GenreCountCacheEntry {
+  expiresAt: number
+  value: CatalogGenreCounts
+}
+
 export class ItunesCatalog {
   private cache = new Map<string, CacheEntry>()
+  private genreCountCache = new Map<string, GenreCountCacheEntry>()
+  private countCache = new Map<string, { expiresAt: number; total: number }>()
   private readonly now: () => number
 
   constructor(options: { now?: () => number } = {}) {
@@ -99,12 +115,83 @@ export class ItunesCatalog {
     return result ? mapResult(result) : null
   }
 
+  /**
+   * 分类节目数量（REQ-01-003）：对每个分类取首个关键词检索 limit=1，读取目录 resultCount。
+   * - 结果缓存 6h（分类数量属估算值，不必实时）；
+   * - 单个分类失败时该项为 null，不阻塞其它分类（不整页失败）；
+   * - 并发限制 4，避免一次性打满目录接口。
+   */
+  async genreCounts(input: { country: 'cn' | 'us' | 'auto' }): Promise<CatalogGenreCounts> {
+    const country = input.country ?? 'auto'
+    const cacheKey = country
+    const cached = this.genreCountCache.get(cacheKey)
+    if (cached && cached.expiresAt > this.now()) return cached.value
+
+    const counts: Record<string, number | null> = {}
+    const genres = PODCAST_GENRES
+    const targetCountry = country === 'us' ? 'us' : 'cn'
+
+    const fetchCount = async (genre: (typeof genres)[number]): Promise<void> => {
+      const terms = targetCountry === 'us' ? genre.enTerms : genre.zhTerms
+      const term = terms[0] ?? genre.zh
+      try {
+        const total = await this.fetchDeclaredTotal(term, targetCountry)
+        if (country === 'auto' && total === 0) {
+          const fallbackTerms = genre.enTerms
+          counts[genre.id] = await this.fetchDeclaredTotal(fallbackTerms[0] ?? genre.en, 'us')
+        } else {
+          counts[genre.id] = total
+        }
+      } catch {
+        counts[genre.id] = null
+      }
+    }
+
+    let cursor = 0
+    const workers = Array.from({ length: Math.min(4, genres.length) }, async () => {
+      while (cursor < genres.length) {
+        const genre = genres[cursor]
+        cursor += 1
+        await fetchCount(genre)
+      }
+    })
+    await Promise.all(workers)
+
+    const value: CatalogGenreCounts = { counts, usedCountry: targetCountry, sampleLimit: GENRE_COUNT_SAMPLE_LIMIT }
+    this.genreCountCache.set(cacheKey, { expiresAt: this.now() + GENRE_COUNT_TTL_MS, value })
+    return value
+  }
+
   /** 供订阅流程使用：把 iTunes ID 解析成 feed 地址。 */
   async resolveFeedUrl(itunesId: string): Promise<string> {
     const podcast = await this.lookup(itunesId)
     if (!podcast) throw new AppError('network', `iTunes lookup failed for ${itunesId}`)
     if (!podcast.feedUrl) throw new AppError('invalidFeed', 'iTunes 结果没有 feed 地址')
     return podcast.feedUrl
+  }
+
+  /**
+   * 只取目录声明的 resultCount（分类数量展示用，REQ-01-003）；
+   * 与 searchInCountry 的 total 不同：后者是实际返回条目数。
+   */
+  private async fetchDeclaredTotal(term: string, country: 'cn' | 'us'): Promise<number> {
+    const cacheKey = `${country}:${term.toLowerCase()}`
+    const cached = this.countCache.get(cacheKey)
+    if (cached && cached.expiresAt > this.now()) return cached.total
+    const params = new URLSearchParams({
+      term,
+      media: 'podcast',
+      entity: 'podcast',
+      limit: String(GENRE_COUNT_SAMPLE_LIMIT),
+      country
+    })
+    const data = await fetchJson<ItunesResponse>(`${SEARCH_ENDPOINT}?${params.toString()}`, {
+      timeoutMs: 15_000,
+      retries: 1
+    })
+    const total = Math.max(0, Math.round(Number(data.resultCount ?? (data.results ?? []).length)))
+    this.countCache.set(cacheKey, { expiresAt: this.now() + GENRE_COUNT_TTL_MS, total })
+    return total
   }
 
   private async searchInCountry(term: string, country: 'cn' | 'us', limit: number): Promise<CatalogSearchResult> {

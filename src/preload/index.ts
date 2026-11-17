@@ -37,7 +37,8 @@ const api: ShiYinApi = {
   catalog: {
     search: (query) => invoke(IPC.catalogSearch, query),
     browse: (query) => invoke(IPC.catalogBrowse, query),
-    lookup: (itunesId) => invoke(IPC.catalogLookup, { itunesId })
+    lookup: (itunesId) => invoke(IPC.catalogLookup, { itunesId }),
+    genreCounts: (input) => invoke(IPC.catalogGenreCounts, input)
   },
   feed: {
     preview: (feedUrl) => invoke(IPC.feedPreview, { feedUrl }),
