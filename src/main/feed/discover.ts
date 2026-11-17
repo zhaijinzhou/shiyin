@@ -131,3 +131,30 @@ export async function loadFeed(feedUrl: string, options: { now?: number } = {}):
   }
   return parseFeedXml(text, { feedUrl: resource.finalUrl || feedUrl, now: options.now })
 }
+
+/**
+ * 条件加载 feed（REQ-02-007）：带 ETag/Last-Modified 请求；
+ * 服务端返回 304 时 `notModified=true` 且不解析内容。
+ */
+export async function loadFeedConditional(
+  feedUrl: string,
+  options: { now?: number; etag?: string | null; lastModified?: string | null } = {}
+): Promise<{
+  notModified: boolean
+  parsed?: ParsedFeed
+  etag: string | null
+  lastModified: string | null
+}> {
+  const resource = await fetchResource(feedUrl, {
+    timeoutMs: 20_000,
+    maxBytes: 10 * 1024 * 1024,
+    ifNoneMatch: options.etag ?? undefined,
+    ifModifiedSince: options.lastModified ?? undefined
+  })
+  if (resource.notModified) {
+    return { notModified: true, etag: resource.etag, lastModified: resource.lastModified }
+  }
+  const text = decodeXmlBytes(resource.bytes)
+  const parsed = parseFeedXml(text, { feedUrl: resource.finalUrl, now: options.now })
+  return { notModified: false, parsed, etag: resource.etag, lastModified: resource.lastModified }
+}

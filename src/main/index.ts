@@ -12,6 +12,7 @@ import { runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
 import { TraceService } from './traces'
 import { CoverCache } from './cover-cache'
 import { LocalImportService } from './local-import'
+import { FeedConditionalCache } from './feed/conditional-cache'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
 import { isAllowedLocalFile } from './lib/paths'
@@ -211,7 +212,9 @@ async function bootstrap(): Promise<void> {
   })
 
   catalog = new ItunesCatalog()
+  const feedConditionalCache = new FeedConditionalCache(join(userData, 'data', 'feed-cache.json'))
   feeds = new FeedService({
+    conditionalCache: feedConditionalCache,
     store,
     catalog,
     onNewEpisodes: (podcast: Podcast, episodeIds: string[]) => {

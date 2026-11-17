@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-031 抓取条件请求与失败退避
+
+- **背景**：REQ-02-007 要求到期抓取时先带 ETag/Last-Modified（未变化跳过解析），以及失败按退避延长下次尝试（KI-009：此前失败后每分钟重试）。
+- **决策**：`lib/http` 的 `fetchResource` 增加 `ifNoneMatch`/`ifModifiedSince` 并识别 304；`FeedConditionalCache` 把每个 feed 的验证器持久化到 `<userData>/data/feed-cache.json`（可重建、损坏自动重建）；`FeedService.refreshOne` 走 `loadFeedConditional`，304 时只更新 `lastFetchedAt` 并清零失败计数、不解析不插入；失败时 `recordFailure` 记录最后一次尝试时间，`refreshStale` 对 `failureCount ≥3` 的节目按 `10min × failureCount`（上限 60min）跳过。
+- **后果**：未变化 feed 不再重复解析，网络流量下降；失败不再每分钟重试；`lastFetchedAt` 语义变为「最后一次尝试时间」（失败也更新），界面「最近更新」会显示尝试时间——已在文档注明。
+- **验证**：`tests/feed-conditional.test.ts`（真实 HTTP：304 后单集数不变、带 If-None-Match；连续 3 次失败后 30min 内不重试、超时后重试）。
+
 ### ADR-030 离线封面缓存：独立缓存层 + 自定义协议读取
 
 - **背景**：REQ-05-011 要求离线元数据可用；元数据已在 `library.json`，但封面仅依赖 Chromium HTTP 缓存（不可控、断网可能缺失、无法统计/清理）。
@@ -463,6 +470,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.22 | 新增 ADR-031（抓取条件请求与失败退避）与 `feed/conditional-cache` |
 | 2026-11-18 | v1.21 | 新增 ADR-030（离线封面缓存：独立缓存层 + 自定义协议读取）与 `main/cover-cache` |
 | 2026-11-18 | v1.20 | 新增 ADR-029（分类数量估算：50 条采样 + 6h 缓存 + 单点失败降级） |
 | 2026-11-18 | v1.19 | 新增 ADR-028（播放跟随高亮：二分查找当前句 + 用户滚动优先）与 `findActiveCueIndex` |

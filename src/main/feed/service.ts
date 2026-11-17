@@ -11,7 +11,8 @@ import { podcastIdForFeed } from '../lib/id'
 import type { ItunesCatalog } from '../catalog/itunes'
 import type { LibraryStore } from '../store/library-store'
 import { buildOpml, parseOpml } from './opml'
-import { extractItunesId, loadFeed, resolveFeed } from './discover'
+import { extractItunesId, loadFeedConditional, resolveFeed } from './discover'
+import type { FeedConditionalCache } from './conditional-cache'
 import type { ParsedFeed } from './rss'
 import { toEpisode } from './mapper'
 
@@ -32,6 +33,8 @@ export interface FeedServiceDeps {
   onNewEpisodes?: (podcast: Podcast, episodes: string[]) => void
   /** 刷新失败回调（连续失败时提示用户）。 */
   onFeedFailure?: (podcast: Podcast, error: string) => void
+  /** 条件请求缓存（ETag/Last-Modified，REQ-02-007）；缺省时退化为普通刷新。 */
+  conditionalCache?: FeedConditionalCache
 }
 
 const REFRESH_CONCURRENCY = 4
@@ -43,6 +46,7 @@ export class FeedService {
   private readonly now: () => number
   private readonly onNewEpisodes?: (podcast: Podcast, episodeIds: string[]) => void
   private readonly onFeedFailure?: (podcast: Podcast, error: string) => void
+  private readonly conditionalCache?: FeedConditionalCache
 
   constructor(deps: FeedServiceDeps) {
     this.store = deps.store
@@ -50,6 +54,7 @@ export class FeedService {
     this.now = deps.now ?? (() => Date.now())
     this.onNewEpisodes = deps.onNewEpisodes
     this.onFeedFailure = deps.onFeedFailure
+    this.conditionalCache = deps.conditionalCache
   }
 
   async preview(feedUrlInput: string): Promise<FeedPreview> {
@@ -156,6 +161,11 @@ export class FeedService {
     const stale = targets.filter((podcast) => {
       const interval = podcast.fetchIntervalMin > 0 ? podcast.fetchIntervalMin : intervalMin
       if (interval <= 0) return false
+      // 连续失败退避（AC-2）：3 次起每次间隔按 10min × failureCount 延长（上限 60min）
+      if (podcast.failureCount >= BAD_FEED_FAILURE_THRESHOLD) {
+        const backoffMs = Math.min(podcast.failureCount, 6) * 10 * 60 * 1000
+        if (now - podcast.lastFetchedAt < backoffMs) return false
+      }
       return now - podcast.lastFetchedAt >= interval * 60 * 1000
     })
     if (stale.length === 0) return { updated: 0, newEpisodes: 0, failed: [] }
@@ -177,8 +187,27 @@ export class FeedService {
   }
 
   private async refreshOne(podcast: Podcast): Promise<{ newEpisodes: number }> {
-    const parsed = await loadFeed(podcast.feedUrl, { now: this.now() })
     const now = this.now()
+    const validators = this.conditionalCache?.get(podcast.feedUrl) ?? null
+    const loaded = await loadFeedConditional(podcast.feedUrl, {
+      now,
+      etag: validators?.etag ?? null,
+      lastModified: validators?.lastModified ?? null
+    })
+    if (this.conditionalCache) {
+      this.conditionalCache.set(podcast.feedUrl, {
+        etag: loaded.etag,
+        lastModified: loaded.lastModified,
+        now
+      })
+    }
+    if (loaded.notModified || !loaded.parsed) {
+      // 304：内容未变化，只更新时间戳，不重复解析/插入（AC-3）
+      this.store.updatePodcast(podcast.id, { lastFetchedAt: now, lastError: null, failureCount: 0 })
+      this.store.flushNow()
+      return { newEpisodes: 0 }
+    }
+    const parsed = loaded.parsed
     this.store.updatePodcast(podcast.id, {
       title: parsed.title || podcast.title,
       author: parsed.author || podcast.author,
@@ -215,7 +244,8 @@ export class FeedService {
     this.store.updatePodcast(podcast.id, {
       lastError: message,
       failureCount,
-      lastFetchedAt: podcast.lastFetchedAt
+      // 记录最后一次尝试时间：连续失败后的退避依赖它
+      lastFetchedAt: this.now()
     })
     if (failureCount === BAD_FEED_FAILURE_THRESHOLD) {
       const current = this.store.getPodcast(podcast.id)

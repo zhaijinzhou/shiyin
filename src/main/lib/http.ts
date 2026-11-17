@@ -16,6 +16,10 @@ export interface FetchTextOptions {
   /** 重试次数（不含首次）。默认 1 次，仅对网络错误/5xx 重试。 */
   retries?: number
   signal?: AbortSignal
+  /** 条件请求：If-None-Match。 */
+  ifNoneMatch?: string
+  /** 条件请求：If-Modified-Since。 */
+  ifModifiedSince?: string
 }
 
 export function assertHttpUrl(raw: string): URL {
@@ -165,6 +169,10 @@ export interface FetchedResource {
   bytes: Uint8Array
   contentType: string
   finalUrl: string
+  /** 条件请求：304 Not Modified（bytes 为空）。 */
+  notModified: boolean
+  etag: string | null
+  lastModified: string | null
 }
 
 /** 需要看响应类型/最终地址时使用（feed 发现、下载）。 */
@@ -183,16 +191,34 @@ export async function fetchResource(url: string, options: FetchTextOptions = {})
       headers: {
         'user-agent': USER_AGENT,
         accept: 'application/rss+xml, application/xml, text/xml, text/html;q=0.9, */*;q=0.5',
+        ...(options.ifNoneMatch ? { 'if-none-match': options.ifNoneMatch } : {}),
+        ...(options.ifModifiedSince ? { 'if-modified-since': options.ifModifiedSince } : {}),
         'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
         ...options.headers
       }
     })
+    const etag = response.headers.get('etag')
+    const lastModified = response.headers.get('last-modified')
+    // 304 Not Modified：条件请求未变化，直接返回空资源（REQ-02-007 AC-3）
+    if (response.status === 304) {
+      return {
+        bytes: new Uint8Array(0),
+        contentType: (response.headers.get('content-type') ?? '').toLowerCase(),
+        finalUrl: response.url || target.toString(),
+        notModified: true,
+        etag,
+        lastModified
+      }
+    }
     if (!response.ok) throw new AppError('http', `HTTP ${response.status} ${response.statusText}`.trim())
     const bytes = await readBodyWithLimit(response, maxBytes)
     return {
       bytes,
       contentType: (response.headers.get('content-type') ?? '').toLowerCase(),
-      finalUrl: response.url || target.toString()
+      finalUrl: response.url || target.toString(),
+      notModified: false,
+      etag,
+      lastModified
     }
   } catch (error) {
     if (options.signal?.aborted) throw new AppError('network', 'aborted')
