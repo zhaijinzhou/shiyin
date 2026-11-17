@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-041 淡入淡出：基于 volume 渐变，不做音频重叠交叉渐变
+
+- **背景**：REQ-04-004 要求切集/暂停/恢复时以设定时长渐变而非突断、无爆音；关闭后立即切换。
+- **备选**：A. Web Audio（AudioContext + 增益节点）实现真正交叉渐变 → 需把 `<audio>` 接入 MediaElementSource，跨域/自定义协议下可能被静音或破坏播放（风险高）；B. 直接对 `HTMLAudioElement.volume` 分步渐变（本方案）。
+- **决策**：B。`shared/fade.ts#buildFadePlan` 生成单调音量步骤（30ms 步进、最终值精确、非法输入钳制 0..1）；PlayerProvider 在播放时淡入、暂停时淡出后再暂停、切集时先淡出旧音频再加载新集（700ms 防抖）；`settings.crossfadeSec` 0/0.2/0.5/1/2s，默认 0（关闭，行为与之前一致）。
+- **后果**：无 Web Audio 路由风险、实现简单、可单测；但**不是**两集音频重叠的交叉渐变（切换期间有短暂静音），文档如实说明；跳过静音/均衡器仍需 Web Audio 可行性验证，不在本 ADR 范围。
+- **验证**：`tests/fade.test.ts`（5 用例：淡出/淡入单调、0 时长立即、非法钳制、间隔下限）；默认关闭下 E2E 播放/暂停行为不变（`pnpm test:e2e` 通过）。
+
 ### ADR-040 第三方笔记同步：接口/数据边界先行，暂不联网不存凭据
 
 - **背景**：REQ-07-005 属实验批；产品负责人（2026-11-18）明确「先留好接口和结构，方便后续升级」。
@@ -535,6 +543,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.32 | 新增 ADR-041（淡入淡出：基于 volume 渐变，不做音频重叠交叉渐变）与 `shared/fade` |
 | 2026-11-18 | v1.31 | 新增 ADR-040（第三方笔记同步：接口/数据边界先行，暂不联网不存凭据）与 `shared/note-sync`、`main/notes/sync` |
 | 2026-11-18 | v1.30 | 新增 ADR-039（长音频转写分块：Silero VAD + padding + 句子 cue 合并）与 `shared/asr` |
 | 2026-11-18 | v1.29 | 新增 ADR-038（本地转写：sherpa-onnx + SenseVoice POC）与 `scripts/asr-poc.mjs` |

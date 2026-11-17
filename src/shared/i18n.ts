@@ -576,6 +576,9 @@ const zhCN: Dict = {
   'downloads.cancelDownload': '取消下载',
   'downloads.retry': '重试下载',
   'common.remove': '移除',
+  'settings.crossfade': '淡入淡出',
+  'settings.crossfadeHint': '暂停/切集时音量渐变，避免突兀断音；0=关闭（不做重叠交叉渐变）',
+  'settings.crossfadeOff': '关闭',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1149,6 +1152,9 @@ const enUS: Dict = {
   'downloads.cancelDownload': 'Cancel download',
   'downloads.retry': 'Retry download',
   'common.remove': 'Remove',
+  'settings.crossfade': 'Fade in/out',
+  'settings.crossfadeHint': 'Ramp volume on pause/track switch to avoid abrupt cuts; 0 = off (no overlapping crossfade)',
+  'settings.crossfadeOff': 'Off',
   'starred.orphan': 'Show unsubscribed'
 }
 

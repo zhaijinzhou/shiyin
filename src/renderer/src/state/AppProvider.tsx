@@ -66,6 +66,7 @@ const FALLBACK_SETTINGS: Settings = {
   autoDownloadNew: false,
   autoArchivePlayed: true,
   autoContinueNext: true,
+  crossfadeSec: 0,
   refreshIntervalMin: 0,
   notifications: true,
   closeToTray: true,

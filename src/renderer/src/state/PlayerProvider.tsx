@@ -13,6 +13,7 @@ import { buildPlayerBroadcast } from '@shared/broadcast'
 import { audioSrcFor } from '@shared/media'
 import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/media-session'
 import { findAutoContinueEpisode } from '@shared/auto-continue'
+import { buildFadePlan, clampVolume } from '@shared/fade'
 import { translate } from '@shared/i18n'
 import { formatSleepRemaining, minutesToSeconds, sleepStatusLabel, type SleepTimerMode } from '@shared/sleep'
 import { api } from '../lib/api'
@@ -109,6 +110,9 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const suppressStackPushRef = useRef(false)
   const sleepRef = useRef(sleep)
   const lastPositionStateAtRef = useRef(0)
+  const fadeTimerRef = useRef<number | null>(null)
+  const loadEpisodeRef = useRef<(id: string, options?: { autoplay?: boolean; pushStack?: boolean; skipSwitchFade?: boolean }) => void>(() => {})
+  const switchFadeAtRef = useRef(0)
 
   statusRef.current = status
   snapshotRef.current = snapshot
@@ -177,25 +181,77 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     return audio
   }, [])
 
+  const cancelFade = useCallback((): void => {
+    if (fadeTimerRef.current !== null) {
+      window.clearInterval(fadeTimerRef.current)
+      fadeTimerRef.current = null
+    }
+  }, [])
+
+  /** 音量渐变（REQ-04-004）：用 setInterval 分步改 volume，避免 Web Audio 路由风险。 */
+  const fadeVolumeTo = useCallback(
+    (target: number, durationMs: number, onDone?: () => void): void => {
+      const audio = ensureAudio()
+      cancelFade()
+      const plan = buildFadePlan(audio.volume, target, durationMs)
+      if (plan.steps.length <= 1) {
+        audio.volume = clampVolume(target)
+        onDone?.()
+        return
+      }
+      let index = 0
+      fadeTimerRef.current = window.setInterval(() => {
+        const next = plan.steps[index]
+        if (next !== undefined) audio.volume = next
+        index += 1
+        if (index >= plan.steps.length) {
+          cancelFade()
+          onDone?.()
+        }
+      }, plan.intervalMs)
+    },
+    [cancelFade, ensureAudio]
+  )
+
   const playAudio = useCallback(async () => {
     const audio = ensureAudio()
+    const fadeMs = Math.round(settingsRef.current.crossfadeSec * 1000)
+    if (fadeMs > 0) audio.volume = 0
     try {
       await audio.play()
       setStatus((current) => ({ ...current, playing: true, error: null }))
+      if (fadeMs > 0) fadeVolumeTo(settingsRef.current.volume, fadeMs)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       setStatus((current) => ({ ...current, playing: false, error: t('error.audio') }))
       toast('error', `${t('player.error', { message })}`)
     }
-  }, [ensureAudio, t, toast])
+  }, [ensureAudio, fadeVolumeTo, t, toast])
 
   const loadEpisode = useCallback(
-    (episodeId: string, options: { autoplay?: boolean; pushStack?: boolean } = {}) => {
-    setStatus((current) => ({ ...current, autoNext: false }))
+    (episodeId: string, options: { autoplay?: boolean; pushStack?: boolean; skipSwitchFade?: boolean } = {}) => {
+      setStatus((current) => ({ ...current, autoNext: false }))
       const data = snapshotRef.current
       const episode = data?.episodes.find((item) => item.id === episodeId)
       if (!episode) return
       const audio = ensureAudio()
+
+      // 切集淡出（REQ-04-004）：旧音频先降到 0 再切换，避免突兀断音；700ms 内防重复触发
+      const fadeMs = Math.round(settingsRef.current.crossfadeSec * 1000)
+      if (
+        !options.skipSwitchFade &&
+        fadeMs > 0 &&
+        statusRef.current.playing &&
+        statusRef.current.episodeId &&
+        statusRef.current.episodeId !== episodeId &&
+        Date.now() - switchFadeAtRef.current > 700
+      ) {
+        switchFadeAtRef.current = Date.now()
+        fadeVolumeTo(0, Math.min(fadeMs, 600), () => {
+          loadEpisodeRef.current(episodeId, { ...options, skipSwitchFade: true })
+        })
+        return
+      }
 
       flushProgress()
 
@@ -254,13 +310,20 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       if (nextEpisode) loadEpisode(nextEpisode.episodeId, { autoplay: true })
       return
     }
-    if (audio.paused) void playAudio()
-    else {
+    if (audio.paused) {
+      void playAudio()
+      return
+    }
+    const fadeMs = Math.round(settingsRef.current.crossfadeSec * 1000)
+    const pauseNow = (): void => {
       audio.pause()
+      audio.volume = clampVolume(settingsRef.current.volume)
       setStatus((current) => ({ ...current, playing: false }))
       flushProgress()
     }
-  }, [ensureAudio, flushProgress, loadEpisode, playAudio])
+    if (fadeMs > 0) fadeVolumeTo(0, fadeMs, pauseNow)
+    else pauseNow()
+  }, [ensureAudio, fadeVolumeTo, flushProgress, loadEpisode, playAudio])
 
   const seekTo = useCallback(
     (seconds: number) => {
@@ -311,6 +374,8 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     loadEpisode(candidate.id, { autoplay: true })
     setStatus((currentStatus) => ({ ...currentStatus, autoNext: true }))
   }, [loadEpisode])
+
+  loadEpisodeRef.current = loadEpisode
 
   const previous = useCallback(() => {
     const audio = ensureAudio()

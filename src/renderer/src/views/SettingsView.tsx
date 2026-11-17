@@ -171,6 +171,19 @@ export function SettingsView(): JSX.Element {
                 ))}
               </select>
             </Row>
+            <Row label={t('settings.crossfade')} hint={t('settings.crossfadeHint')}>
+              <select
+                aria-label={t('settings.crossfade')}
+                value={String(settings.crossfadeSec)}
+                onChange={(event) => void update({ crossfadeSec: Number(event.target.value) })}
+              >
+                <option value="0">{t('settings.crossfadeOff')}</option>
+                <option value="0.2">0.2s</option>
+                <option value="0.5">0.5s</option>
+                <option value="1">1s</option>
+                <option value="2">2s</option>
+              </select>
+            </Row>
             <Row label={t('settings.autoContinueNext')} hint={t('settings.autoContinueNextHint')}>
               <Toggle checked={settings.autoContinueNext} onChange={(value) => void update({ autoContinueNext: value })} ariaLabel={t('settings.autoContinueNext')} />
             </Row>

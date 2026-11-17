@@ -263,6 +263,8 @@ export interface Settings {
   autoArchivePlayed: boolean
   /** 队列为空时自动续播同节目下一集（REQ-03-007）。 */
   autoContinueNext: boolean
+  /** 播放暂停/切集时的音量淡入淡出时长（秒，0=关闭；REQ-04-004）。 */
+  crossfadeSec: number
   /** 全局默认刷新间隔（分钟），0 = 不自动刷新。 */
   refreshIntervalMin: number
   notifications: boolean
