@@ -31,7 +31,8 @@
     "test:migration": "node scripts/migration-check.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "a11y": "node scripts/a11y.mjs",
-    "manual:check": "node scripts/manual-check.mjs"
+    "manual:check": "node scripts/manual-check.mjs",
+    "asr:poc": "node scripts/asr-poc.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
@@ -47,6 +48,7 @@
     "electron-vite": "^2.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "sherpa-onnx-node": "2.0.1",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "vitest": "^2.1.8"

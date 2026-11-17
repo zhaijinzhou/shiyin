@@ -98,6 +98,7 @@ pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据�
 pnpm check:docs   # 文档一致性（编号/REL/计数）
 pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，11 视图）
 pnpm manual:check # 生成 G7 手工验收记录模板（环境/制品 SHA256/填写表）
+pnpm asr:poc     # 本地转写 POC（sherpa-onnx + SenseVoice，需本地模型；见 docs/18）
 pnpm test:migration # 打包版升级路径（schema v4 数据 → v0.2.0 迁移/备份/幂等）
 pnpm screenshot   # 用隔离数据目录启动并截取 19 张界面截图
 pnpm perf         # 实测冷启动耗时（3 次采样取中位数）

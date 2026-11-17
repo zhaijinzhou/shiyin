@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-038 本地转写技术选型：sherpa-onnx + SenseVoice（POC）
+
+- **背景**：REQ-06-001 本地语音转写属实验批；产品负责人要求参考 DSH `@deepseek-ai/dsh-experimental-voice-input-bundle` 的本地语音实现。
+- **参考项目结论**：该 bundle 使用 sherpa-onnx 原生模块（`sherpa-onnx.node` + onnxruntime DLL）+ SenseVoice ONNX 模型 + Silero VAD 检测，完全离线、无网络调用。
+- **决策（POC 阶段）**：本项目采用 `sherpa-onnx-node@2.0.1` + SenseVoice `model.int8.onnx` + `tokens.txt`；离线识别输出 text/tokens/timestamps；模型暂不随安装包内置，通过 `SHIYIN_ASR_MODEL_DIR` 指向本地模型目录做验证。
+- **验证**：`scripts/asr-poc.mjs` 实测 Windows SAPI 生成的 16kHz 单声道样本：英文 6.0s 音频 → 文本逐词正确；中文 11.5s → 除同音「拾/时」外准确；模型加载 1.0–1.1s、解码 0.2–0.37s、token 时间戳 15/44 个。详见 `docs/18`。
+- **后续**：集成需解决长音频分块（VAD/切片）、renderer 解码（Web Audio → 16k 单声道 PCM）、字幕缓存与导入、模型分发（内置 vs 首次下载 vs 用户自备）与 CPU/内存预算；未决前不进入正式版本。
+
 ### ADR-037 智能续播：纯函数选择 + 可选开关 + 明确停止语义
 
 - **背景**：REQ-03-007 要求「队列为空且开启自动续上同节目下一集时，播放结束自动续播并按发布时间顺序、不循环；无匹配时正常停止并提示」。此前实现无条件续播同节目较旧一集，会选到已听完/已归档单集，且无开关与提示。
@@ -513,6 +521,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.29 | 新增 ADR-038（本地转写：sherpa-onnx + SenseVoice POC）与 `scripts/asr-poc.mjs` |
 | 2026-11-18 | v1.28 | 新增 ADR-037（智能续播：纯函数选择 + 可选开关 + 明确停止语义）与 `shared/auto-continue` |
 | 2026-11-18 | v1.27 | 新增 ADR-036（存储明细：以磁盘实际文件为准 + 逐项删除）与 `main/download/storage` |
 | 2026-11-18 | v1.26 | 新增 ADR-035（客户端迁移：格式嗅探 + 逐项映射报告 + 复用 OPML 导入管线）与 `main/feed/migration` |
