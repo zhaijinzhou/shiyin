@@ -6,6 +6,7 @@ import { LibraryStore } from '../src/main/store/library-store'
 import { DownloadManifest } from '../src/main/download/manifest'
 import { TraceService } from '../src/main/traces'
 import type { TranscriptService } from '../src/main/transcript-service'
+import type { CoverCache } from '../src/main/cover-cache'
 
 const tempDirs: string[] = []
 
@@ -84,10 +85,15 @@ describe('TraceService（REQ-12-004）', () => {
         }
       }
     } as unknown as TranscriptService
+    const covers = {
+      scan: () => ({ count: 0, bytes: 0 }),
+      clear: () => ({ count: 0, bytes: 0 })
+    } as unknown as CoverCache
     const service = new TraceService({
       store,
       transcripts,
       manifest,
+      coverCache: covers,
       downloadDir,
       getCacheSize: async () => 1234,
       clearCache: async () => undefined

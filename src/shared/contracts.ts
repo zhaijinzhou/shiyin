@@ -336,7 +336,7 @@ export interface TranscriptResult {
 }
 
 /** 痕迹清理类别（REQ-12-004）。 */
-export type TraceCategory = 'history' | 'cache' | 'tempFiles' | 'transcripts' | 'orphanEpisodes'
+export type TraceCategory = 'history' | 'cache' | 'covers' | 'tempFiles' | 'transcripts' | 'orphanEpisodes'
 
 export interface TraceScanItem {
   id: TraceCategory
@@ -594,6 +594,10 @@ export interface ShiYinApi {
     /** 生成分享卡片图片（SVG，REQ-07-008）。 */
     exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
+  /** 封面缓存（REQ-05-011）：解析为本地缓存 URL，失败返回 null。 */
+  covers: {
+    resolve(input: { url: string }): Promise<string | null>
+  }
   /** 痕迹清理（REQ-12-004）：扫描可清理类别与占用，勾选后执行。 */
   traces: {
     scan(): Promise<TraceScan>
@@ -736,6 +740,7 @@ export const IPC = {
   notesRemove: 'shiyin:notes:remove',
   notesExportMarkdown: 'shiyin:notes:export-markdown',
   notesExportCard: 'shiyin:notes:export-card',
+  coversResolve: 'shiyin:covers:resolve',
   tracesScan: 'shiyin:traces:scan',
   tracesClear: 'shiyin:traces:clear',
   playlistExportM3u: 'shiyin:playlist:export-m3u',

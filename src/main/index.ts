@@ -10,6 +10,7 @@ import { retentionFromSettings, selectRetentionEvictions } from './download/rete
 import { evaluateDownloadSchedule } from './download/schedule'
 import { runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
 import { TraceService } from './traces'
+import { CoverCache } from './cover-cache'
 import { LocalImportService } from './local-import'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
@@ -54,6 +55,7 @@ let transcripts: TranscriptService
 let localImport: LocalImportService
 let manifest: DownloadManifest
 let traces: TraceService
+let coverCache: CoverCache
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -195,6 +197,7 @@ async function bootstrap(): Promise<void> {
   applyUiOverrides(store)
   transcripts = new TranscriptService(store, join(userData, 'data', 'transcripts'))
   localImport = new LocalImportService(store)
+  coverCache = new CoverCache(join(userData, 'data', 'covers'))
   manifest = new DownloadManifest(join(userData, 'data', 'download-manifest.json'))
   manifest.pruneMissing()
   traces = new TraceService({
@@ -202,6 +205,7 @@ async function bootstrap(): Promise<void> {
     transcripts,
     manifest,
     downloadDir: store.getSettings().downloadDir,
+    coverCache,
     getCacheSize: () => session.defaultSession.getCacheSize(),
     clearCache: () => session.defaultSession.clearCache()
   })
@@ -299,7 +303,8 @@ async function bootstrap(): Promise<void> {
     miniWindow: miniPlayer,
     transcripts,
     localImport,
-    traces: () => traces
+    traces: () => traces,
+    covers: coverCache
   })
 
   applyRetention()
@@ -355,6 +360,17 @@ function registerCustomProtocol(): void {
   protocol.handle(CUSTOM_SCHEME, async (request) => {
     try {
       const url = new URL(request.url)
+      // 封面缓存：shiyin-media://cover/<文件名>（REQ-05-011）
+      if (url.hostname === 'cover') {
+        const encoded = url.pathname.replace(/^\//, '')
+        const fileName = decodeURIComponent(encoded)
+        if (!fileName || fileName !== require('node:path').basename(fileName)) {
+          return new Response('forbidden', { status: 403 })
+        }
+        const coverPath = join(coverCache.dir, fileName)
+        if (!existsSync(coverPath)) return new Response('not found', { status: 404 })
+        return await net.fetch(pathToFileURL(coverPath).toString())
+      }
       const encodedPath = url.pathname.replace(/^\//, '')
       const filePath = decodeURIComponent(encodedPath)
       if (!filePath) return new Response('missing path', { status: 400 })

@@ -246,6 +246,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-030 离线封面缓存：独立缓存层 + 自定义协议读取
+
+- **背景**：REQ-05-011 要求离线元数据可用；元数据已在 `library.json`，但封面仅依赖 Chromium HTTP 缓存（不可控、断网可能缺失、无法统计/清理）。
+- **备选**：A. 依赖 Chromium 磁盘缓存（现状，不可控）；B. 主进程独立缓存目录 + 自定义协议（本方案）；C. 把封面 base64 写入 library.json（库膨胀）。
+- **决策**：B。`CoverCache` 下载远程封面到 `<userData>/data/covers/<sha1>.<ext>`（仅 image/jpeg|png|webp|gif、单张 ≤5MB、`.tmp`+rename 原子写），并返回 `shiyin-media://cover/<file>`；协议 handler 新增 `cover` 分支（仅允许缓存目录内的 basename，防目录穿越）。目录超过 200MB 时按 mtime 从旧到新淘汰；缓存作为「可重建」类别纳入痕迹清理。渲染层 `CoverImage` 首次解析走 IPC，失败回退远程 URL/首字母占位。
+- **后果**：封面在首次在线显示后离线可用；缓存不进入 `library.json`；清理痕迹可删除；Chromium 自身缓存仍存在（`cache` 类别单独清理）。
+- **验证**：`tests/cover-cache.test.ts`（真实 HTTP：下载/缓存命中不重发/非图片拒绝/容量淘汰/clear 统计）；运行验证见 `docs/09`（seed 启动后 6 张封面入缓存）。
+
 ### ADR-029 分类数量估算：50 条采样 + 6h 缓存 + 单点失败降级
 
 - **背景**：REQ-01-003 要求分类卡片标注节目数；但 iTunes Search API 的 `resultCount` 只表示「本次返回条数（受 limit 限制）」，没有真实总量；且 16 个分类逐一出请求会造成慢与限流。
@@ -455,6 +463,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.21 | 新增 ADR-030（离线封面缓存：独立缓存层 + 自定义协议读取）与 `main/cover-cache` |
 | 2026-11-18 | v1.20 | 新增 ADR-029（分类数量估算：50 条采样 + 6h 缓存 + 单点失败降级） |
 | 2026-11-18 | v1.19 | 新增 ADR-028（播放跟随高亮：二分查找当前句 + 用户滚动优先）与 `findActiveCueIndex` |
 | 2026-11-18 | v1.18 | 新增 ADR-027（自动更新：评估后推迟，维持手动更新）；发布 v0.2.0（安装包 + 便携版 + 发布说明 + REL-0.2.0） |

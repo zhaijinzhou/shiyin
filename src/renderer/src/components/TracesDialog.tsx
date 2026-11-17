@@ -6,7 +6,7 @@ import { useI18n } from '../hooks/useI18n'
 import { api, errorText } from '../lib/api'
 import { Icon } from './Icons'
 
-const ORDER: TraceCategory[] = ['history', 'cache', 'tempFiles', 'transcripts', 'orphanEpisodes']
+const ORDER: TraceCategory[] = ['history', 'cache', 'covers', 'tempFiles', 'transcripts', 'orphanEpisodes']
 
 /** 正式数据类别（需要显式勾选，删除不可恢复）。 */
 const FORMAL: TraceCategory[] = ['history', 'orphanEpisodes']
@@ -19,7 +19,7 @@ export function TracesDialog({ open, onClose }: { open: boolean; onClose: () => 
   const app = useApp()
   const { t } = useI18n()
   const [scan, setScan] = useState<TraceScanItem[] | null>(null)
-  const [selected, setSelected] = useState<Set<TraceCategory>>(new Set(['cache', 'tempFiles', 'transcripts']))
+  const [selected, setSelected] = useState<Set<TraceCategory>>(new Set(['cache', 'covers', 'tempFiles', 'transcripts']))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<TraceClearResult | null>(null)

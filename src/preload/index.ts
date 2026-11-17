@@ -84,6 +84,9 @@ const api: ShiYinApi = {
     exportMarkdown: (input) => invoke(IPC.notesExportMarkdown, input),
     exportCard: (input) => invoke(IPC.notesExportCard, input)
   },
+  covers: {
+    resolve: (input) => invoke(IPC.coversResolve, input)
+  },
   traces: {
     scan: () => invoke(IPC.tracesScan),
     clear: (input) => invoke(IPC.tracesClear, input)

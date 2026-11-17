@@ -4,6 +4,7 @@ import type { TraceCategory, TraceClearResult, TraceScan } from '@shared/contrac
 import type { LibraryStore } from './store/library-store'
 import { DownloadManifest } from './download/manifest'
 import type { TranscriptService } from './transcript-service'
+import type { CoverCache } from './cover-cache'
 
 /**
  * 痕迹清理服务（REQ-12-004）。
@@ -21,6 +22,7 @@ export interface TraceDeps {
   store: LibraryStore
   transcripts: TranscriptService
   manifest: DownloadManifest
+  coverCache: CoverCache
   downloadDir: string
   getCacheSize: () => Promise<number>
   clearCache: () => Promise<void>
@@ -111,12 +113,14 @@ export class TraceService {
     const tempCount = parts.length + orphanFiles.length
     const tempBytes = [...parts, ...orphanFiles].reduce((sum, file) => sum + file.bytes, 0)
     const transcripts = this.listTranscriptFiles()
+    const covers = this.deps.coverCache.scan()
     const orphanEpisodes = this.orphanEpisodes()
     const cacheBytes = await this.deps.getCacheSize().catch(() => 0)
     return {
       categories: [
         { id: 'history', count: this.deps.store.raw().history.length, bytes: 0 },
         { id: 'cache', count: cacheBytes > 0 ? 1 : 0, bytes: cacheBytes },
+        { id: 'covers', count: covers.count, bytes: covers.bytes },
         { id: 'tempFiles', count: tempCount, bytes: tempBytes },
         { id: 'transcripts', count: transcripts.length, bytes: transcripts.reduce((sum, file) => sum + file.bytes, 0) },
         {
@@ -148,6 +152,11 @@ export class TraceService {
       } catch (error) {
         failures.push({ id: 'cache', path: 'Chromium cache', error: error instanceof Error ? error.message : String(error) })
       }
+    }
+
+    if (selected.has('covers')) {
+      const removed = this.deps.coverCache.clear()
+      deleted.push({ id: 'covers', count: removed.count, bytes: removed.bytes })
     }
 
     if (selected.has('tempFiles')) {

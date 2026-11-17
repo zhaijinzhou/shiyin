@@ -28,6 +28,7 @@ import { AUDIO_EXTENSIONS, type LocalImportService } from './local-import'
 import type { TranscriptService } from './transcript-service'
 import type { DownloadManifest } from './download/manifest'
 import type { TraceService } from './traces'
+import type { CoverCache } from './cover-cache'
 import type { LibraryStore } from './store/library-store'
 import { sanitizeSettingsPatch, defaultSettings } from './store/defaults'
 
@@ -62,6 +63,8 @@ export interface IpcContext {
   getManifest: () => DownloadManifest
   /** 痕迹清理服务（REQ-12-004），延迟创建。 */
   traces: () => TraceService
+  /** 封面缓存（REQ-05-011）。 */
+  covers: CoverCache
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -388,10 +391,13 @@ export function registerIpcHandlers(context: IpcContext): void {
     return { canceled: false, path: target }
   })
 
+  /* ---------------- 封面缓存（REQ-05-011） ---------------- */
+  handle(IPC.coversResolve, async (input: { url: string }) => context.covers.resolve(String(input?.url ?? '')))
+
   /* ---------------- 痕迹清理（REQ-12-004） ---------------- */
   handle(IPC.tracesScan, async () => context.traces().scan())
   handle(IPC.tracesClear, async (input: { categories: string[] }) => {
-    const allowed: TraceCategory[] = ['history', 'cache', 'tempFiles', 'transcripts', 'orphanEpisodes']
+    const allowed: TraceCategory[] = ['history', 'cache', 'covers', 'tempFiles', 'transcripts', 'orphanEpisodes']
     const categories = Array.isArray(input?.categories)
       ? input.categories.filter((item): item is TraceCategory => (allowed as string[]).includes(String(item)))
       : []
