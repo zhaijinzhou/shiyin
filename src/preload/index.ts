@@ -88,6 +88,10 @@ const api: ShiYinApi = {
   covers: {
     resolve: (input) => invoke(IPC.coversResolve, input)
   },
+  noteSync: {
+    providers: () => invoke(IPC.noteSyncProviders),
+    export: (input) => invoke(IPC.noteSyncExport, input)
+  },
   traces: {
     scan: () => invoke(IPC.tracesScan),
     clear: (input) => invoke(IPC.tracesClear, input)

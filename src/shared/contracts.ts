@@ -408,6 +408,46 @@ export interface CatalogGenreCounts {
 }
 
 /* ------------------------------------------------------------------ */
+/* 第三方笔记同步（REQ-07-005 / Q-007：接口预留）                       */
+/* ------------------------------------------------------------------ */
+
+export type NoteSyncProviderId = 'readwise' | 'notion' | 'obsidian'
+
+export interface NoteSyncProviderInfo {
+  id: NoteSyncProviderId
+  name: string
+  kind: 'cloud' | 'local'
+  requiresCredentials: boolean
+  available: boolean
+  reason?: 'not-configured' | 'not-implemented' | 'needs-auth'
+}
+
+export interface NoteSyncPayload {
+  idempotencyKey: string
+  noteId: string
+  episodeId: string
+  episodeTitle: string
+  podcastId: string
+  podcastTitle: string
+  text: string
+  quoteText: string | null
+  positionSec: number
+  tags: string[]
+  createdAt: number
+  updatedAt: number
+  sourceRef: string
+}
+
+export interface NoteSyncExportResult {
+  ok: boolean
+  providerId: NoteSyncProviderId
+  noteCount: number
+  skipped: number
+  reason?: 'not-configured' | 'not-implemented' | 'needs-auth'
+  message?: string
+}
+
+/* ------------------------------------------------------------------ */
 /* 存储用量明细（REQ-05-007）                                          */
 /* ------------------------------------------------------------------ */
 
@@ -690,6 +730,11 @@ export interface ShiYinApi {
     /** 生成分享卡片图片（SVG，REQ-07-008）。 */
     exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
+  /** 第三方笔记同步（REQ-07-005，接口预留）：当前不联网、不存凭据。 */
+  noteSync: {
+    providers(): Promise<NoteSyncProviderInfo[]>
+    export(input: { providerId: NoteSyncProviderId }): Promise<NoteSyncExportResult>
+  }
   /** 封面缓存（REQ-05-011）：解析为本地缓存 URL，失败返回 null。 */
   covers: {
     resolve(input: { url: string }): Promise<string | null>
@@ -852,6 +897,8 @@ export const IPC = {
   notesExportMarkdown: 'shiyin:notes:export-markdown',
   notesExportCard: 'shiyin:notes:export-card',
   coversResolve: 'shiyin:covers:resolve',
+  noteSyncProviders: 'shiyin:note-sync:providers',
+  noteSyncExport: 'shiyin:note-sync:export',
   tracesScan: 'shiyin:traces:scan',
   tracesClear: 'shiyin:traces:clear',
   playlistExportM3u: 'shiyin:playlist:export-m3u',

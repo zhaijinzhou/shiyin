@@ -21,6 +21,7 @@ import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '@shared/note
 import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { parseMigrationFile } from './feed/migration'
+import type { NoteSyncService } from './notes/sync'
 import { buildShareCardSvg } from '@shared/share-card'
 import { isAllowedLocalFile } from './lib/paths'
 import type { DownloadManager } from './download/downloader'
@@ -68,6 +69,8 @@ export interface IpcContext {
   traces: () => TraceService
   /** 封面缓存（REQ-05-011）。 */
   covers: CoverCache
+  /** 第三方笔记同步（REQ-07-005，接口预留）。 */
+  noteSync: NoteSyncService
 }
 
 type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput> | TOutput
@@ -393,6 +396,17 @@ export function registerIpcHandlers(context: IpcContext): void {
     renameSync(`${target}.tmp`, target)
     return { canceled: false, path: target }
   })
+
+  /* ---------------- 第三方笔记同步（REQ-07-005，接口预留） ---------------- */
+  handle(IPC.noteSyncProviders, async () => context.noteSync.listProviders())
+  handle(IPC.noteSyncExport, async (input: { providerId: string }) =>
+    context.noteSync.exportNotes({
+      notes: store.raw().notes,
+      episodes: store.raw().episodes,
+      podcasts: store.raw().podcasts,
+      providerId: input?.providerId as never
+    })
+  )
 
   /* ---------------- 封面缓存（REQ-05-011） ---------------- */
   handle(IPC.coversResolve, async (input: { url: string }) => context.covers.resolve(String(input?.url ?? '')))

@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-040 第三方笔记同步：接口/数据边界先行，暂不联网不存凭据
+
+- **背景**：REQ-07-005 属实验批；产品负责人（2026-11-18）明确「先留好接口和结构，方便后续升级」。
+- **决策**：定义 `NoteSyncProviderInfo`（云端/本地、是否需凭据、可用性/原因）、`NoteSyncPayload`（幂等键 `shiyin-note-<id>`、来源深链 `shiyin://episode/<id>?t=<sec>`、引用文本/标签/时间戳，**不含音频**）与 `NoteSyncExportResult`；`shared/note-sync.ts` 提供 provider 清单、payload 纯函数与递归凭据脱敏（token/secret/password/apiKey/authorization/cookie）；`main/notes/sync.ts` 的 `NoteSyncService` 当前只返回不可用结果，**不发起任何网络请求、不读写凭据**；IPC `noteSync.providers/export` 为后续升级预留稳定入口。
+- **后果**：未来接入 Readwise/Notion 时补 provider 实现、系统凭据存储与 OAuth 流程即可；Obsidian 可走本地目录写入。当前 UI 不放置死按钮，避免误导。
+- **验证**：`tests/note-sync.test.ts`（6 用例：provider 边界、payload 映射/幂等键/来源深链、来源缺失跳过、凭据脱敏、export 不发网络请求、未知 provider 失败）。
+
 ### ADR-039 长音频转写分块：Silero VAD + 0.3s padding + 句子级 cue 合并
 
 - **背景**：REQ-06-001/06-002 需要把 30–120 分钟播客转成带时间戳的逐句字幕；整段送入 SenseVoice 会带来内存/延迟尖峰，且无句边界。
@@ -528,6 +535,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.31 | 新增 ADR-040（第三方笔记同步：接口/数据边界先行，暂不联网不存凭据）与 `shared/note-sync`、`main/notes/sync` |
 | 2026-11-18 | v1.30 | 新增 ADR-039（长音频转写分块：Silero VAD + padding + 句子 cue 合并）与 `shared/asr` |
 | 2026-11-18 | v1.29 | 新增 ADR-038（本地转写：sherpa-onnx + SenseVoice POC）与 `scripts/asr-poc.mjs` |
 | 2026-11-18 | v1.28 | 新增 ADR-037（智能续播：纯函数选择 + 可选开关 + 明确停止语义）与 `shared/auto-continue` |

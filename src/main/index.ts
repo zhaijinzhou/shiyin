@@ -11,6 +11,7 @@ import { evaluateDownloadSchedule } from './download/schedule'
 import { runA11yAudit, runPlaybackSelfTest, runCrashRecoverySelfTest } from './e2e'
 import { TraceService } from './traces'
 import { CoverCache } from './cover-cache'
+import { NoteSyncService } from './notes/sync'
 import { LocalImportService } from './local-import'
 import { FeedConditionalCache } from './feed/conditional-cache'
 import { FeedService } from './feed/service'
@@ -57,6 +58,7 @@ let localImport: LocalImportService
 let manifest: DownloadManifest
 let traces: TraceService
 let coverCache: CoverCache
+let noteSync: NoteSyncService
 let quitting = false
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -199,6 +201,7 @@ async function bootstrap(): Promise<void> {
   transcripts = new TranscriptService(store, join(userData, 'data', 'transcripts'))
   localImport = new LocalImportService(store)
   coverCache = new CoverCache(join(userData, 'data', 'covers'))
+  noteSync = new NoteSyncService()
   manifest = new DownloadManifest(join(userData, 'data', 'download-manifest.json'))
   manifest.pruneMissing()
   traces = new TraceService({
@@ -307,7 +310,8 @@ async function bootstrap(): Promise<void> {
     transcripts,
     localImport,
     traces: () => traces,
-    covers: coverCache
+    covers: coverCache,
+    noteSync
   })
 
   applyRetention()
