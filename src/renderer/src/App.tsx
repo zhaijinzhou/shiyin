@@ -14,6 +14,7 @@ import { LibraryView } from './views/LibraryView'
 import { PodcastView } from './views/PodcastView'
 import { StarredView } from './views/StarredView'
 import { NotesView } from './views/NotesView'
+import { StatsView } from './views/StatsView'
 import { PlaylistsView } from './views/PlaylistsView'
 import { PlaylistView } from './views/PlaylistView'
 import { QueueView } from './views/QueueView'
@@ -82,6 +83,8 @@ function ViewRouter(): JSX.Element {
       return <StarredView />
     case 'notes':
       return <NotesView />
+    case 'stats':
+      return <StatsView />
     case 'playlists':
       return <PlaylistsView />
     case 'playlist':

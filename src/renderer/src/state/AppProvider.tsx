@@ -20,6 +20,7 @@ export type View =
   | { name: 'playlist'; playlistId: string }
   | { name: 'queue' }
   | { name: 'history' }
+  | { name: 'stats' }
   | { name: 'downloads' }
   | { name: 'settings' }
 
@@ -106,6 +107,8 @@ function initialView(): View {
         return { name: 'queue' }
       case 'history':
         return { name: 'history' }
+      case 'stats':
+        return { name: 'stats' }
       case 'downloads':
         return { name: 'downloads' }
       case 'settings':

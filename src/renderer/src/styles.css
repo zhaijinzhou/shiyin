@@ -2013,6 +2013,119 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   margin-left: 6px;
 }
 
+/* 收听统计（REQ-14-001） ------------------------------------------------ */
+
+.stats-year-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.stats-year {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.stats-year-line {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.stats-section {
+  margin-bottom: 20px;
+}
+
+.hour-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 120px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+}
+
+.hour-bar-wrap {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.hour-bar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-soft) 100%);
+}
+
+.hour-label {
+  font-size: 0.6rem;
+  color: var(--text-faint);
+  height: 10px;
+}
+
+.month-chart,
+.top-shows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.month-row,
+.top-show-row {
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.top-show-row {
+  grid-template-columns: 200px 1fr auto auto;
+}
+
+.month-label,
+.top-show-title {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.month-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.month-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-soft) 100%);
+}
+
+.month-value {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-footnote {
+  margin-top: 4px;
+}
+
 /* 笔记（REQ-07-001 / 07-006 / 07-007） -------------------------------- */
 
 .note-modal {

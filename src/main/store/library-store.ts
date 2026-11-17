@@ -986,6 +986,23 @@ export class LibraryStore {
     this.markDirty()
   }
 
+  /** 导入历史条目（演示数据/测试用）：按 startedAt 倒序并截断。 */
+  seedHistoryEntries(entries: HistoryEntry[]): number {
+    let added = 0
+    for (const entry of entries) {
+      if (!entry?.id || !entry.episodeId || !entry.podcastId) continue
+      if (!Number.isFinite(entry.startedAt) || !Number.isFinite(entry.listenedSec)) continue
+      this.data.history.push(entry)
+      added += 1
+    }
+    if (added > 0) {
+      this.data.history.sort((a, b) => b.startedAt - a.startedAt)
+      if (this.data.history.length > MAX_HISTORY) this.data.history.length = MAX_HISTORY
+      this.markDirty()
+    }
+    return added
+  }
+
   removeHistoryEntry(entryId: string): void {
     this.data.history = this.data.history.filter((entry) => entry.id !== entryId)
     this.markDirty()

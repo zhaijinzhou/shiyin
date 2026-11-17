@@ -1,4 +1,4 @@
-import type { Episode, Podcast } from '@shared/contracts'
+import type { Episode, HistoryEntry, Podcast } from '@shared/contracts'
 import { defaultPlaylistRules } from '@shared/contracts'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -305,6 +305,40 @@ export function seedDemoLibrary(store: LibraryStore): void {
     store.getEpisodesOf('pod_seed_business')[0]?.id
   ].filter((id): id is string => Boolean(id))
   store.addEpisodesToPlaylist(manual.id, manualIds)
+
+  // 演示收听历史（REQ-14-001 统计页）：跨最近 6 个月、不同时段与节目
+  const historySeeds: Array<[string, number, number, number]> = [
+    ['pod_seed_tech', 1, 8, 1800],
+    ['pod_seed_tech', 2, 21, 2400],
+    ['pod_seed_story', 3, 22, 1500],
+    ['pod_seed_design', 5, 12, 1200],
+    ['pod_seed_business', 8, 19, 2100],
+    ['pod_seed_tech', 12, 7, 900],
+    ['pod_seed_story', 20, 20, 2700],
+    ['pod_seed_design', 33, 13, 600],
+    ['pod_seed_sleep', 45, 23, 3000],
+    ['pod_seed_tech', 60, 9, 1500],
+    ['pod_seed_business', 90, 18, 1800],
+    ['pod_seed_story', 120, 21, 1200],
+    ['pod_seed_design', 150, 11, 900],
+    ['pod_seed_tech', 175, 8, 2100]
+  ]
+  const nowMs = Date.now()
+  const historyEntries: HistoryEntry[] = []
+  historySeeds.forEach(([podcastId, daysAgo, hour, listenedSec], index) => {
+    const episode = store.getEpisodesOf(podcastId)[index % 3]
+    if (!episode) return
+    const date = new Date(nowMs - daysAgo * 24 * 60 * 60 * 1000)
+    date.setHours(hour, 0, 0, 0)
+    historyEntries.push({
+      id: `his_demo_${index}`,
+      episodeId: episode.id,
+      podcastId,
+      startedAt: date.getTime(),
+      listenedSec
+    })
+  })
+  store.seedHistoryEntries(historyEntries)
 
   // 演示时间戳笔记（REQ-07-001）
   const noteEpisode = store.getEpisodesOf('pod_seed_tech')[0]

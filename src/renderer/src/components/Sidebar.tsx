@@ -18,6 +18,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'queue', view: { name: 'queue' }, icon: 'queue', labelKey: 'nav.queue' },
   { key: 'downloads', view: { name: 'downloads' }, icon: 'downloads', labelKey: 'nav.downloads' },
   { key: 'history', view: { name: 'history' }, icon: 'history', labelKey: 'nav.history' },
+  { key: 'stats', view: { name: 'stats' }, icon: 'chart', labelKey: 'nav.stats' },
   { key: 'settings', view: { name: 'settings' }, icon: 'settings', labelKey: 'nav.settings' }
 ]
 

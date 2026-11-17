@@ -46,6 +46,7 @@ const views = [
   { view: 'settings', file: '21-settings-downloads.png', settingsSection: 'downloads' },
   { view: 'library', file: '22-library-capability.png', capability: 'chapters' },
   { view: 'notes', file: '23-notes.png' },
+  { view: 'stats', file: '24-stats.png' },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true }
 ]
 
