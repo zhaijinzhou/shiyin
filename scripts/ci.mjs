@@ -18,6 +18,7 @@ const steps = [
   { name: '可访问性审计（axe-core WCAG A/AA）', command: pnpm, args: ['run', 'a11y'] },
   { name: 'E2E 播放冒烟（远程直连）', command: pnpm, args: ['test:e2e'] },
   { name: 'E2E 播放冒烟（本地 Web Audio）', command: pnpm, args: ['test:e2e:local'] },
+  { name: 'E2E 离线场景（外部网络拦截）', command: pnpm, args: ['test:e2e:offline'] },
   { name: 'E2E 崩溃恢复', command: pnpm, args: ['test:crash'] }
 ]
 

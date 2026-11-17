@@ -409,6 +409,19 @@ function configureSession(): void {
     const allowed = permission === 'clipboard-read'
     callback(allowed)
   })
+  // E2E 离线场景（G7 M-08）：拦截所有外部 http(s)，仅放行 localhost 测试服务器。
+  // 生产环境不设置该变量，因此不会改变真实网络行为。
+  if (process.env.SHIYIN_E2E_OFFLINE === '1') {
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+      const url = details.url
+      const localAllowed = /^https?:\/\/(127\.0\.0\.1|localhost)([:/])/i.test(url)
+      if (/^https?:/i.test(url) && !localAllowed) {
+        callback({ cancel: true })
+        return
+      }
+      callback({})
+    })
+  }
 }
 
 /* ------------------------------------------------------------------ */

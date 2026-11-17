@@ -71,6 +71,14 @@ async function readBodyWithLimit(response: Response, maxBytes: number): Promise<
   return merged
 }
 
+
+/** E2E 离线场景（G7 M-08）：仅当显式启用 SHIYIN_E2E_OFFLINE=1 时拦截外部网络；生产无影响。 */
+function assertOnlineForE2E(target: URL): void {
+  if (process.env.SHIYIN_E2E_OFFLINE !== '1') return
+  if (/^(127\.0\.0\.1|localhost)$/i.test(target.hostname)) return
+  throw new AppError('network', 'offline (E2E)')
+}
+
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504])
 
 async function sleep(ms: number): Promise<void> {
@@ -79,6 +87,7 @@ async function sleep(ms: number): Promise<void> {
 
 export async function fetchBytes(url: string, options: FetchTextOptions = {}): Promise<Uint8Array> {
   const target = assertHttpUrl(url)
+  assertOnlineForE2E(target)
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES
   const retries = options.retries ?? 1

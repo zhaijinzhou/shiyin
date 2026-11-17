@@ -87,6 +87,7 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   }
   const expectLocal = process.env.SHIYIN_E2E_LOCAL === '1' || process.env.SHIYIN_E2E_ASR === '1'
   const expectAsr = process.env.SHIYIN_E2E_ASR === '1'
+  const expectOffline = process.env.SHIYIN_E2E_OFFLINE === '1'
   if (expectLocal) {
     if (sourceInfo.sourceKind !== 'local') return fail(`本地模式应走本地音频（实际 ${sourceInfo.sourceKind}）`)
     if (!sourceInfo.audioGraph) return fail('本地音频未接入 Web Audio 图')
@@ -125,7 +126,7 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     log('voice enhance switch ok')
 
     // 跳过静音（REQ-04-001）：本地 WAV 在 1-6s 为静音，开启后应快进
-    if (!expectAsr) {
+    if (!expectAsr && !expectOffline) {
     await window.webContents.executeJavaScript(
       "window.__shiyinTest.seek(0); window.__shiyinTest.setSettings({ skipSilence: true, skipSilenceMinSec: 1 })",
       true
@@ -146,6 +147,29 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
     }
     if (afterNoSkip.position > 3.5) return fail(`关闭跳过静音后仍被快进（position=${afterNoSkip.position.toFixed(2)}）`)
     log(`no-skip restored position=${afterNoSkip.position.toFixed(2)}s`)
+    }
+
+    // 离线场景（G7 M-08）：外部网络被拦截，应用壳/库/发现页/目录搜索应优雅降级
+    if (expectOffline) {
+      const probe = (await window.webContents.executeJavaScript(
+        "window.__shiyinTest.catalogSearchProbe('科技')",
+        true
+      )) as { ok: boolean; message?: string }
+      if (probe.ok) return fail('离线模式仍在联网（目录搜索成功）')
+      if (!probe.message) return fail('离线模式目录搜索未返回错误信息')
+      await window.webContents.executeJavaScript("window.__shiyinTest.navigate('discover')", true)
+      await sleep(800)
+      const discoverText = (await window.webContents.executeJavaScript('document.body.innerText', true)) as string
+      if (!discoverText.includes('发现')) return fail('离线模式发现页未渲染')
+      await window.webContents.executeJavaScript("window.__shiyinTest.navigate('library')", true)
+      await sleep(500)
+      const libraryText = (await window.webContents.executeJavaScript('document.body.innerText', true)) as string
+      if (!libraryText.includes('订阅库')) return fail('离线模式订阅库未渲染')
+      await window.webContents.executeJavaScript("window.__shiyinTest.navigate('notes')", true)
+      await sleep(500)
+      const notesText = (await window.webContents.executeJavaScript('document.body.innerText', true)) as string
+      if (!notesText.includes('笔记')) return fail('离线模式笔记页未渲染')
+      log(`offline ok（目录搜索优雅失败；发现/订阅库/笔记可渲染）${String(probe.message).slice(0, 40)}`)
     }
 
     // 本地转写端到端（实验批，需本机模型）
