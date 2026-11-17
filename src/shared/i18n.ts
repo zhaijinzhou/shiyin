@@ -626,6 +626,11 @@ const zhCN: Dict = {
   'transcript.exportingClip': '导出中…',
   'transcript.clipExported': '音频片段已保存：{path}',
   'transcript.clipLocalOnly': '仅本地/已下载音频可导出片段',
+  'discover.peopleTitle': '单集提到「{term}」',
+  'discover.peopleHint': '按嘉宾/人名匹配目录单集，聚合到节目；点订阅可直接关注',
+  'discover.peopleMatched': '{n} 个单集匹配',
+  'discover.peopleSubscribing': '订阅中…',
+  'discover.peopleEmpty': '没有找到提到的单集/节目',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1249,6 +1254,11 @@ const enUS: Dict = {
   'transcript.exportingClip': 'Exporting…',
   'transcript.clipExported': 'Clip saved: {path}',
   'transcript.clipLocalOnly': 'Clip export requires downloaded/local audio',
+  'discover.peopleTitle': 'Episodes mentioning “{term}”',
+  'discover.peopleHint': 'Matched by guest/name in episode index, grouped by podcast; subscribe directly',
+  'discover.peopleMatched': '{n} matching episodes',
+  'discover.peopleSubscribing': 'Subscribing…',
+  'discover.peopleEmpty': 'No mentioning episodes/podcasts found',
   'starred.orphan': 'Show unsubscribed'
 }
 

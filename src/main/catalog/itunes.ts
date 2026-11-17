@@ -1,12 +1,15 @@
 import type {
   CatalogBrowseQuery,
   CatalogGenreCounts,
+  CatalogPeopleQuery,
   CatalogPodcast,
   CatalogSearchQuery,
   CatalogSearchResult
 } from '@shared/contracts'
+import type { CatalogPeopleResult } from '@shared/catalog-people'
 import { PODCAST_GENRES, findGenre } from '@shared/genres'
 import { mergeCatalogResults } from '@shared/catalog-merge'
+import { buildCatalogPeople } from '@shared/catalog-people'
 import { AppError } from '../lib/errors'
 import { fetchJson } from '../lib/http'
 
@@ -51,6 +54,8 @@ interface ItunesPodcastResult {
   collectionExplicitness?: string
   trackExplicitness?: string
   country?: string
+  description?: string
+  shortDescription?: string
 }
 
 interface ItunesResponse {
@@ -110,6 +115,40 @@ export class ItunesCatalog {
       sources: merged.sources,
       failedSources
     }
+  }
+
+  /**
+   * 按嘉宾/人名搜索（REQ-01-006）：目录单集索引（entity=podcastEpisode）匹配后聚合到节目。
+   * 国别为 auto 时并行查中/美目录，单目录失败不阻塞。
+   */
+  async searchPeople(query: CatalogPeopleQuery): Promise<CatalogPeopleResult> {
+    const term = (query.term ?? '').trim()
+    if (!term) return { term: '', hits: [], total: 0 }
+    const countries: Array<'cn' | 'us'> = query.country === 'cn' || query.country === 'us' ? [query.country] : ['cn', 'us']
+    const settled = await Promise.allSettled(countries.map((country) => this.fetchEpisodeResults(term, country)))
+    const results: ItunesPodcastResult[] = []
+    let failed = 0
+    for (const outcome of settled) {
+      if (outcome.status === 'fulfilled') results.push(...outcome.value)
+      else failed += 1
+    }
+    if (failed === countries.length) throw new AppError('network', '所有目录均不可用')
+    const mapped = results.map((item) => ({
+      collectionId: item.collectionId,
+      collectionName: item.collectionName,
+      trackName: item.trackName,
+      artistName: item.artistName,
+      releaseDate: item.releaseDate,
+      description: item.description ?? item.shortDescription,
+      artworkUrl100: item.artworkUrl100 ?? item.artworkUrl60
+    }))
+    return buildCatalogPeople({ term, results: mapped, limit: query.limit ?? 12 })
+  }
+
+  private async fetchEpisodeResults(term: string, country: 'cn' | 'us'): Promise<ItunesPodcastResult[]> {
+    const url = `${SEARCH_ENDPOINT}?term=${encodeURIComponent(term)}&entity=podcastEpisode&media=podcast&limit=50&country=${country}`
+    const response = await fetchJson<ItunesResponse>(url)
+    return Array.isArray(response.results) ? response.results : []
   }
 
   /** 分类浏览（REQ-01-003）：用分类关键词在目录里检索并去重合并。 */

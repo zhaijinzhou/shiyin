@@ -424,6 +424,14 @@ export interface CatalogGenreCounts {
   sampleLimit: number
 }
 
+export type { CatalogPersonHit, CatalogPeopleResult } from './catalog-people'
+
+export interface CatalogPeopleQuery {
+  term: string
+  country?: 'cn' | 'us' | 'auto'
+  limit?: number
+}
+
 /* ------------------------------------------------------------------ */
 /* 音频片段导出（REQ-07-003）                                          */
 /* ------------------------------------------------------------------ */
@@ -748,6 +756,8 @@ export interface ShiYinApi {
     lookup(itunesId: string): Promise<CatalogPodcast | null>
     /** 分类节目数量（目录侧估算，缓存 6h；REQ-01-003）。 */
     genreCounts(input: { country: 'cn' | 'us' | 'auto' }): Promise<CatalogGenreCounts>
+    /** 按嘉宾/人名搜索：目录单集索引匹配后聚合到节目（REQ-01-006）。 */
+    searchPeople(query: CatalogPeopleQuery): Promise<import('./catalog-people').CatalogPeopleResult>
   }
   feed: {
     preview(feedUrl: string): Promise<FeedPreview>
@@ -1016,6 +1026,7 @@ export const IPC = {
   asrStatus: 'shiyin:asr:status',
   searchQuery: 'shiyin:search:query',
   clipSave: 'shiyin:clip:save',
+  catalogSearchPeople: 'shiyin:catalog:search-people',
   asrStart: 'shiyin:asr:start',
   asrPush: 'shiyin:asr:push',
   asrFinish: 'shiyin:asr:finish',

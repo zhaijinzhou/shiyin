@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-051 按嘉宾/人名搜节目：目录单集索引聚合，不依赖嘉宾字段
+
+- **背景**：REQ-01-006 要求按嘉宾/人名搜索节目；Apple Podcasts 目录结果没有「嘉宾」字段，仅有作者（artistName）。
+- **决策**：改用 iTunes **单集索引**（`entity=podcastEpisode`）按人名/关键词检索，`shared/catalog-people.ts` 纯函数做防御式处理：关键词 token 必须命中单集标题/简介/作者（AND，防止目录松匹配）→ 按 `collectionId` 聚合（匹配单集数、最新日期、简介 snippet）；发现页在普通搜索并行请求「单集提及」，以卡片展示，订阅时对 `collectionId` 走 `catalog.lookup` 取 feedUrl；中/美目录并行，单目录失败降级。
+- **限制/后果**：需要联网；单集索引覆盖与排序由 Apple 决定，可能漏掉未索引的单集；不改变普通节目搜索。
+- **验证**：`tests/catalog-people.test.ts`（6 用例：聚合、命中过滤、大小写/AND/CJK、排序与最新单集、缺字段丢弃、limit）；a11y 12 视图 0 违规。**真实目录请求因本环境无网络未实测**（失败时 UI 静默隐藏，不阻塞普通搜索）。
+
 ### ADR-050 音频片段导出：渲染层切片 + WAV 编码，仅本地音频
 
 - **背景**：REQ-07-003 需要从逐字稿选中句子导出对应音频片段；项目不引入 ffmpeg/音频编码原生依赖。
@@ -619,6 +626,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.42 | 新增 ADR-051（按嘉宾/人名搜节目：目录单集索引聚合）与 `shared/catalog-people` |
 | 2026-11-18 | v1.41 | 新增 ADR-050（音频片段导出：渲染层切片 + WAV 编码，仅本地音频）与 `shared/wav` |
 | 2026-11-18 | v1.40 | 新增 ADR-049（下载限速：全局令牌桶，所有并发任务共享）与 `main/download/speed-limit` |
 | 2026-11-18 | v1.39 | 新增 ADR-048（全文搜索：内存扫描 + 字幕缓存上限）与 `shared/search`、`main/search-service` |

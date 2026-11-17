@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CatalogPodcast, CatalogSearchResult, FeedPreview } from '@shared/contracts'
+import type { CatalogPodcast, CatalogPeopleResult, CatalogPersonHit, CatalogSearchResult, FeedPreview } from '@shared/contracts'
 import { PODCAST_GENRES } from '@shared/genres'
 import {
   EMPTY_CATALOG_FILTERS,
@@ -40,6 +40,7 @@ export function DiscoverView(): JSX.Element {
   const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches())
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
+  const [people, setPeople] = useState<CatalogPeopleResult | null>(null)
   const requestIdRef = useRef(0)
 
   const subscribedFeeds = new Set((app.snapshot?.podcasts ?? []).map((podcast) => podcast.feedUrl))
@@ -146,6 +147,16 @@ export function DiscoverView(): JSX.Element {
       setMode('search')
       setActiveGenreId(null)
       setPreview(null)
+      setPeople(null)
+      // 按嘉宾/人名搜索（REQ-01-006）：与普通目录搜索并行，失败静默降级
+      void api.catalog
+        .searchPeople({ term: query, country: app.settings.searchCountry, limit: 12 })
+        .then((response) => {
+          if (requestIdRef.current === requestId) setPeople(response)
+        })
+        .catch(() => {
+          if (requestIdRef.current === requestId) setPeople(null)
+        })
       try {
         const country = app.settings.searchCountry
         const response = await api.catalog.search({ term: query, country, limit: 30 })
@@ -251,6 +262,27 @@ export function DiscoverView(): JSX.Element {
       )
       setBusyId(null)
       if (result) setPreview(null)
+    },
+    [app, t]
+  )
+
+  /** 从「单集提及」结果订阅节目：先 lookup 节目详情拿 feedUrl。 */
+  const subscribeFromPeople = useCallback(
+    async (hit: CatalogPersonHit) => {
+      const key = `people-${hit.podcastItunesId}`
+      setBusyId(key)
+      try {
+        const podcast = await api.catalog.lookup(hit.podcastItunesId)
+        if (!podcast?.feedUrl) throw new Error(t('discover.peopleEmpty'))
+        await app.runTask(
+          () => api.feed.subscribe({ feedUrl: podcast.feedUrl, itunesId: podcast.itunesId || undefined }),
+          { successToast: t('toast.subscribed', { title: podcast.title }) }
+        )
+      } catch (error) {
+        app.toast('error', errorText(error))
+      } finally {
+        setBusyId(null)
+      }
     },
     [app, t]
   )
@@ -517,6 +549,45 @@ export function DiscoverView(): JSX.Element {
               ))}
             </div>
           )}
+        </section>
+      ) : null}
+
+      {mode === 'search' && people && people.hits.length > 0 ? (
+        <section>
+          <div className="section-head">
+            <h2 className="section-title">{t('discover.peopleTitle', { term })}</h2>
+            <span className="muted small">{t('discover.peopleHint')}</span>
+          </div>
+          <div className="people-grid">
+            {people.hits.map((hit) => {
+              const key = `people-${hit.podcastItunesId}`
+              return (
+                <article key={hit.podcastItunesId} className="people-card">
+                  {hit.artworkUrl ? (
+                    <img className="people-cover" src={hit.artworkUrl} alt="" loading="lazy" />
+                  ) : (
+                    <span className="people-cover people-cover-placeholder" aria-hidden>🎙</span>
+                  )}
+                  <div className="people-body">
+                    <strong>{hit.podcastTitle}</strong>
+                    <span className="muted small">{hit.artistName}</span>
+                    <span className="people-episode">{hit.episodeTitle}</span>
+                    <span className="muted small people-snippet">{hit.snippet}</span>
+                    <div className="button-row">
+                      <span className="muted small">{t('discover.peopleMatched', { n: hit.matchedEpisodes })}</span>
+                      <button
+                        className="primary-button small"
+                        disabled={busyId === key}
+                        onClick={() => void subscribeFromPeople(hit)}
+                      >
+                        {busyId === key ? t('discover.peopleSubscribing') : t('common.subscribe')}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
         </section>
       ) : null}
 

@@ -404,6 +404,15 @@ export function registerIpcHandlers(context: IpcContext): void {
     return { canceled: false, path: target }
   })
 
+  /* ---------------- 按嘉宾/人名搜索（REQ-01-006） ---------------- */
+  handle(IPC.catalogSearchPeople, async (input: { term: string; country?: 'cn' | 'us' | 'auto'; limit?: number }) =>
+    context.catalog.searchPeople({
+      term: input?.term ?? '',
+      country: input?.country ?? 'auto',
+      limit: input?.limit
+    })
+  )
+
   /* ---------------- 音频片段导出（REQ-07-003） ---------------- */
   handle(IPC.clipSave, async (input: { data: Uint8Array; suggestedName?: string }) => {
     const data = input?.data
