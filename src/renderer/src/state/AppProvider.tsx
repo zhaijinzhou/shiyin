@@ -15,6 +15,8 @@ export type View =
   | { name: 'library' }
   | { name: 'podcast'; podcastId: string }
   | { name: 'starred' }
+  | { name: 'playlists' }
+  | { name: 'playlist'; playlistId: string }
   | { name: 'queue' }
   | { name: 'history' }
   | { name: 'downloads' }
@@ -82,6 +84,14 @@ function initialView(): View {
         return { name: 'discover' }
       case 'starred':
         return { name: 'starred' }
+      case 'playlists':
+        return { name: 'playlists' }
+      case 'playlist': {
+        const playlistId = params.get('playlistId')
+        return playlistId === 'first' || playlistId === null
+          ? { name: 'playlist', playlistId: 'first' }
+          : { name: 'playlist', playlistId }
+      }
       case 'queue':
         return { name: 'queue' }
       case 'history':

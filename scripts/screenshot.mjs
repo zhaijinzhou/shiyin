@@ -36,7 +36,9 @@ const views = [
   { view: 'starred', file: '07-starred.png' },
   { view: 'podcast', file: '08-podcast.png', podcastId: 'pod_seed_tech' },
   { view: 'library', file: '09-mini.png', mini: true },
-  { view: 'library', file: '10-library-manual.png', librarySort: 'manual' }
+  { view: 'library', file: '10-library-manual.png', librarySort: 'manual' },
+  { view: 'playlists', file: '11-playlists.png' },
+  { view: 'playlist', file: '12-playlist-detail.png', playlistId: 'first' }
 ]
 
 const baseEnv = { ...process.env }
@@ -60,7 +62,8 @@ const runOnce = (view, output, extra = {}) =>
         SHIYIN_LOCALE: extra.locale ?? 'zh-CN',
         ...(extra.podcastId ? { SHIYIN_SCREENSHOT_PODCAST: extra.podcastId } : {}),
         ...(extra.mini ? { SHIYIN_SCREENSHOT_MINI: '1' } : {}),
-        ...(extra.librarySort ? { SHIYIN_LIBRARY_SORT: extra.librarySort } : {})
+        ...(extra.librarySort ? { SHIYIN_LIBRARY_SORT: extra.librarySort } : {}),
+        ...(extra.playlistId ? { SHIYIN_SCREENSHOT_PLAYLIST: extra.playlistId } : {})
       },
       stdio: 'inherit',
       windowsHide: false
@@ -78,7 +81,8 @@ for (const item of views) {
     locale: item.locale,
     podcastId: item.podcastId,
     mini: item.mini,
-    librarySort: item.librarySort
+    librarySort: item.librarySort,
+    playlistId: item.playlistId
   })
 }
 process.stdout.write('[screenshot] 完成\n')

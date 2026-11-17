@@ -76,3 +76,8 @@ export function historyIdFor(episodeId: string, startedAt: number): string {
 export function newFolderId(): string {
   return `fld_${randomUUID().replace(/-/g, '').slice(0, 16)}`
 }
+
+/** 智能播放列表 ID。 */
+export function newPlaylistId(): string {
+  return `pl_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+}

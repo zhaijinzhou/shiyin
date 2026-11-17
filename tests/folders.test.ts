@@ -180,7 +180,7 @@ describe('标签（REQ-02-003）', () => {
   })
 })
 
-describe('schema v1 → v2 迁移（ADR-011）', () => {
+describe('schema v1 → v3 迁移（ADR-011 / ADR-012）', () => {
   it('旧库缺少 folders/folderId 时按「全部未分组」迁移并备份', () => {
     const dir = mkdtempSync(join(tmpdir(), 'shiyin-migrate-'))
     tempDirs.push(dir)
@@ -225,7 +225,7 @@ describe('schema v1 → v2 迁移（ADR-011）', () => {
     store.load()
     const snapshot = store.snapshot()
     expect(snapshot.schemaVersion).toBe(SCHEMA_VERSION)
-    expect(snapshot.schemaVersion).toBe(2)
+    expect(snapshot.schemaVersion).toBe(3)
     expect(snapshot.folders).toEqual([])
     expect(snapshot.podcasts[0].folderId).toBeNull()
     expect(snapshot.podcasts[0].tags).toEqual(['旧标签'])
@@ -233,7 +233,7 @@ describe('schema v1 → v2 迁移（ADR-011）', () => {
     const backups = readdirSync(join(dir, 'backups')).filter((name) => name.startsWith('library-'))
     expect(backups.length).toBeGreaterThan(0)
     const written = JSON.parse(readFileSync(libraryFile, 'utf8')) as { schemaVersion: number }
-    expect(written.schemaVersion).toBe(2)
+    expect(written.schemaVersion).toBe(3)
   })
 
   it('v2 数据中的悬空 folderId 会被修正为未分组', () => {

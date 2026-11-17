@@ -66,6 +66,11 @@ const api: ShiYinApi = {
   tags: {
     set: (input) => invoke(IPC.tagsSet, input)
   },
+  playlists: {
+    create: (input) => invoke(IPC.playlistCreate, input),
+    update: (input) => invoke(IPC.playlistUpdate, input),
+    remove: (input) => invoke(IPC.playlistRemove, input)
+  },
   progress: {
     save: (input) => invoke(IPC.progressSave, input),
     clear: (input) => invoke(IPC.progressClear, input)

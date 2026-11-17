@@ -13,6 +13,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'library', view: { name: 'library' }, icon: 'library', labelKey: 'nav.library' },
   { key: 'discover', view: { name: 'discover' }, icon: 'discover', labelKey: 'nav.discover' },
   { key: 'starred', view: { name: 'starred' }, icon: 'star-filled', labelKey: 'nav.starred' },
+  { key: 'playlists', view: { name: 'playlists' }, icon: 'playlist', labelKey: 'nav.playlists' },
   { key: 'queue', view: { name: 'queue' }, icon: 'queue', labelKey: 'nav.queue' },
   { key: 'downloads', view: { name: 'downloads' }, icon: 'downloads', labelKey: 'nav.downloads' },
   { key: 'history', view: { name: 'history' }, icon: 'history', labelKey: 'nav.history' },

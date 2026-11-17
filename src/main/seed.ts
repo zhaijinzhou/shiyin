@@ -1,4 +1,5 @@
 import type { Episode, Podcast } from '@shared/contracts'
+import { defaultPlaylistRules } from '@shared/contracts'
 import type { LibraryStore } from './store/library-store'
 
 /**
@@ -241,6 +242,29 @@ export function seedDemoLibrary(store: LibraryStore): void {
   store.assignPodcastFolder('pod_seed_design', techFolder.id)
   for (const id of ['pod_seed_culture', 'pod_seed_story']) store.assignPodcastFolder(id, cultureFolder.id)
   store.assignPodcastFolder('pod_seed_sleep', lifeFolder.id)
+
+  // 演示智能播放列表（REQ-02-010）
+  store.createPlaylist({
+    name: '通勤精选',
+    rules: {
+      ...defaultPlaylistRules(),
+      unplayedOnly: true,
+      maxDurationSec: 30 * 60,
+      limit: 20,
+      sortBy: 'published',
+      sortDesc: true
+    }
+  })
+  store.createPlaylist({
+    name: 'AI 与科技',
+    rules: {
+      ...defaultPlaylistRules(),
+      tags: ['科技'],
+      publishedWithinDays: 30,
+      sortBy: 'published',
+      sortDesc: true
+    }
+  })
 
   store.flushNow()
 }

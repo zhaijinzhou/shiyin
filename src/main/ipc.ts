@@ -1,7 +1,18 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type PlayerCommand, type Podcast, type Settings } from '@shared/contracts'
+import {
+  APP_NAME,
+  IPC,
+  defaultPlaylistRules,
+  type AppEvent,
+  type LibrarySnapshot,
+  type PlayerBroadcast,
+  type PlayerCommand,
+  type PlaylistRules,
+  type Podcast,
+  type Settings
+} from '@shared/contracts'
 import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
 import { isAllowedLocalFile } from './lib/paths'
@@ -175,6 +186,31 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
   handle(IPC.tagsSet, async (input: { podcastId: string; tags: string[] }) => {
     store.setPodcastTags(String(input?.podcastId ?? ''), Array.isArray(input?.tags) ? input.tags.map(String) : [])
+    store.flushNow()
+    afterWrite()
+  })
+
+  /* ---------------- 智能播放列表（REQ-02-010） ---------------- */
+  handle(IPC.playlistCreate, async (input: { name: string; rules: PlaylistRules }) => {
+    try {
+      const playlist = store.createPlaylist({
+        name: String(input?.name ?? ''),
+        rules: input?.rules ?? defaultPlaylistRules()
+      })
+      store.flushNow()
+      afterWrite()
+      return playlist
+    } catch (error) {
+      throw new AppError('validation', error instanceof Error ? error.message : String(error))
+    }
+  })
+  handle(IPC.playlistUpdate, async (input: { playlistId: string; name?: string; rules?: PlaylistRules }) => {
+    store.updatePlaylist(String(input?.playlistId ?? ''), { name: input?.name, rules: input?.rules })
+    store.flushNow()
+    afterWrite()
+  })
+  handle(IPC.playlistRemove, async (input: { playlistId: string }) => {
+    store.removePlaylist(String(input?.playlistId ?? ''))
     store.flushNow()
     afterWrite()
   })

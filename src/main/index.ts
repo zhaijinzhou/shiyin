@@ -321,9 +321,11 @@ function createWindow(): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   const initialView = process.env.SHIYIN_SCREENSHOT_VIEW || process.env.SHIYIN_INITIAL_VIEW
   const initialPodcastId = process.env.SHIYIN_SCREENSHOT_PODCAST
+  const initialPlaylistId = process.env.SHIYIN_SCREENSHOT_PLAYLIST
   const query: Record<string, string> = {}
   if (initialView) query.view = initialView
   if (initialPodcastId) query.podcastId = initialPodcastId
+  if (initialPlaylistId) query.playlistId = initialPlaylistId
   if (!app.isPackaged && devUrl) {
     const search = new URLSearchParams(query).toString()
     void mainWindow.loadURL(search ? `${devUrl}?${search}` : devUrl)

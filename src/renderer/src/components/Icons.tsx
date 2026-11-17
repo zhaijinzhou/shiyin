@@ -34,6 +34,7 @@ export type IconName =
   | 'restore'
   | 'moon'
   | 'mini'
+  | 'playlist'
   | 'wave'
 
 const PATHS: Record<IconName, JSX.Element> = {
@@ -199,6 +200,13 @@ const PATHS: Record<IconName, JSX.Element> = {
       <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
       <path d="M8 10.5v3l3-1.5-3-1.5Z" fill="currentColor" stroke="none" />
       <path d="M13.5 11h4M13.5 13.5h3" />
+    </>
+  ),
+  playlist: (
+    <>
+      <path d="M4 6h10M4 11h10M4 16h6" />
+      <circle cx="17.5" cy="15.5" r="2.5" />
+      <path d="M20 15.5V7l-3.5 1" />
     </>
   )
 }

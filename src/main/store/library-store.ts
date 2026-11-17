@@ -2,17 +2,20 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, copyFil
 import { join } from 'node:path'
 import {
   SCHEMA_VERSION,
+  defaultPlaylistRules,
   type Episode,
   type Folder,
   type HistoryEntry,
   type LibrarySnapshot,
   type LibraryStats,
+  type PlaylistRules,
   type Podcast,
   type Progress,
   type QueueRef,
-  type Settings
+  type Settings,
+  type SmartPlaylist
 } from '@shared/contracts'
-import { historyIdFor, newFolderId } from '../lib/id'
+import { historyIdFor, newFolderId, newPlaylistId } from '../lib/id'
 import { defaultSettings } from './defaults'
 import { computeStats } from './stats'
 
@@ -30,6 +33,7 @@ export interface LibraryData {
   podcasts: Podcast[]
   episodes: Episode[]
   folders: Folder[]
+  playlists: SmartPlaylist[]
   queue: QueueRef[]
   history: HistoryEntry[]
   settings: Settings
@@ -85,6 +89,7 @@ export class LibraryStore {
       podcasts: [],
       episodes: [],
       folders: [],
+      playlists: [],
       queue: [],
       history: [],
       settings: defaultSettings(this.downloadDirDefault)
@@ -188,6 +193,10 @@ export class LibraryStore {
     const folders = version >= 2 && Array.isArray(source.folders)
       ? source.folders.map((folder) => normalizeFolder(folder)).filter((folder) => folder.id && folder.name)
       : []
+    // v2 → v3：新增智能播放列表（ADR-012）
+    const playlists = version >= 3 && Array.isArray(source.playlists)
+      ? source.playlists.map((playlist) => normalizePlaylist(playlist)).filter((playlist) => playlist.id && playlist.name)
+      : []
     const folderIds = new Set(folders.map((folder) => folder.id))
     for (const podcast of podcasts) {
       if (podcast.folderId && !folderIds.has(podcast.folderId)) podcast.folderId = null
@@ -196,6 +205,7 @@ export class LibraryStore {
       schemaVersion: SCHEMA_VERSION,
       podcasts,
       folders,
+      playlists,
       episodes: Array.isArray(source.episodes) ? source.episodes.map((episode) => normalizeEpisode(episode)) : [],
       queue: Array.isArray(source.queue) ? source.queue.filter(isQueueRef) : [],
       history: Array.isArray(source.history) ? source.history.filter(isHistoryEntry).slice(0, MAX_HISTORY) : [],
@@ -276,6 +286,7 @@ export class LibraryStore {
       podcasts: [...this.data.podcasts].sort((a, b) => a.sortIndex - b.sortIndex),
       episodes,
       folders: [...this.data.folders].sort((a, b) => a.sortIndex - b.sortIndex),
+      playlists: [...this.data.playlists].sort((a, b) => a.sortIndex - b.sortIndex),
       queue: [...this.data.queue],
       history: [...this.data.history].sort((a, b) => b.startedAt - a.startedAt),
       settings: { ...this.data.settings },
@@ -509,6 +520,49 @@ export class LibraryStore {
     podcast.tags = normalizeTags(tags)
     this.markDirty()
     return podcast.tags
+  }
+
+  /* -------------------------------------------------------------- */
+  /* 智能播放列表（REQ-02-010）                                     */
+  /* -------------------------------------------------------------- */
+
+  getPlaylists(): SmartPlaylist[] {
+    return this.data.playlists
+  }
+
+  getPlaylist(playlistId: string): SmartPlaylist | undefined {
+    return this.data.playlists.find((playlist) => playlist.id === playlistId)
+  }
+
+  createPlaylist(input: { name: string; rules: PlaylistRules }): SmartPlaylist {
+    const name = normalizePlaylistName(input.name)
+    if (!name) throw new Error('播放列表名不能为空')
+    const playlist: SmartPlaylist = {
+      id: newPlaylistId(),
+      name,
+      rules: sanitizePlaylistRules(input.rules),
+      createdAt: this.now(),
+      sortIndex: this.data.playlists.reduce((max, item) => Math.max(max, item.sortIndex), 0) + 1
+    }
+    this.data.playlists.push(playlist)
+    this.markDirty()
+    return playlist
+  }
+
+  updatePlaylist(playlistId: string, patch: { name?: string; rules?: PlaylistRules }): void {
+    const playlist = this.getPlaylist(playlistId)
+    if (!playlist) return
+    if (typeof patch.name === 'string') {
+      const name = normalizePlaylistName(patch.name)
+      if (name) playlist.name = name
+    }
+    if (patch.rules) playlist.rules = sanitizePlaylistRules(patch.rules)
+    this.markDirty()
+  }
+
+  removePlaylist(playlistId: string): void {
+    this.data.playlists = this.data.playlists.filter((playlist) => playlist.id !== playlistId)
+    this.markDirty()
   }
 
   /* -------------------------------------------------------------- */
@@ -861,6 +915,58 @@ function normalizeEpisode(input: unknown): Episode {
   }
 }
 
+/** 播放列表名归一化。 */
+export function normalizePlaylistName(input: string): string {
+  return (input ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+}
+
+/** 规则归一化：夹紧数值、去重数组、枚举白名单，避免渲染进程写入非法规则。 */
+export function sanitizePlaylistRules(input: PlaylistRules): PlaylistRules {
+  const base = defaultPlaylistRules()
+  if (!input || typeof input !== 'object') return base
+  const clampNumber = (value: unknown, min: number, max: number): number | null => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null
+    return Math.round(Math.min(max, Math.max(min, value)))
+  }
+  const stringArray = (value: unknown, max: number): string[] => {
+    if (!Array.isArray(value)) return []
+    const output: string[] = []
+    for (const item of value) {
+      const text = String(item ?? '').trim()
+      if (text && !output.includes(text)) output.push(text)
+      if (output.length >= max) break
+    }
+    return output
+  }
+  const unplayedOnly = Boolean(input.unplayedOnly)
+  const completedOnly = !unplayedOnly && Boolean(input.completedOnly)
+  return {
+    unplayedOnly,
+    completedOnly,
+    starredOnly: Boolean(input.starredOnly),
+    minDurationSec: clampNumber(input.minDurationSec, 0, 24 * 60 * 60),
+    maxDurationSec: clampNumber(input.maxDurationSec, 0, 24 * 60 * 60),
+    publishedWithinDays: clampNumber(input.publishedWithinDays, 1, 3650),
+    folderIds: stringArray(input.folderIds, 50),
+    tags: stringArray(input.tags, 30),
+    podcastIds: stringArray(input.podcastIds, 200),
+    limit: clampNumber(input.limit, 1, 500),
+    sortBy: input.sortBy === 'duration' || input.sortBy === 'lastPlayed' ? input.sortBy : 'published',
+    sortDesc: Boolean(input.sortDesc)
+  }
+}
+
+function normalizePlaylist(input: unknown): SmartPlaylist {
+  const source = (typeof input === 'object' && input !== null ? input : {}) as Partial<SmartPlaylist>
+  return {
+    id: String(source.id ?? ''),
+    name: normalizePlaylistName(String(source.name ?? '')),
+    rules: sanitizePlaylistRules(source.rules as PlaylistRules),
+    createdAt: Number(source.createdAt ?? 0),
+    sortIndex: Number(source.sortIndex ?? 0)
+  }
+}
+
 function isQueueRef(value: unknown): value is QueueRef {
   return typeof value === 'object' && value !== null && typeof (value as QueueRef).episodeId === 'string'
 }
@@ -883,8 +989,7 @@ export function normalizeFolderName(input: string): string {
 }
 
 /** 标签：去空白、去重（大小写不敏感）、限长、限量。 */
-export function normalizeTags(input: string[]): string[] {
-  const output: string[] = []
+export function normalizeTags(input: string[]): string[] {  const output: string[] = []
   const seen = new Set<string>()
   for (const raw of input) {
     const value = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TAG_LENGTH)

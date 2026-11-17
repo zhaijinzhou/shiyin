@@ -18,7 +18,7 @@ export type SortMode = 'manual' | 'recent' | 'unplayed'
 export type DownloadState = 'none' | 'queued' | 'downloading' | 'done' | 'error'
 
 /** 数据模式版本；每次结构变更必须 +1 并提供迁移（ADR-005）。 */
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 /** 应用稳定标识。 */
 export const APP_ID = 'com.shiyin.podcast'
@@ -33,6 +33,67 @@ export interface Podcasting2Flags {
   chapters: boolean
   transcripts: boolean
   funding: boolean
+}
+
+/**
+ * 智能播放列表规则（REQ-02-010）。
+ * 所有已设置的条件按 AND 组合；未设置（undefined/null/空数组）= 不限制。
+ */
+export interface PlaylistRules {
+  /** 只包含未听完的单集。 */
+  unplayedOnly: boolean
+  /** 只包含已听完的单集（与 unplayedOnly 互斥，同时为 true 时结果为空）。 */
+  completedOnly: boolean
+  /** 只包含收藏（星标）单集。 */
+  starredOnly: boolean
+  /** 单集时长下限（秒），null = 不限。 */
+  minDurationSec: number | null
+  /** 单集时长上限（秒），null = 不限。 */
+  maxDurationSec: number | null
+  /** 只包含最近 N 天内发布的单集，null = 不限。 */
+  publishedWithinDays: number | null
+  /** 限定节目所属分组（含子分组），空数组 = 不限。 */
+  folderIds: string[]
+  /** 限定节目标签（命中任一即可），空数组 = 不限。 */
+  tags: string[]
+  /** 限定节目 ID，空数组 = 不限。 */
+  podcastIds: string[]
+  /** 最多返回多少集，null = 不限。 */
+  limit: number | null
+  /** 排序方式。 */
+  sortBy: PlaylistSort
+  /** 是否倒序（在 sortBy 基础上反向）。 */
+  sortDesc: boolean
+}
+
+export type PlaylistSort = 'published' | 'duration' | 'lastPlayed'
+
+/** 智能播放列表（REQ-02-010）。 */
+export interface SmartPlaylist {
+  id: string
+  name: string
+  rules: PlaylistRules
+  createdAt: number
+  /** 手动排序序号。 */
+  sortIndex: number
+}
+
+/** 播放列表规则默认值（全部不限制）。 */
+export function defaultPlaylistRules(): PlaylistRules {
+  return {
+    unplayedOnly: false,
+    completedOnly: false,
+    starredOnly: false,
+    minDurationSec: null,
+    maxDurationSec: null,
+    publishedWithinDays: null,
+    folderIds: [],
+    tags: [],
+    podcastIds: [],
+    limit: null,
+    sortBy: 'published',
+    sortDesc: true
+  }
 }
 
 /**
@@ -196,6 +257,7 @@ export interface LibrarySnapshot {
   podcasts: Podcast[]
   episodes: Episode[]
   folders: Folder[]
+  playlists: SmartPlaylist[]
   queue: QueueRef[]
   history: HistoryEntry[]
   settings: Settings
@@ -381,6 +443,12 @@ export interface ShiYinApi {
   tags: {
     set(input: { podcastId: string; tags: string[] }): Promise<void>
   }
+  /** 智能播放列表（REQ-02-010）。 */
+  playlists: {
+    create(input: { name: string; rules: PlaylistRules }): Promise<SmartPlaylist>
+    update(input: { playlistId: string; name?: string; rules?: PlaylistRules }): Promise<void>
+    remove(input: { playlistId: string }): Promise<void>
+  }
   progress: {
     save(input: ProgressSaveInput): Promise<void>
     clear(input: { episodeId: string }): Promise<void>
@@ -474,6 +542,9 @@ export const IPC = {
   folderMove: 'shiyin:folder:move',
   folderAssign: 'shiyin:folder:assign',
   tagsSet: 'shiyin:tag:set',
+  playlistCreate: 'shiyin:playlist:create',
+  playlistUpdate: 'shiyin:playlist:update',
+  playlistRemove: 'shiyin:playlist:remove',
   setStarred: 'shiyin:ep:star',
   setArchived: 'shiyin:ep:archive',
   markPlayed: 'shiyin:ep:played',
