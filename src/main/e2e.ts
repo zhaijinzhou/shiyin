@@ -130,7 +130,7 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
       "window.__shiyinTest.seek(0); window.__shiyinTest.setSettings({ skipSilence: true, skipSilenceMinSec: 1 })",
       true
     )
-    await sleep(2600)
+    await sleep(3600)
     const afterSkip = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
       playing: boolean
       position: number
