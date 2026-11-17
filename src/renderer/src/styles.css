@@ -2076,6 +2076,41 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   margin-left: 6px;
 }
 
+/* 存储明细（REQ-05-007） ------------------------------------------------ */
+
+.storage-group {
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.storage-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--panel-soft);
+}
+
+.storage-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+
+.storage-entry-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 迁移报告（REQ-02-006） ------------------------------------------------ */
 
 .migration-modal {

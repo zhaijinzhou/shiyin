@@ -246,6 +246,13 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-036 存储明细：以磁盘实际文件为准 + 逐项删除
+
+- **背景**：REQ-05-007 要求「按节目分组占用、文件大小与总量一致、清理失败逐项报告」；旧实现只累加 `download.bytes` 记录值，不扫描磁盘，外部删除后数字不下降（KI-005）。
+- **决策**：`main/download/storage.ts` 的 `buildStorageReport` 接收「下载记录 + 实际 stat 结果 + 目录文件列表」，按节目分组并输出 totals（存在文件之和=分组之和）、缺失数/记录字节、孤儿文件；`deleteStorageFiles` 以注入的 `unlink` 逐项删除：文件不存在→清记录标记 missing；抛错（占用/权限）→保留记录并报告；路径不在下载目录内→拒绝；目录不可访问时返回 `dirAccessible=false` 降级。
+- **后果**：存储页显示「实际占用」，与记录值差异（外部删除/未落盘）可见；清理不再「全删」，失败不谎报成功；封面/字幕缓存仍在「清理痕迹」中单独管理（口径 Q-012 未纳入本页总量）。
+- **验证**：`tests/storage-report.test.ts`（6 用例：分组求和与排序、缺失、孤儿过滤 .part/非音频、目录不可用、相对路径、删除 EBUSY 失败保留记录/ENOENT 清记录/目录外拒绝）；`screenshots/14-downloads.png`。
+
 ### ADR-035 客户端迁移：格式嗅探 + 逐项映射报告 + 复用 OPML 导入管线
 
 - **背景**：REQ-02-006 要求识别 Pocket Casts / 小宇宙 / Apple / AntennaPod 的导出并逐项报告映射；其中前三者的公开导出实际都是 OPML，Apple Podcasts 无官方订阅导出格式。
@@ -499,6 +506,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.27 | 新增 ADR-036（存储明细：以磁盘实际文件为准 + 逐项删除）与 `main/download/storage` |
 | 2026-11-18 | v1.26 | 新增 ADR-035（客户端迁移：格式嗅探 + 逐项映射报告 + 复用 OPML 导入管线）与 `main/feed/migration` |
 | 2026-11-18 | v1.25 | 新增 ADR-034（多目录聚合：并行检索 + 去重合并 + 单目录失败降级）与 `shared/catalog-merge` |
 | 2026-11-18 | v1.24 | 新增 ADR-033（系统媒体控制：纯函数元数据 + Media Session playbackState）与 `shared/media-session` |

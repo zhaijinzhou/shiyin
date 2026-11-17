@@ -406,6 +406,63 @@ export interface CatalogGenreCounts {
 }
 
 /* ------------------------------------------------------------------ */
+/* 存储用量明细（REQ-05-007）                                          */
+/* ------------------------------------------------------------------ */
+
+export interface StorageEntry {
+  episodeId: string
+  podcastId: string
+  episodeTitle: string
+  filePath: string
+  bytes: number
+  exists: boolean
+  lastUsedAt: number
+}
+
+export interface StorageGroup {
+  podcastId: string
+  title: string
+  count: number
+  bytes: number
+  missing: number
+  entries: StorageEntry[]
+}
+
+export interface StorageOrphan {
+  fileName: string
+  bytes: number
+}
+
+export interface StorageReport {
+  downloadDir: string
+  dirAccessible: boolean
+  groups: StorageGroup[]
+  orphans: StorageOrphan[]
+  totals: {
+    records: number
+    files: number
+    bytes: number
+    missing: number
+    missingBytes: number
+    orphanFiles: number
+    orphanBytes: number
+  }
+}
+
+export interface StorageDeleteFailure {
+  episodeId: string
+  ok: boolean
+  error?: string
+  missing?: boolean
+}
+
+export interface StorageDeleteResult {
+  deleted: StorageDeleteFailure[]
+  failed: StorageDeleteFailure[]
+  missing: StorageDeleteFailure[]
+}
+
+/* ------------------------------------------------------------------ */
 /* 其他客户端迁移（REQ-02-006）                                        */
 /* ------------------------------------------------------------------ */
 
@@ -674,6 +731,12 @@ export interface ShiYinApi {
     remove(input: { episodeId: string }): Promise<void>
     openFolder(input: { episodeId: string }): Promise<void>
     pickDirectory(): Promise<string | null>
+    /** 存储用量明细（REQ-05-007）：按节目分组 + 磁盘扫描 + 孤儿检测。 */
+    storageReport(): Promise<StorageReport>
+    /** 删除选中单集文件；失败项保留记录并报告（AC-2）。 */
+    deleteFiles(input: { episodeIds: string[] }): Promise<StorageDeleteResult>
+    /** 删除孤儿文件（仅限下载目录内、未被任何记录引用）。 */
+    deleteOrphans(input: { fileNames: string[] }): Promise<{ deleted: string[]; failed: Array<{ fileName: string; error: string }> }>
     /** 暂停全部下载（仅停止写入，保留 .part 供恢复续传）。 */
     pause(): Promise<void>
     /** 恢复全部下载（从已有字节继续）。 */
@@ -811,6 +874,9 @@ export const IPC = {
   downloadStatus: 'shiyin:download:status',
   downloadCancel: 'shiyin:download:cancel',
   downloadRemove: 'shiyin:download:remove',
+  downloadStorageReport: 'shiyin:download:storage-report',
+  downloadDeleteFiles: 'shiyin:download:delete-files',
+  downloadDeleteOrphans: 'shiyin:download:delete-orphans',
   downloadReveal: 'shiyin:download:reveal',
   downloadPickDir: 'shiyin:download:pick-dir',
   historyClear: 'shiyin:history:clear',

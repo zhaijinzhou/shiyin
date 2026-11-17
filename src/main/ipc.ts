@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron'
-import { renameSync, copyFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join, basename } from 'node:path'
 import {
   APP_NAME,
   IPC,
@@ -19,6 +19,7 @@ import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
 import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '@shared/notes'
 import { buildProgressExport } from '@shared/progress-export'
+import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { parseMigrationFile } from './feed/migration'
 import { buildShareCardSvg } from '@shared/share-card'
 import { isAllowedLocalFile } from './lib/paths'
@@ -553,6 +554,93 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.broadcastSnapshot()
   })
   handle(IPC.downloadStatus, async () => context.downloads.status())
+  handle(IPC.downloadStorageReport, async () => {
+    const downloadDir = store.getSettings().downloadDir
+    let dirAccessible = true
+    let dirFiles: Array<{ name: string; size: number }> = []
+    try {
+      dirFiles = readdirSync(downloadDir)
+        .map((name) => {
+          try {
+            const stat = statSync(join(downloadDir, name))
+            return stat.isFile() ? { name, size: stat.size } : null
+          } catch {
+            return null
+          }
+        })
+        .filter((entry): entry is { name: string; size: number } => entry !== null)
+    } catch {
+      dirAccessible = false
+    }
+    const stats = new Map<string, { exists: boolean; size: number }>()
+    for (const episode of store.raw().episodes) {
+      if (episode.download.state !== 'done') continue
+      const filePath = resolveStoredPath(episode.download.filePath ?? '', downloadDir)
+      if (!filePath || stats.has(filePath)) continue
+      try {
+        const stat = statSync(filePath)
+        stats.set(filePath, { exists: stat.isFile(), size: stat.size })
+      } catch {
+        stats.set(filePath, { exists: false, size: 0 })
+      }
+    }
+    return buildStorageReport({
+      episodes: store.raw().episodes,
+      podcasts: store.getPodcasts(),
+      downloadDir,
+      dirAccessible,
+      stats,
+      dirFiles
+    })
+  })
+
+  handle(IPC.downloadDeleteFiles, async (input: { episodeIds: string[] }) => {
+    const downloadDir = store.getSettings().downloadDir
+    const ids = new Set((input?.episodeIds ?? []).map((id) => String(id)))
+    const result = deleteStorageFiles({
+      episodes: store.raw().episodes.filter((episode) => ids.has(episode.id)),
+      downloadDir,
+      unlink: (path) => unlinkSync(path),
+      clearRecord: (episodeId) => store.setDownload(episodeId, { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null })
+    })
+    if (result.deleted.length > 0 || result.missing.length > 0) {
+      store.flushNow()
+      afterWrite()
+    }
+    return result
+  })
+
+  handle(IPC.downloadDeleteOrphans, async (input: { fileNames: string[] }) => {
+    const downloadDir = store.getSettings().downloadDir
+    const referenced = new Set(
+      store
+        .raw().episodes
+        .filter((episode) => episode.download.state === 'done' && episode.download.filePath)
+        .map((episode) => basename(episode.download.filePath as string).toLowerCase())
+    )
+    const deleted: string[] = []
+    const failed: Array<{ fileName: string; error: string }> = []
+    for (const rawName of input?.fileNames ?? []) {
+      const fileName = basename(String(rawName)) === String(rawName) ? String(rawName) : ''
+      if (!fileName) {
+        failed.push({ fileName: String(rawName), error: '非法文件名' })
+        continue
+      }
+      if (referenced.has(fileName.toLowerCase())) {
+        failed.push({ fileName, error: '文件仍被下载记录引用' })
+        continue
+      }
+      try {
+        unlinkSync(join(downloadDir, fileName))
+        deleted.push(fileName)
+      } catch (error) {
+        failed.push({ fileName, error: error instanceof Error ? error.message : String(error) })
+      }
+    }
+    if (deleted.length > 0) afterWrite()
+    return { deleted, failed }
+  })
+
   handle(IPC.downloadRemove, async (input: { episodeId: string }) => {
     context.downloads.remove(String(input?.episodeId ?? ''))
     afterWrite()

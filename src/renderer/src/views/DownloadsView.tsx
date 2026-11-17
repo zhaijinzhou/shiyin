@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Episode, LocalImportPick } from '@shared/contracts'
+import type { Episode, LocalImportPick, StorageReport } from '@shared/contracts'
 import { LOCAL_IMPORT_PODCAST_ID } from '@shared/contracts'
-import { formatBytes, formatDuration } from '@shared/media'
+import { formatBytes, formatDuration, formatRelativeDate } from '@shared/media'
 import { useApp } from '../state/AppProvider'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -16,6 +16,8 @@ export function DownloadsView(): JSX.Element {
   const player = usePlayer()
   const { t } = useI18n()
   const [confirmCleanup, setConfirmCleanup] = useState(false)
+  const [confirmOrphans, setConfirmOrphans] = useState(false)
+  const [storageReport, setStorageReport] = useState<StorageReport | null>(null)
   const [cleanPodcast, setCleanPodcast] = useState<{ podcastId: string; name: string; count: number; bytes: number } | null>(
     null
   )
@@ -83,15 +85,59 @@ export function DownloadsView(): JSX.Element {
     return [...map.entries()].sort((a, b) => b[1].bytes - a[1].bytes)
   }, [buckets.completed])
 
+  const loadStorage = async (): Promise<void> => {
+    try {
+      setStorageReport(await api.download.storageReport())
+    } catch {
+      setStorageReport(null)
+    }
+  }
+
+  useEffect(() => {
+    void loadStorage()
+  }, [])
+
+  const deleteStorageEntry = async (episodeId: string, title: string): Promise<void> => {
+    const result = await app.runTask(() => api.download.deleteFiles({ episodeIds: [episodeId] }), {
+      silentError: true
+    })
+    if (!result) return
+    if (result.failed.length > 0) {
+      app.toast('error', t('downloads.deleteFailed', { title, reason: result.failed[0].error ?? '' }))
+    } else {
+      app.toast('success', t('downloads.deletedEntry', { title }))
+    }
+    await loadStorage()
+  }
+
+  const deleteOrphanFiles = async (): Promise<void> => {
+    setConfirmOrphans(false)
+    const names = (storageReport?.orphans ?? []).map((orphan) => orphan.fileName)
+    if (names.length === 0) return
+    const result = await app.runTask(() => api.download.deleteOrphans({ fileNames: names }), {
+      silentError: true
+    })
+    if (!result) return
+    if (result.failed.length > 0) {
+      app.toast('error', t('downloads.orphanDeleteFailed', { n: result.failed.length }))
+    } else {
+      app.toast('success', t('downloads.orphanDeleted', { n: result.deleted.length }))
+    }
+    await loadStorage()
+  }
+
   const cleanupPodcastDownloads = async (podcastId: string): Promise<void> => {
     const target = cleanPodcast
     setCleanPodcast(null)
     if (!target) return
     const ids = buckets.completed.filter((episode) => episode.podcastId === podcastId).map((episode) => episode.id)
-    for (const episodeId of ids) {
-      await api.download.remove({ episodeId }).catch(() => undefined)
+    const result = await app.runTask(() => api.download.deleteFiles({ episodeIds: ids }), { silentError: true })
+    if (result && result.failed.length > 0) {
+      app.toast('error', t('downloads.cleanupPartial', { n: result.failed.length }))
+    } else {
+      app.toast('success', t('downloads.cleanedPodcast', { name: target.name }))
     }
-    app.toast('success', t('downloads.cleanedPodcast', { name: target.name }))
+    await loadStorage()
   }
 
   const pickDirectory = async (): Promise<void> => {
@@ -293,6 +339,98 @@ export function DownloadsView(): JSX.Element {
             ))}
           </div>
         </section>
+      ) : null}
+
+      <section>
+        <div className="section-head">
+          <h2 className="section-title">{t('downloads.storageDetail')}</h2>
+          <div className="button-row">
+            {storageReport && storageReport.orphans.length > 0 ? (
+              <button className="ghost-button small" onClick={() => setConfirmOrphans(true)}>
+                {t('downloads.cleanOrphans', { n: storageReport.orphans.length })}
+              </button>
+            ) : null}
+            <button className="ghost-button small" onClick={() => void loadStorage()}>
+              {t('common.refresh')}
+            </button>
+          </div>
+        </div>
+        {storageReport ? (
+          <>
+            <div className="chip-row">
+              <span className="chip chip-static">{t('downloads.detailFiles', { n: storageReport.totals.files })}</span>
+              <span className="chip chip-static">{formatBytes(storageReport.totals.bytes)}</span>
+              {storageReport.totals.missing > 0 ? (
+                <span className="chip chip-static chip-warn">
+                  {t('downloads.detailMissing', { n: storageReport.totals.missing })}
+                </span>
+              ) : null}
+              {storageReport.totals.orphanFiles > 0 ? (
+                <span className="chip chip-static">
+                  {t('downloads.detailOrphans', { n: storageReport.totals.orphanFiles, size: formatBytes(storageReport.totals.orphanBytes) })}
+                </span>
+              ) : null}
+            </div>
+            {!storageReport.dirAccessible ? (
+              <p className="muted small">{t('downloads.dirUnavailable')}</p>
+            ) : null}
+            {storageReport.groups.map((group) => (
+              <div key={group.podcastId} className="storage-group">
+                <div className="storage-group-head">
+                  <span className="download-row-title">{group.title}</span>
+                  <span className="muted small">
+                    {t('downloads.groupSummary', { n: group.count, size: formatBytes(group.bytes) })}
+                    {group.missing > 0 ? ` · ${t('downloads.detailMissing', { n: group.missing })}` : ''}
+                  </span>
+                </div>
+                {group.entries.map((entry) => (
+                  <div key={entry.episodeId} className="storage-entry">
+                    <span className="storage-entry-title">{entry.episodeTitle}</span>
+                    <span className="muted small">
+                      {entry.exists ? formatBytes(entry.bytes) : t('downloads.fileMissing')}
+                      {' · '}
+                      {formatRelativeDate(entry.lastUsedAt)}
+                    </span>
+                    <button
+                      className="icon-button"
+                      onClick={() => void deleteStorageEntry(entry.episodeId, entry.episodeTitle)}
+                      title={t('downloads.deleteFile')}
+                    >
+                      <Icon name="trash" size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ))}
+            {storageReport.orphans.length > 0 ? (
+              <div className="storage-group">
+                <div className="storage-group-head">
+                  <span className="download-row-title">{t('downloads.orphanTitle')}</span>
+                </div>
+                {storageReport.orphans.map((orphan) => (
+                  <div key={orphan.fileName} className="storage-entry">
+                    <span className="storage-entry-title">{orphan.fileName}</span>
+                    <span className="muted small">{formatBytes(orphan.bytes)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <p className="muted small">{t('downloads.storageLoading')}</p>
+        )}
+      </section>
+
+      {confirmOrphans ? (
+        <ConfirmDialog
+          open={confirmOrphans}
+          title={t('downloads.cleanOrphansTitle')}
+          message={t('downloads.cleanOrphansConfirm', { n: storageReport?.orphans.length ?? 0 })}
+          confirmLabel={t('downloads.cleanOrphansTitle')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={() => void deleteOrphanFiles()}
+          onCancel={() => setConfirmOrphans(false)}
+        />
       ) : null}
 
       {buckets.paused.length > 0 ? (
