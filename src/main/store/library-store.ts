@@ -364,6 +364,23 @@ export class LibraryStore {
     this.markDirty()
   }
 
+  /**
+   * 在某个分组内重排节目（REQ-02-002 手动排序 / KI-010）。
+   * 只影响该分组内的排序，其他分组不受影响。
+   */
+  reorderPodcastsInFolder(folderId: string | null, podcastIds: string[]): void {
+    const scope = this.data.podcasts.filter((podcast) => (podcast.folderId ?? null) === folderId)
+    const byId = new Map(scope.map((podcast) => [podcast.id, podcast]))
+    let index = 0
+    for (const id of podcastIds) {
+      const podcast = byId.get(id)
+      if (!podcast) continue
+      index += 1
+      podcast.sortIndex = index
+    }
+    this.markDirty()
+  }
+
   /* -------------------------------------------------------------- */
   /* 分组（REQ-02-002）                                             */
   /* -------------------------------------------------------------- */
@@ -447,7 +464,7 @@ export class LibraryStore {
   }
 
   /** 移动分组（含改父级与同级排序）；拒绝形成环或超过深度上限。 */
-  moveFolder(folderId: string, parentId: string | null): void {
+  moveFolder(folderId: string, parentId: string | null, toIndex?: number): void {
     const folder = this.getFolder(folderId)
     if (!folder) return
     const targetParent = parentId && this.getFolder(parentId) ? parentId : null
@@ -462,8 +479,16 @@ export class LibraryStore {
     }
     if (this.folderDepth(targetParent) + 1 > MAX_FOLDER_DEPTH) return
     folder.parentId = targetParent
-    const siblings = this.data.folders.filter((item) => item.parentId === targetParent && item.id !== folderId)
-    folder.sortIndex = siblings.reduce((max, item) => Math.max(max, item.sortIndex), 0) + 1
+    const siblings = this.data.folders
+      .filter((item) => item.parentId === targetParent && item.id !== folderId)
+      .sort((a, b) => a.sortIndex - b.sortIndex)
+    const insertAt = typeof toIndex === 'number' && Number.isFinite(toIndex)
+      ? Math.max(0, Math.min(siblings.length, Math.round(toIndex)))
+      : siblings.length
+    siblings.splice(insertAt, 0, folder)
+    siblings.forEach((item, index) => {
+      item.sortIndex = index + 1
+    })
     this.markDirty()
   }
 

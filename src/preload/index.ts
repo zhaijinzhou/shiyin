@@ -48,6 +48,7 @@ const api: ShiYinApi = {
   subscriptions: {
     remove: (input) => invoke(IPC.unsubscribe, input),
     reorder: (input) => invoke(IPC.reorder, input),
+    reorderInFolder: (input) => invoke(IPC.reorderInFolder, input),
     setSort: (mode) => invoke(IPC.setSort, { mode }),
     update: (input) => invoke(IPC.podcastUpdate, input),
     setStarred: (input) => invoke(IPC.setStarred, input),

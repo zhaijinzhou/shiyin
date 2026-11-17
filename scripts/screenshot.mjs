@@ -35,7 +35,8 @@ const views = [
   { view: 'settings', file: '06-settings-en.png', locale: 'en-US' },
   { view: 'starred', file: '07-starred.png' },
   { view: 'podcast', file: '08-podcast.png', podcastId: 'pod_seed_tech' },
-  { view: 'library', file: '09-mini.png', mini: true }
+  { view: 'library', file: '09-mini.png', mini: true },
+  { view: 'library', file: '10-library-manual.png', librarySort: 'manual' }
 ]
 
 const baseEnv = { ...process.env }
@@ -58,7 +59,8 @@ const runOnce = (view, output, extra = {}) =>
         SHIYIN_THEME: extra.theme ?? 'dark',
         SHIYIN_LOCALE: extra.locale ?? 'zh-CN',
         ...(extra.podcastId ? { SHIYIN_SCREENSHOT_PODCAST: extra.podcastId } : {}),
-        ...(extra.mini ? { SHIYIN_SCREENSHOT_MINI: '1' } : {})
+        ...(extra.mini ? { SHIYIN_SCREENSHOT_MINI: '1' } : {}),
+        ...(extra.librarySort ? { SHIYIN_LIBRARY_SORT: extra.librarySort } : {})
       },
       stdio: 'inherit',
       windowsHide: false
@@ -71,6 +73,12 @@ for (const item of views) {
   const target = join(outDir, item.file)
   process.stdout.write(`[screenshot] ${item.view} -> ${target}\n`)
   // eslint-disable-next-line no-await-in-loop
-  await runOnce(item.view, target, { theme: item.theme, locale: item.locale, podcastId: item.podcastId, mini: item.mini })
+  await runOnce(item.view, target, {
+    theme: item.theme,
+    locale: item.locale,
+    podcastId: item.podcastId,
+    mini: item.mini,
+    librarySort: item.librarySort
+  })
 }
 process.stdout.write('[screenshot] 完成\n')

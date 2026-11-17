@@ -127,8 +127,43 @@ describe('分组（REQ-02-002）', () => {
     expect(store.snapshot().folders.find((item) => item.id === folder.id)?.collapsed).toBe(true)
   })
 
-  it('分组名与标签的归一化规则', () => {
-    expect(normalizeFolderName('  a   b  ')).toBe('a b')
+  it('分组内手动排序只影响该分组（KI-010）', () => {
+    const store = makeStore()
+    const folderA = store.addFolder({ name: 'A', parentId: null })
+    const folderB = store.addFolder({ name: 'B', parentId: null })
+    for (const id of ['p1', 'p2', 'p3']) store.addPodcast(makePodcast(id))
+    store.addPodcast(makePodcast('q1'))
+    store.assignPodcastFolder('p1', folderA.id)
+    store.assignPodcastFolder('p2', folderA.id)
+    store.assignPodcastFolder('p3', folderA.id)
+    store.assignPodcastFolder('q1', folderB.id)
+
+    store.reorderPodcastsInFolder(folderA.id, ['p3', 'p1', 'p2'])
+    const inA = store
+      .getPodcasts()
+      .filter((podcast) => podcast.folderId === folderA.id)
+      .sort((a, b) => a.sortIndex - b.sortIndex)
+      .map((podcast) => podcast.id)
+    expect(inA).toEqual(['p3', 'p1', 'p2'])
+    // 其他分组不受影响
+    expect(store.getPodcast('q1')?.sortIndex).toBe(1)
+    expect(store.getPodcast('q1')?.folderId).toBe(folderB.id)
+  })
+
+  it('移动分组到指定同级位置（拖拽重排）', () => {
+    const store = makeStore()
+    const a = store.addFolder({ name: 'A', parentId: null })
+    const b = store.addFolder({ name: 'B', parentId: null })
+    const c = store.addFolder({ name: 'C', parentId: null })
+    // 把 C 拖到 A 之后（同父级，目标索引 1）
+    store.moveFolder(c.id, null, 1)
+    const roots = store.getFolders().sort((x, y) => x.sortIndex - y.sortIndex).map((folder) => folder.name)
+    expect(roots).toEqual(['A', 'C', 'B'])
+    expect(store.getFolder(c.id)?.parentId).toBeNull()
+    expect([a, b, c].every((folder) => store.getFolder(folder.id))).toBe(true)
+  })
+
+  it('分组名与标签的归一化规则', () => {    expect(normalizeFolderName('  a   b  ')).toBe('a b')
     expect(normalizeTags(['  AI ', 'ai', '科技', '', '科技  '])).toEqual(['AI', '科技'])
     expect(normalizeTags(Array.from({ length: 30 }, (_, index) => `tag${index}`))).toHaveLength(20)
     expect(normalizeTags(['x'.repeat(80)])[0]).toHaveLength(40)

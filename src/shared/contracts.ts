@@ -360,6 +360,8 @@ export interface ShiYinApi {
   subscriptions: {
     remove(input: { podcastId: string; keepFiles: boolean }): Promise<void>
     reorder(input: { podcastIds: string[] }): Promise<void>
+    /** 分组内手动排序（KI-010）。 */
+    reorderInFolder(input: { folderId: string | null; podcastIds: string[] }): Promise<void>
     setSort(mode: SortMode): Promise<void>
     update(input: { podcastId: string; patch: Partial<Podcast> }): Promise<void>
     setStarred(input: { episodeId: string; starred: boolean }): Promise<void>
@@ -462,6 +464,7 @@ export const IPC = {
   feedRefresh: 'shiyin:feed:refresh',
   unsubscribe: 'shiyin:sub:remove',
   reorder: 'shiyin:sub:reorder',
+  reorderInFolder: 'shiyin:sub:reorder-folder',
   setSort: 'shiyin:sub:set-sort',
   podcastUpdate: 'shiyin:sub:update',
   folderCreate: 'shiyin:folder:create',

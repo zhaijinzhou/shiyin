@@ -97,6 +97,8 @@ const zhCN: Dict = {
   'library.filteredByTag': '标签「{tag}」下的节目',
   'library.clearTagFilter': '清除筛选',
   'library.moveToFolder': '移动到分组',
+  'library.manualHint': '手动排序：拖动节目调整顺序，拖到分组上可移动分组；拖动分组可调整分组顺序',
+  'library.dropToFolder': '放到「{name}」',
 
   'podcast.back': '返回',
   'podcast.about': '节目简介',
@@ -416,6 +418,8 @@ const enUS: Dict = {
   'library.filteredByTag': 'Shows tagged "{tag}"',
   'library.clearTagFilter': 'Clear filter',
   'library.moveToFolder': 'Move to group',
+  'library.manualHint': 'Manual order: drag shows to reorder, drop on a group to move it, drag groups to reorder them',
+  'library.dropToFolder': 'Drop into "{name}"',
 
   'podcast.back': 'Back',
   'podcast.about': 'About',

@@ -92,6 +92,10 @@ function applyUiOverrides(target: LibraryStore): void {
   if (theme === 'light' || theme === 'dark' || theme === 'oled' || theme === 'system') {
     target.updateSettings({ theme })
   }
+  const sortMode = process.env.SHIYIN_LIBRARY_SORT
+  if (sortMode === 'manual' || sortMode === 'recent' || sortMode === 'unplayed') {
+    target.updateSettings({ librarySort: sortMode })
+  }
   target.flushNow()
 }
 

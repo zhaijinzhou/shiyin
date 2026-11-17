@@ -114,6 +114,14 @@ export function registerIpcHandlers(context: IpcContext): void {
     store.flushNow()
     afterWrite()
   })
+  handle(IPC.reorderInFolder, async (input: { folderId: string | null; podcastIds: string[] }) => {
+    store.reorderPodcastsInFolder(
+      input?.folderId ?? null,
+      Array.isArray(input?.podcastIds) ? input.podcastIds.map(String) : []
+    )
+    store.flushNow()
+    afterWrite()
+  })
   handle(IPC.setSort, async (input: { mode: 'manual' | 'recent' | 'unplayed' }) => {
     const mode = input?.mode
     if (mode !== 'manual' && mode !== 'recent' && mode !== 'unplayed') return
@@ -155,8 +163,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     store.flushNow()
     afterWrite()
   })
-  handle(IPC.folderMove, async (input: { folderId: string; parentId: string | null }) => {
-    store.moveFolder(String(input?.folderId ?? ''), input?.parentId ?? null)
+  handle(IPC.folderMove, async (input: { folderId: string; parentId: string | null; toIndex?: number }) => {
+    store.moveFolder(String(input?.folderId ?? ''), input?.parentId ?? null, input?.toIndex)
     store.flushNow()
     afterWrite()
   })

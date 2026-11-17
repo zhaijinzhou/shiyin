@@ -5,6 +5,7 @@ import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api } from '../lib/api'
 import { PodcastCard } from '../components/PodcastCards'
+import { LibraryFolderTree } from './LibraryFolderTree'
 import { CoverImage } from '../components/CoverImage'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icons'
@@ -66,10 +67,6 @@ export function LibraryView(): JSX.Element {
     [podcastsSorted, tagFilter]
   )
 
-  const ungrouped = useMemo(
-    () => visiblePodcasts.filter((podcast) => !podcast.folderId || !folders.some((folder) => folder.id === podcast.folderId)),
-    [visiblePodcasts, folders]
-  )
 
   const refreshAll = async (): Promise<void> => {
     setRefreshing(true)
@@ -109,6 +106,7 @@ export function LibraryView(): JSX.Element {
   }
 
   const hasFolders = folders.length > 0
+  const manualMode = (snapshot?.settings.librarySort ?? 'recent') === 'manual'
   const totalPodcasts = podcastsSorted.length
 
   return (
@@ -195,50 +193,40 @@ export function LibraryView(): JSX.Element {
         </section>
       ) : (
         <>
-          {hasFolders ? (
-            <div className="folder-tree">
-              {folders
-                .filter((folder) => !folder.parentId || !folders.some((item) => item.id === folder.parentId))
-                .map((folder) => (
-                  <FolderSection
-                    key={folder.id}
-                    folder={folder}
-                    depth={0}
-                    allFolders={folders}
-                    podcasts={visiblePodcasts}
-                    unplayedByPodcast={unplayedByPodcast}
-                    onCreateSubfolder={(parentId) => setFolderDialog({ mode: 'create', parentId, name: '' })}
-                    onRename={(target) => setFolderDialog({ mode: 'rename', folderId: target.id, name: target.name })}
-                    onDelete={(target) => setDeleteTarget(target)}
-                    onOpenPodcast={(podcast) => app.navigate({ name: 'podcast', podcastId: podcast.id })}
-                  />
-                ))}
+          {manualMode ? (
+            <div className="manual-hint">
+              <Icon name="queue" size={14} />
+              {t('library.manualHint')}
             </div>
           ) : null}
 
-          {ungrouped.length > 0 ? (
-            <section className="folder-section ungrouped-section">
-              <div className="folder-head">
-                <Icon name="library" size={16} />
-                <span className="folder-name">{hasFolders ? t('library.ungrouped') : t('library.title')}</span>
-                <span className="chip chip-static">{ungrouped.length}</span>
-              </div>
-              <div className="folder-body">
-                <div className="podcast-grid">
-                  {ungrouped.map((podcast) => (
-                    <PodcastCard
-                      key={podcast.id}
-                      podcast={podcast}
-                      unplayedCount={unplayedByPodcast.get(podcast.id) ?? 0}
-                      onOpen={() => app.navigate({ name: 'podcast', podcastId: podcast.id })}
-                    />
-                  ))}
-                </div>
-              </div>
-            </section>
-          ) : null}
+          <LibraryFolderTree
+            folders={folders}
+            podcasts={visiblePodcasts}
+            unplayedByPodcast={unplayedByPodcast}
+            manualMode={manualMode}
+            onOpenPodcast={(podcast) => app.navigate({ name: 'podcast', podcastId: podcast.id })}
+            onCreateSubfolder={(parentId) => setFolderDialog({ mode: 'create', parentId, name: '' })}
+            onRenameFolder={(target) => setFolderDialog({ mode: 'rename', folderId: target.id, name: target.name })}
+            onDeleteFolder={(target) => setDeleteTarget(target)}
+            onToggleCollapsed={(folder) =>
+              void app.runTask(
+                () => api.folders.toggleCollapsed({ folderId: folder.id, collapsed: !folder.collapsed }),
+                { silentError: true }
+              )
+            }
+            onReorderPodcasts={(folderId, podcastIds) =>
+              void app.runTask(() => api.subscriptions.reorderInFolder({ folderId, podcastIds }), { silentError: true })
+            }
+            onAssignPodcast={(podcastId, folderId) =>
+              void app.runTask(() => api.folders.assign({ podcastId, folderId }), { silentError: true })
+            }
+            onReorderFolder={(folderId, parentId, toIndex) =>
+              void app.runTask(() => api.folders.move({ folderId, parentId, toIndex }), { silentError: true })
+            }
+          />
 
-          {hasFolders && visiblePodcasts.length === 0 ? (
+          {visiblePodcasts.length === 0 ? (
             <div className="state-panel">
               <Icon name="folder" size={26} />
               <span>{t('podcast.episodeEmpty')}</span>
@@ -330,120 +318,4 @@ function continueEpisodesSection(
       </div>
     </section>
   )
-}
-
-interface FolderSectionProps {
-  folder: Folder
-  depth: number
-  allFolders: Folder[]
-  podcasts: Podcast[]
-  unplayedByPodcast: Map<string, number>
-  onCreateSubfolder: (parentId: string) => void
-  onRename: (folder: Folder) => void
-  onDelete: (folder: Folder) => void
-  onOpenPodcast: (podcast: Podcast) => void
-}
-
-function FolderSection({
-  folder,
-  depth,
-  allFolders,
-  podcasts,
-  unplayedByPodcast,
-  onCreateSubfolder,
-  onRename,
-  onDelete,
-  onOpenPodcast
-}: FolderSectionProps): JSX.Element {
-  const { t } = useI18n()
-  const children = allFolders.filter((item) => item.parentId === folder.id)
-  const direct = podcasts.filter((podcast) => podcast.folderId === folder.id)
-  const totalCount = countPodcasts(folder.id, allFolders, podcasts)
-
-  const toggle = (collapsed: boolean): void => {
-    void api.folders.toggleCollapsed({ folderId: folder.id, collapsed }).catch(() => undefined)
-  }
-
-  return (
-    <section className={`folder-section depth-${Math.min(depth, 4)}`}>
-      <div className="folder-head">
-        <button
-          className={`folder-collapse ${folder.collapsed ? 'collapsed' : ''}`}
-          onClick={() => toggle(!folder.collapsed)}
-          aria-label={folder.collapsed ? '展开' : '折叠'}
-        >
-          <Icon name="chevron-down" size={15} />
-        </button>
-        <span className="folder-icon">
-          <Icon name="folder" size={16} />
-        </span>
-        <span className="folder-name">{folder.name}</span>
-        <span className="chip chip-static">{totalCount}</span>
-        <details className="menu folder-menu">
-          <summary className="icon-button menu-trigger" aria-label={t('common.more')}>
-            <Icon name="more" size={16} />
-          </summary>
-          <div className="menu-panel" role="menu">
-            <button role="menuitem" onClick={() => onCreateSubfolder(folder.id)}>
-              {t('library.newSubfolder')}
-            </button>
-            <button role="menuitem" onClick={() => onRename(folder)}>
-              {t('library.renameFolder')}
-            </button>
-            <button role="menuitem" onClick={() => onDelete(folder)}>
-              {t('library.deleteFolder')}
-            </button>
-          </div>
-        </details>
-      </div>
-      {folder.collapsed ? null : (
-        <div className="folder-body">
-          {children.map((child) => (
-            <FolderSection
-              key={child.id}
-              folder={child}
-              depth={depth + 1}
-              allFolders={allFolders}
-              podcasts={podcasts}
-              unplayedByPodcast={unplayedByPodcast}
-              onCreateSubfolder={onCreateSubfolder}
-              onRename={onRename}
-              onDelete={onDelete}
-              onOpenPodcast={onOpenPodcast}
-            />
-          ))}
-          {direct.length > 0 ? (
-            <div className="podcast-grid">
-              {direct.map((podcast) => (
-                <PodcastCard
-                  key={podcast.id}
-                  podcast={podcast}
-                  unplayedCount={unplayedByPodcast.get(podcast.id) ?? 0}
-                  onOpen={() => onOpenPodcast(podcast)}
-                />
-              ))}
-            </div>
-          ) : null}
-          {children.length === 0 && direct.length === 0 ? (
-            <div className="folder-empty-hint">{t('library.empty')}</div>
-          ) : null}
-        </div>
-      )}
-    </section>
-  )
-}
-
-function countPodcasts(folderId: string, allFolders: Folder[], podcasts: Podcast[]): number {
-  const ids = new Set<string>([folderId])
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const folder of allFolders) {
-      if (folder.parentId && ids.has(folder.parentId) && !ids.has(folder.id)) {
-        ids.add(folder.id)
-        changed = true
-      }
-    }
-  }
-  return podcasts.filter((podcast) => podcast.folderId && ids.has(podcast.folderId)).length
 }

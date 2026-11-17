@@ -1358,6 +1358,58 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   margin-top: 0;
 }
 
+/* 分组树拖拽（KI-010） ---------------------------------------------------- */
+
+.manual-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  padding: 8px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+.drag-item {
+  border-radius: var(--radius-lg);
+  transition: opacity var(--transition);
+}
+
+.drag-item.dragging {
+  opacity: 0.4;
+}
+
+.drag-item.drop-target .podcast-card {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.folder-head[draggable='true'] {
+  cursor: grab;
+}
+
+.folder-head:active {
+  cursor: grabbing;
+}
+
+.folder-drop-active > .folder-head {
+  background: var(--accent-soft);
+  border-radius: 10px;
+  outline: 1px dashed var(--accent-border);
+}
+
+.drop-hint {
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
+.folder-empty-hint.drop-target {
+  border: 1px dashed var(--accent);
+  border-radius: 8px;
+}
+
 /* 分组树（REQ-02-002） -------------------------------------------------- */
 
 .folder-tree {
