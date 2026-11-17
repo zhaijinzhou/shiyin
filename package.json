@@ -43,7 +43,8 @@
     "test:installer": "node scripts/installer-check.mjs",
     "test:e2e:offline": "node scripts/e2e-playback.mjs --offline",
     "test:e2e:long": "node scripts/e2e-playback.mjs --long",
-    "test:window": "node scripts/window-probe.mjs"
+    "test:window": "node scripts/window-probe.mjs",
+    "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"

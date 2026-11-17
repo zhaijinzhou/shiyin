@@ -102,6 +102,7 @@ pnpm test:installer # 安装器自动验收（静默安装/启动/卸载/覆盖�
 pnpm test:e2e:offline # 离线场景 E2E（拦截外部网络：本地播放/页面渲染/搜索降级）
 pnpm test:e2e:long # 长音频 E2E（10 分钟本地音频：中点/尾部 seek/内存）
 pnpm test:window # 窗口/多显示器探针（显示器/缩放、位置恢复、屏幕外回退）
+pnpm release:check # 发布一致性（版本/发布说明/SHA256/标签/docs/制品）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
 pnpm check:docs   # 文档一致性（编号/REL/计数）
 pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，12 视图）
