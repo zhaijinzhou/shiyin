@@ -375,6 +375,18 @@ const zhCN: Dict = {
   'playlists.rename': '重命名',
   'playlists.nameDialogTitle': '播放列表名称',
   'playlists.noManualPlaylists': '先创建一个手动播放列表',
+  'settings.autoDeletePlayed': '听完后删除已下载文件',
+  'settings.keepLatest': '每个节目保留最近下载',
+  'settings.maxDownloadStorage': '下载总空间上限',
+  'settings.unlimited': '不限',
+  'settings.keepOption': '{n} 集',
+  'settings.storageOption': '{n} GB',
+  'podcast.batchDownload': '下载筛选结果（{n} 集未下载）',
+  'podcast.batchQueued': '已加入下载队列：{n} 集',
+  'downloads.byPodcast': '按节目统计',
+  'downloads.cleanPodcast': '清理该节目下载',
+  'downloads.cleanPodcastConfirm': '删除「{name}」已下载的 {n} 个文件（{size}）？订阅与播放进度会保留。',
+  'downloads.cleanedPodcast': '已清理「{name}」的下载',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -747,6 +759,18 @@ const enUS: Dict = {
   'playlists.rename': 'Rename',
   'playlists.nameDialogTitle': 'Playlist name',
   'playlists.noManualPlaylists': 'Create a manual playlist first',
+  'settings.autoDeletePlayed': 'Delete download when finished',
+  'settings.keepLatest': 'Keep latest downloads per show',
+  'settings.maxDownloadStorage': 'Total download storage limit',
+  'settings.unlimited': 'Unlimited',
+  'settings.keepOption': '{n} episodes',
+  'settings.storageOption': '{n} GB',
+  'podcast.batchDownload': 'Download filtered ({n} not downloaded)',
+  'podcast.batchQueued': 'Queued {n} episodes for download',
+  'downloads.byPodcast': 'By show',
+  'downloads.cleanPodcast': 'Clean this show',
+  'downloads.cleanPodcastConfirm': 'Delete {n} downloaded files ({size}) of "{name}"? Subscriptions and progress are kept.',
+  'downloads.cleanedPodcast': 'Cleaned downloads of "{name}"',
   'starred.orphan': 'Show unsubscribed'
 }
 

@@ -288,12 +288,17 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   /* ---------------- 进度 ---------------- */
   handle(IPC.progressSave, async (input: { episodeId: string; positionSec: number; durationSec: number; listenedSec?: number }) => {
-    store.saveProgress({
+    const episode = store.saveProgress({
       episodeId: String(input?.episodeId ?? ''),
       positionSec: Number(input?.positionSec ?? 0),
       durationSec: Number(input?.durationSec ?? 0),
       listenedSec: Number(input?.listenedSec ?? 0)
     })
+    // 听完自动删除已下载文件（REQ-05-006，可选）
+    if (episode && episode.progress?.completed && store.getSettings().autoDeletePlayed) {
+      const current = store.getEpisode(episode.id)
+      if (current?.download.state === 'done') context.downloads.remove(episode.id)
+    }
     // 进度写盘防抖即可，不广播快照（避免每 5 秒全量刷新界面）；退出前会 flushNow
   })
   handle(IPC.progressClear, async (input: { episodeId: string }) => {

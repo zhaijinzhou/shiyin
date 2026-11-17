@@ -85,6 +85,7 @@ graph TB
 | 目录 | `src/main/catalog/itunes.ts` | 搜索/分类/详情查询、结果映射、5 分钟内存缓存 | 抓取 feed |
 | feed | `src/main/feed/{discover,rss,mapper,service,opml}.ts` | feed 地址发现、RSS/Atom 解析、领域映射、订阅/刷新/OPML | UI 文案 |
 | 下载 | `src/main/download/downloader.ts` | 并发队列、`.part` 落盘、Range 续传、路径校验 | 下载调度策略（v0.2） |
+| 下载保留 | `src/main/download/retention.ts` | 纯函数策略：保留最近 N 集、总空间上限、保护正在播放 | 实际删文件（由 DownloadManager 执行） |
 | 数据仓 | `src/main/store/{library-store,stats,defaults}.ts` | JSON 原子持久化、迁移/备份、领域状态变更、统计口径 | 网络 |
 | 网络 | `src/main/lib/http.ts` | 超时/体积上限/重试/编码识别/错误分类 | 业务解析 |
 | 主进程外壳 | `src/main/index.ts` | 窗口、托盘、通知、定时刷新、协议、生命周期、全局媒体键 | 业务规则 |
@@ -241,6 +242,14 @@ graph LR
 - **决策**：原生 React + 手写 CSS（`styles.css`，CSS 变量驱动主题/密度/缩放）；i18n 用纯函数字典（`shared/i18n.ts`），并由 `tests/i18n.test.ts` 强制中英 key 与占位符一致。
 - **后果**：可控的视觉一致性与零额外依赖；组件复用靠约定，新增视图需遵循 `view`/`view-header` 等既有类名。
 
+### ADR-014 下载保留策略：纯函数选择 + 主进程执行
+
+- **背景**：REQ-05-006 要求「听完删除 / 保留最近 N 集 / 总空间上限」，且不能误删正在播放的音频。
+- **备选**：A. 在下载器内部做淘汰（与文件系统 I/O 耦合、难测）；B. 独立纯函数 `selectRetentionEvictions` 决定淘汰集合，主进程调用 `DownloadManager.remove` 执行（本方案）。
+- **决策**：B。策略在 `retention.ts` 中计算：每节目按发布时间保留最近 N 集；总空间超限时按「最久未听 → 最旧发布」淘汰；`protectedIds`（正在播放的单集）永不删除；设置值为 0 表示不限制。
+- **触发点**：下载完成、设置变更、应用启动；「听完删除」在 `progressSave` 完成判定后立即执行。
+- **后果**：策略可单测（5 个用例覆盖叠加、保护、MB→字节换算）；淘汰会触发快照广播，下载页实时更新；不提供「按节目白名单保护」（v0.3 可选）。
+
 ### ADR-013 手动播放列表：有序单集列表 + 可分享导出
 
 - **背景**：REQ-02-011 要求「跨节目混排、自定义顺序、可分享」，与智能列表的规则求值语义不同。
@@ -321,6 +330,7 @@ graph LR
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-11-18 | v1.5 | 新增 ADR-014（下载保留策略）与 `main/download/retention` 模块；补批量下载与按节目占用统计说明 |
 | 2026-11-18 | v1.4 | 新增 ADR-013（手动播放列表 + M3U 分享导出）与 `Playlist.kind` 模型；schema v4 迁移说明 |
 | 2026-11-18 | v1.3 | 新增 ADR-012（智能播放列表：只存规则 + 实时求值）与 `SmartPlaylist` 领域对象；schema v3 迁移说明 |
 | 2026-11-18 | v1.2 | 新增 ADR-011（schema v2 分组模型与迁移）与 `Folder` 领域对象；补 OPML 分组层级与标签归一化规则 |

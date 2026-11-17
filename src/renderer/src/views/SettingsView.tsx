@@ -171,6 +171,35 @@ export function SettingsView(): JSX.Element {
             <Row label={t('settings.autoDownload')}>
               <Toggle checked={settings.autoDownloadNew} onChange={(value) => void update({ autoDownloadNew: value })} />
             </Row>
+            <Row label={t('settings.autoDeletePlayed')}>
+              <Toggle checked={settings.autoDeletePlayed} onChange={(value) => void update({ autoDeletePlayed: value })} />
+            </Row>
+            <Row label={t('settings.keepLatest')}>
+              <select
+                value={String(settings.keepLatestDownloads)}
+                onChange={(event) => void update({ keepLatestDownloads: Number(event.target.value) })}
+              >
+                <option value="0">{t('settings.unlimited')}</option>
+                {[5, 10, 20, 50].map((count) => (
+                  <option key={count} value={count}>
+                    {t('settings.keepOption', { n: count })}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label={t('settings.maxDownloadStorage')}>
+              <select
+                value={String(settings.maxDownloadStorageMB)}
+                onChange={(event) => void update({ maxDownloadStorageMB: Number(event.target.value) })}
+              >
+                <option value="0">{t('settings.unlimited')}</option>
+                {[1024, 2048, 5120, 10240].map((mb) => (
+                  <option key={mb} value={mb}>
+                    {t('settings.storageOption', { n: mb / 1024 })}
+                  </option>
+                ))}
+              </select>
+            </Row>
           </Section>
         </div>
 

@@ -1776,6 +1776,27 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   background: var(--hover);
 }
 
+/* 按节目占用统计（REQ-05-007） */
+
+.usage-row {
+  position: relative;
+  overflow: hidden;
+}
+
+.usage-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.usage-row > *:not(.usage-bar) {
+  position: relative;
+  z-index: 1;
+}
+
 /* 筛选 tabs ------------------------------------------------------------ */
 
 .filter-tabs {

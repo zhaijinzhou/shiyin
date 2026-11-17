@@ -66,6 +66,19 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
     archived: (app.snapshot?.episodes ?? []).filter((episode) => episode.podcastId === podcastId && episode.archived).length
   }
 
+  const undownloadedFiltered = episodes.filter(
+    (episode) => episode.download.state !== 'done' && episode.download.state !== 'downloading' && episode.audioUrl
+  )
+
+  const batchDownload = async (): Promise<void> => {
+    if (undownloadedFiltered.length === 0) return
+    const ids = undownloadedFiltered.map((episode) => episode.id)
+    const done = await app.runTask(() => api.download.start({ episodeIds: ids }), {
+      successToast: t('podcast.batchQueued', { n: ids.length })
+    })
+    if (done === undefined) return
+  }
+
   const refresh = async (): Promise<void> => {
     setRefreshing(true)
     const result = await app.runTask(() => api.feed.refresh(podcast.id), { silentError: true })
@@ -300,6 +313,15 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
               spellCheck={false}
             />
           </div>
+          <button
+            className="ghost-button small"
+            disabled={undownloadedFiltered.length === 0}
+            onClick={() => void batchDownload()}
+            title={t('podcast.batchDownload', { n: undownloadedFiltered.length })}
+          >
+            <Icon name="downloads" size={15} />
+            {t('podcast.batchDownload', { n: undownloadedFiltered.length })}
+          </button>
         </div>
 
         {episodes.length === 0 ? (

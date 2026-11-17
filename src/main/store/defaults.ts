@@ -23,7 +23,10 @@ export function defaultSettings(downloadDir: string): Settings {
     globalShortcuts: false,
     searchCountry: 'auto',
     episodeSortDesc: true,
-    librarySort: 'recent'
+    librarySort: 'recent',
+    autoDeletePlayed: false,
+    keepLatestDownloads: 0,
+    maxDownloadStorageMB: 0
   }
 }
 
@@ -63,6 +66,13 @@ export function sanitizeSettingsPatch(patch: Partial<Settings>): Partial<Setting
   if (typeof patch.episodeSortDesc === 'boolean') output.episodeSortDesc = patch.episodeSortDesc
   if (patch.librarySort && ['manual', 'recent', 'unplayed'].includes(patch.librarySort)) {
     output.librarySort = patch.librarySort
+  }
+  if (typeof patch.autoDeletePlayed === 'boolean') output.autoDeletePlayed = patch.autoDeletePlayed
+  if (typeof patch.keepLatestDownloads === 'number') {
+    output.keepLatestDownloads = Math.round(clamp(patch.keepLatestDownloads, 0, 1000))
+  }
+  if (typeof patch.maxDownloadStorageMB === 'number') {
+    output.maxDownloadStorageMB = Math.round(clamp(patch.maxDownloadStorageMB, 0, 102400))
   }
   return output
 }

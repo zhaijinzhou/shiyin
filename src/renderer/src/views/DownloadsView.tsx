@@ -15,6 +15,9 @@ export function DownloadsView(): JSX.Element {
   const player = usePlayer()
   const { t } = useI18n()
   const [confirmCleanup, setConfirmCleanup] = useState(false)
+  const [cleanPodcast, setCleanPodcast] = useState<{ podcastId: string; name: string; count: number; bytes: number } | null>(
+    null
+  )
   const snapshot = app.snapshot
 
   const buckets = useMemo(() => {
@@ -31,6 +34,29 @@ export function DownloadsView(): JSX.Element {
     for (const podcast of snapshot?.podcasts ?? []) map.set(podcast.id, podcast.title)
     return map
   }, [snapshot?.podcasts])
+
+  /** 按节目统计占用（REQ-05-007）。 */
+  const byPodcast = useMemo(() => {
+    const map = new Map<string, { count: number; bytes: number }>()
+    for (const episode of buckets.completed) {
+      const entry = map.get(episode.podcastId) ?? { count: 0, bytes: 0 }
+      entry.count += 1
+      entry.bytes += Math.max(0, episode.download.bytes)
+      map.set(episode.podcastId, entry)
+    }
+    return [...map.entries()].sort((a, b) => b[1].bytes - a[1].bytes)
+  }, [buckets.completed])
+
+  const cleanupPodcastDownloads = async (podcastId: string): Promise<void> => {
+    const target = cleanPodcast
+    setCleanPodcast(null)
+    if (!target) return
+    const ids = buckets.completed.filter((episode) => episode.podcastId === podcastId).map((episode) => episode.id)
+    for (const episodeId of ids) {
+      await api.download.remove({ episodeId }).catch(() => undefined)
+    }
+    app.toast('success', t('downloads.cleanedPodcast', { name: target.name }))
+  }
 
   const pickDirectory = async (): Promise<void> => {
     await app.runTask(() => api.download.pickDirectory(), { silentError: true })
@@ -145,6 +171,43 @@ export function DownloadsView(): JSX.Element {
         </div>
       ) : null}
 
+      {byPodcast.length > 0 ? (
+        <section>
+          <div className="section-head">
+            <h2 className="section-title">{t('downloads.byPodcast')}</h2>
+            <span className="muted small">{buckets.completed.length} 集 · {formatBytes(snapshot?.stats.storageBytes ?? 0)}</span>
+          </div>
+          <div className="download-list">
+            {byPodcast.map(([podcastId, entry]) => (
+              <div key={podcastId} className="download-row usage-row">
+                <div className="usage-bar" style={{ width: `${Math.max(3, Math.round((entry.bytes / Math.max(1, snapshot?.stats.storageBytes ?? 1)) * 100))}%` }} />
+                <div className="download-row-body">
+                  <span className="download-row-title">{podcastTitle.get(podcastId) ?? podcastId}</span>
+                  <div className="muted small">
+                    {entry.count} 集 · {formatBytes(entry.bytes)}
+                  </div>
+                </div>
+                <div className="download-row-actions">
+                  <button
+                    className="ghost-button small"
+                    onClick={() =>
+                      setCleanPodcast({
+                        podcastId,
+                        name: podcastTitle.get(podcastId) ?? podcastId,
+                        count: entry.count,
+                        bytes: entry.bytes
+                      })
+                    }
+                  >
+                    {t('downloads.cleanPodcast')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {buckets.downloading.length > 0 ? (
         <section>
           <div className="section-head">
@@ -181,6 +244,21 @@ export function DownloadsView(): JSX.Element {
         cancelLabel={t('common.cancel')}
         onConfirm={() => void cleanup()}
         onCancel={() => setConfirmCleanup(false)}
+      />
+
+      <ConfirmDialog
+        open={cleanPodcast !== null}
+        title={t('downloads.cleanPodcast')}
+        message={t('downloads.cleanPodcastConfirm', {
+          name: cleanPodcast?.name ?? '',
+          n: cleanPodcast?.count ?? 0,
+          size: formatBytes(cleanPodcast?.bytes ?? 0)
+        })}
+        danger
+        confirmLabel={t('downloads.cleanPodcast')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => void cleanupPodcastDownloads(cleanPodcast?.podcastId ?? '')}
+        onCancel={() => setCleanPodcast(null)}
       />
     </div>
   )

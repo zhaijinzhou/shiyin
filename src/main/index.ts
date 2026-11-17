@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type Podcast } from '@shared/contracts'
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
+import { retentionFromSettings, selectRetentionEvictions } from './download/retention'
 import { FeedService } from './feed/service'
 import { registerIpcHandlers } from './ipc'
 import { isAllowedLocalFile } from './lib/paths'
@@ -113,8 +114,39 @@ function emitEvent(event: AppEvent): void {
   mainWindow.webContents.send(IPC.eventPush, event)
 }
 
-function notify(title: string, body: string): void {
-  if (!store.getSettings().notifications) return
+/**
+ * 执行下载保留策略（REQ-05-006）：
+ * 每节目保留最近 N 集 + 总空间上限；正在播放的单集受保护。
+ */
+function applyRetention(): void {
+  if (!store || !downloads) return
+  const settings = store.getSettings()
+  const { keepLatestPerPodcast, maxTotalBytes } = retentionFromSettings(settings)
+  if (keepLatestPerPodcast === 0 && maxTotalBytes === 0) return
+  const candidates = store
+    .raw()
+    .episodes.filter((episode) => episode.download.state === 'done')
+    .map((episode) => ({
+      episodeId: episode.id,
+      podcastId: episode.podcastId,
+      pubDate: episode.pubDate,
+      downloadedBytes: episode.download.bytes,
+      lastPlayedAt: episode.progress?.lastPlayedAt ?? 0
+    }))
+  if (candidates.length === 0) return
+  const playingId = miniPlayer?.getLast()?.episodeId
+  const evict = selectRetentionEvictions({
+    candidates,
+    protectedIds: playingId ? [playingId] : [],
+    keepLatestPerPodcast,
+    maxTotalBytes
+  })
+  if (evict.length === 0) return
+  for (const episodeId of evict) downloads.remove(episodeId)
+  console.log(`[retention] 按策略清理 ${evict.length} 个已下载单集`)
+}
+
+function notify(title: string, body: string): void {  if (!store.getSettings().notifications) return
   if (!Notification.isSupported()) return
   try {
     new Notification({ title, body, icon: resourcePath('icon.png'), silent: false }).show()
@@ -189,6 +221,7 @@ async function bootstrap(): Promise<void> {
         `${podcast?.title ?? ''} · ${episode.title}`
       )
       broadcastSnapshot()
+      applyRetention()
     },
     onFailed: (episode, podcast, message) => {
       notify(
@@ -209,9 +242,14 @@ async function bootstrap(): Promise<void> {
     emit: emitEvent,
     getWindow: () => mainWindow,
     appVersion: app.getVersion(),
-    onSettingsChanged: () => syncGlobalShortcuts(),
+    onSettingsChanged: () => {
+      syncGlobalShortcuts()
+      applyRetention()
+    },
     miniWindow: miniPlayer
   })
+
+  applyRetention()
 
   registerCustomProtocol()
   configureSession()

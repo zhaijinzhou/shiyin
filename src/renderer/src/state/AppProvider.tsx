@@ -69,7 +69,10 @@ const FALLBACK_SETTINGS: Settings = {
   globalShortcuts: false,
   searchCountry: 'auto',
   episodeSortDesc: true,
-  librarySort: 'recent'
+  librarySort: 'recent',
+  autoDeletePlayed: false,
+  keepLatestDownloads: 0,
+  maxDownloadStorageMB: 0
 }
 
 const AppContext = createContext<AppContextValue | null>(null)

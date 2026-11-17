@@ -248,6 +248,12 @@ export interface Settings {
   episodeSortDesc: boolean
   /** 订阅库排序方式（REQ-02-008）。 */
   librarySort: SortMode
+  /** 听完后自动删除已下载文件（REQ-05-006）。 */
+  autoDeletePlayed: boolean
+  /** 每个节目保留最近 N 个已下载单集，0 = 不限制（REQ-05-006）。 */
+  keepLatestDownloads: number
+  /** 下载目录总占用上限（MB），0 = 不限制（REQ-05-006）。 */
+  maxDownloadStorageMB: number
 }
 
 export interface LibraryStats {
