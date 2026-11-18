@@ -104,3 +104,14 @@ export function normalizeXimalayaAudioUrl(raw: string): string {
     return raw
   }
 }
+
+/** 是否为 HLS 流（.m3u8 / 明确声明 type=m3u8）。 */
+export function isHlsUrl(raw: string): boolean {
+  if (!raw) return false
+  try {
+    const url = new URL(raw)
+    return /\.m3u8$/i.test(url.pathname) || /(^|[?&])(type|format)=m3u8/i.test(url.search)
+  } catch {
+    return /\.m3u8(\?|$)/i.test(raw)
+  }
+}
