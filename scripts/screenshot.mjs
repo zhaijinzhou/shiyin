@@ -55,7 +55,8 @@ const views = [
   { view: 'search', file: '40-search-fulltext.png', search: '产品', seedTranscript: true },
   { view: 'podcast', file: '41-clip-export.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true, picks: '0,1' },
   { view: 'podcast', file: '42-chapters.png', podcastId: 'pod_seed_tech', transcript: 'first', seedTranscript: true, chapters: true },
-  { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true }
+  { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true },
+  { view: 'player', file: '43-player.png', episodeId: 'pod_seed_tech_ep0' }
 ]
 
 const baseEnv = { ...process.env }
@@ -78,6 +79,7 @@ const runOnce = (view, output, extra = {}) =>
         SHIYIN_THEME: extra.theme ?? 'dark',
         SHIYIN_LOCALE: extra.locale ?? 'zh-CN',
         ...(extra.podcastId ? { SHIYIN_SCREENSHOT_PODCAST: extra.podcastId } : {}),
+        ...(extra.episodeId ? { SHIYIN_SCREENSHOT_EPISODE: extra.episodeId } : {}),
         ...(extra.mini ? { SHIYIN_SCREENSHOT_MINI: '1' } : {}),
         ...(extra.librarySort ? { SHIYIN_LIBRARY_SORT: extra.librarySort } : {}),
         ...(extra.playlistId ? { SHIYIN_SCREENSHOT_PLAYLIST: extra.playlistId } : {}),
@@ -117,6 +119,7 @@ for (const item of views) {
     theme: item.theme,
     locale: item.locale,
     podcastId: item.podcastId,
+    episodeId: item.episodeId,
     mini: item.mini,
     librarySort: item.librarySort,
     playlistId: item.playlistId,

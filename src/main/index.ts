@@ -791,10 +791,12 @@ function createWindow(): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   const initialView = process.env.SHIYIN_SCREENSHOT_VIEW || process.env.SHIYIN_INITIAL_VIEW
   const initialPodcastId = process.env.SHIYIN_SCREENSHOT_PODCAST
+  const initialEpisodeId = process.env.SHIYIN_SCREENSHOT_EPISODE
   const initialPlaylistId = process.env.SHIYIN_SCREENSHOT_PLAYLIST
   const query: Record<string, string> = {}
   if (initialView) query.view = initialView
   if (initialPodcastId) query.podcastId = initialPodcastId
+  if (initialEpisodeId) query.episodeId = initialEpisodeId
   if (initialPlaylistId) query.playlistId = initialPlaylistId
   if (process.env.SHIYIN_E2E === '1' || process.env.SHIYIN_A11Y === '1' || process.env.SHIYIN_TEST_HOOK === '1') query.test = '1'
   if (process.env.SHIYIN_SCREENSHOT_TRANSCRIPT) query.transcript = process.env.SHIYIN_SCREENSHOT_TRANSCRIPT

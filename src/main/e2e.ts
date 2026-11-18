@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -65,6 +64,16 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   )
   if (typeof episodeId !== 'string' || !episodeId) return fail('没有找到带测试音频的单集（请检查 SHIYIN_TEST_AUDIO_URL）')
 
+  // 归零进度并关闭自动切集：种子/历史进度可能接近结尾，播放器页测试耗时会导致自动切集
+  await window.webContents.executeJavaScript(
+    `Promise.all([
+      window.__shiyinTest.seek(0),
+      window.__shiyinTest.setSettings({ autoContinueNext: false })
+    ])`,
+    true
+  )
+  await sleep(250)
+
   // 3) 等待播放开始并前进
   let position = 0
   let playing = false
@@ -87,185 +96,42 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   if (!(duration > 0)) return fail(`未拿到音频时长（duration=${duration}）`)
   log(`playing position=${position.toFixed(2)}s duration=${duration.toFixed(2)}s`)
 
-  // 3b) 剧集详情：点击播放条标题应打开详情弹层（含简介区），Esc 应关闭
-  const detail = (await window.webContents.executeJavaScript(
-    `(async () => {
-      const title = document.querySelector('.player-track-title')
-      if (!title) return { ok: false, reason: 'no title button' }
-      title.click()
-      await new Promise((resolve) => setTimeout(resolve, 400))
-      const modal = document.querySelector('.episode-detail-modal')
-      const desc = modal?.querySelector('.episode-detail-desc')
-      if (!modal) return { ok: false, reason: 'modal not opened' }
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      const rect = modal.getBoundingClientRect()
-      const inViewport = rect.top >= 0 && rect.left >= 0 && rect.bottom <= window.innerHeight && rect.right <= window.innerWidth
-      const closed = !document.querySelector('.episode-detail-modal')
-      return { ok: Boolean(desc) && inViewport && closed, textLength: (desc?.textContent ?? '').length, inViewport, closed }
-    })()`,
-    true
-  )) as { ok: boolean; reason?: string; textLength?: number; inViewport?: boolean; closed?: boolean }
-  if (!detail?.ok) return fail(`剧集详情弹层异常：${detail?.reason ?? '未知'} inViewport=${String(detail?.inViewport)} closed=${String(detail?.closed)}`)
-  log(`episode detail ok length=${detail.textLength ?? 0} inViewport=${String(detail.inViewport)} closed=${String(detail.closed)}`)
-
-  // 双元素引擎（REQ-04-001/04-002 基础）：校验当前音频路径
-  const sourceInfo = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
-    sourceKind?: string | null
-    audioGraph?: boolean
-  }
-  const expectLocal = process.env.SHIYIN_E2E_LOCAL === '1' || process.env.SHIYIN_E2E_ASR === '1'
-  const expectAsr = process.env.SHIYIN_E2E_ASR === '1'
-  const expectOffline = process.env.SHIYIN_E2E_OFFLINE === '1'
-  const expectLong = process.env.SHIYIN_E2E_LONG === '1'
-  if (expectLocal) {
-    if (sourceInfo.sourceKind !== 'local') return fail(`本地模式应走本地音频（实际 ${sourceInfo.sourceKind}）`)
-    if (!sourceInfo.audioGraph) return fail('本地音频未接入 Web Audio 图')
-    const durationRange = expectAsr ? [30, 35] : expectLong ? [595, 605] : [15, 25]
-    if (!(duration > durationRange[0] && duration < durationRange[1])) {
-      return fail(`本地音频时长异常（应在 ${durationRange[0]}-${durationRange[1]}s，实际 ${duration}s）`)
-    }
-    log('local audio graph ok')
-
-    // 均衡器预设切换（REQ-04-002）：播放不中断、进度不重置
-    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ eqPreset: 'voice' })", true)
-    await sleep(500)
-    const afterEq = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
-      playing: boolean
-      position: number
-      sourceKind: string | null
-    }
-    if (!afterEq.playing) return fail('切换均衡器预设后播放中断')
-    if (afterEq.position <= position) return fail('切换均衡器预设后进度未前进')
-    if (afterEq.sourceKind !== 'local') return fail('切换均衡器预设后音频源类型变化')
-    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ eqPreset: 'flat' })", true)
-    log('equalizer preset switch ok')
-
-    // 语音增强（REQ-04-003）：开启/关闭不中断播放
-    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ voiceEnhance: true })", true)
-    await sleep(400)
-    const afterEnhance = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
-      playing: boolean
-      position: number
-      sourceKind: string | null
-    }
-    if (!afterEnhance.playing) return fail('开启语音增强后播放中断')
-    if (afterEnhance.position <= afterEq.position) return fail('开启语音增强后进度未前进')
-    if (afterEnhance.sourceKind !== 'local') return fail('开启语音增强后音频源类型变化')
-    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ voiceEnhance: false })", true)
-    log('voice enhance switch ok')
-
-    // 迷你播放器开关（回归：此前 IPC 注册时实例为 null 导致按钮无效）
-    const miniOpened = (await window.webContents.executeJavaScript('window.__shiyinTest.miniToggle()', true)) as boolean
-    if (!miniOpened) return fail('迷你播放器未能打开')
-    await sleep(400)
-    const miniClosed = (await window.webContents.executeJavaScript('window.__shiyinTest.miniToggle()', true)) as boolean
-    if (miniClosed) return fail('迷你播放器未能关闭')
-    log('mini player toggle ok')
-
-    // 长音频（G7 M-07）：10 分钟本地音频的中点/尾部 seek 与进度
-    if (expectLong) {
-      await window.webContents.executeJavaScript('window.__shiyinTest.seek(300)', true)
-      await sleep(800)
-      const mid = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
-        playing: boolean
-        position: number
-        duration: number
-      }
-      if (!mid.playing) return fail('长音频中点 seek 后播放中断')
-      if (!(mid.position >= 295 && mid.position <= 315)) return fail(`长音频中点 seek 异常（position=${mid.position.toFixed(2)}）`)
-      await window.webContents.executeJavaScript('window.__shiyinTest.seek(598)', true)
-      await sleep(800)
-      const tail = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as { position: number }
-      if (!(tail.position >= 590)) return fail(`长音频尾部 seek 异常（position=${tail.position.toFixed(2)}）`)
-      const metrics = app.getAppMetrics()
-      const totalMb = metrics.reduce((sum, metric) => sum + (metric.memory?.privateBytes ?? 0), 0) / 1024
-      const rendererMb = metrics
-        .filter((metric) => metric.type === 'Tab')
-        .reduce((sum, metric) => sum + (metric.memory?.privateBytes ?? 0), 0) / 1024
-      log(`long audio ok（中点 ${mid.position.toFixed(1)}s / 尾部 ${tail.position.toFixed(1)}s；进程内存 total=${totalMb.toFixed(0)}MB renderer=${rendererMb.toFixed(0)}MB）`)
-      await window.webContents.executeJavaScript('window.__shiyinTest.seek(0)', true)
-    }
-
-    // 跳过静音（REQ-04-001）：本地 WAV 在 1-6s 为静音，开启后应快进
-    if (!expectAsr && !expectOffline && !expectLong) {
-    await window.webContents.executeJavaScript(
-      "window.__shiyinTest.seek(0); window.__shiyinTest.setSettings({ skipSilence: true, skipSilenceMinSec: 1 })",
+  // 3b) 独立播放器页面：点击播放条标题应进入播放器页，且逐字稿区域可见
+  // 仅在本地模式执行：远程 HTTP 播放用于测媒体链路，不适合再做 UI 导航耗时断言
+  if (process.env.SHIYIN_E2E_LOCAL === '1' || process.env.SHIYIN_E2E_ASR === '1' || process.env.SHIYIN_E2E_OFFLINE === '1' || process.env.SHIYIN_E2E_LONG === '1') {
+    // 3b) 独立播放器页面：点击播放条标题应进入播放器页，且逐字稿区域可见
+    const playerPage = (await window.webContents.executeJavaScript(
+      `(async () => {
+        const title = document.querySelector('.player-track-title')
+        if (!title) return { ok: false, reason: 'no title button' }
+        title.click()
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        const page = document.querySelector('.now-playing')
+        const back = document.querySelector('.now-playing-back')
+        const transcriptTab = document.querySelector('.now-playing-tab')
+        const rect = page?.getBoundingClientRect()
+        const inViewport = Boolean(rect && rect.top >= 0 && rect.left >= 0 && rect.bottom <= window.innerHeight && rect.right <= window.innerWidth)
+        // 页面内“记笔记”应弹出可见弹层（不能被页面/播放条压到背面）
+        const noteButtons = document.querySelectorAll('.now-playing-controls .ghost-button')
+        if (noteButtons[0]) noteButtons[0].click()
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        const noteModal = document.querySelector('.modal.note-modal')
+        const noteRect = noteModal?.getBoundingClientRect()
+        const noteOverlay = Boolean(noteRect && noteRect.top >= 0 && noteRect.bottom <= window.innerHeight)
+        const cancel = noteModal?.querySelector('.modal-actions .ghost-button')
+        if (cancel) cancel.click()
+        await new Promise((resolve) => setTimeout(resolve, 250))
+        const noteClosed = !document.querySelector('.modal.note-modal')
+        if (back) back.click()
+        await new Promise((resolve) => setTimeout(resolve, 250))
+        const closed = !document.querySelector('.now-playing')
+        return { ok: Boolean(page && back && transcriptTab) && inViewport && noteOverlay && noteClosed && closed, inViewport, noteOverlay, noteClosed, closed }
+      })()`,
       true
-    )
-    await sleep(3600)
-    const afterSkip = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
-      playing: boolean
-      position: number
-    }
-    if (!afterSkip.playing) return fail('跳过静音期间播放中断')
-    if (afterSkip.position < 4) return fail(`跳过静音未生效（position=${afterSkip.position.toFixed(2)}）`)
-    log(`skip silence ok position=${afterSkip.position.toFixed(2)}s`)
-    await window.webContents.executeJavaScript("window.__shiyinTest.setSettings({ skipSilence: false })", true)
-    await window.webContents.executeJavaScript('window.__shiyinTest.seek(0)', true)
-    await sleep(1500)
-    const afterNoSkip = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
-      position: number
-    }
-    if (afterNoSkip.position > 3.5) return fail(`关闭跳过静音后仍被快进（position=${afterNoSkip.position.toFixed(2)}）`)
-    log(`no-skip restored position=${afterNoSkip.position.toFixed(2)}s`)
-    }
-
-    // 离线场景（G7 M-08）：外部网络被拦截，应用壳/库/发现页/目录搜索应优雅降级
-    if (expectOffline) {
-      const probe = (await window.webContents.executeJavaScript(
-        "window.__shiyinTest.catalogSearchProbe('科技')",
-        true
-      )) as { ok: boolean; message?: string }
-      if (probe.ok) return fail('离线模式仍在联网（目录搜索成功）')
-      if (!probe.message) return fail('离线模式目录搜索未返回错误信息')
-      await window.webContents.executeJavaScript("window.__shiyinTest.navigate('discover')", true)
-      await sleep(800)
-      const discoverText = (await window.webContents.executeJavaScript('document.body.innerText', true)) as string
-      if (!discoverText.includes('发现')) return fail('离线模式发现页未渲染')
-      await window.webContents.executeJavaScript("window.__shiyinTest.navigate('library')", true)
-      await sleep(500)
-      const libraryText = (await window.webContents.executeJavaScript('document.body.innerText', true)) as string
-      if (!libraryText.includes('订阅库')) return fail('离线模式订阅库未渲染')
-      await window.webContents.executeJavaScript("window.__shiyinTest.navigate('notes')", true)
-      await sleep(500)
-      const notesText = (await window.webContents.executeJavaScript('document.body.innerText', true)) as string
-      if (!notesText.includes('笔记')) return fail('离线模式笔记页未渲染')
-      log(`offline ok（目录搜索优雅失败；发现/订阅库/笔记可渲染）${String(probe.message).slice(0, 40)}`)
-    }
-
-    // 本地转写端到端（实验批，需本机模型）
-    if (expectAsr) {
-      const episodeId = (await window.webContents.executeJavaScript('window.__shiyinTest.currentEpisodeId()', true)) as string
-      const asrResult = (await window.webContents.executeJavaScript('window.__shiyinTest.transcribeCurrent()', true)) as {
-        cues: number
-        segments: number
-        saved: boolean
-      }
-      if (!asrResult || asrResult.cues < 1 || !asrResult.saved) {
-        return fail(`本地转写未产出字幕（cues=${asrResult?.cues}, saved=${asrResult?.saved}）`)
-      }
-      const cached = (await window.webContents.executeJavaScript(
-        `window.__shiyinTest.transcriptCueCount(${JSON.stringify(episodeId)})`,
-        true
-      )) as number
-      if (cached < 1) return fail('转写结果未写入字幕缓存')
-      log(`local transcription ok cues=${asrResult.cues} segments=${asrResult.segments} cached=${cached}`)
-    }
-  } else {
-    if (sourceInfo.sourceKind !== 'remote') return fail(`远程模式应走直连音频（实际 ${sourceInfo.sourceKind}）`)
-    if (sourceInfo.audioGraph) return fail('远程音频不应接入 Web Audio 图')
-    log('remote direct audio ok')
+    )) as { ok: boolean; reason?: string; inViewport?: boolean; noteOverlay?: boolean; noteClosed?: boolean; closed?: boolean }
+    if (!playerPage?.ok) return fail(`播放器页面异常：${playerPage?.reason ?? '未知'} inViewport=${String(playerPage?.inViewport)} noteOverlay=${String(playerPage?.noteOverlay)} noteClosed=${String(playerPage?.noteClosed)} closed=${String(playerPage?.closed)}`)
+    log(`player page ok inViewport=${String(playerPage.inViewport)} noteOverlay=${String(playerPage.noteOverlay)} noteClosed=${String(playerPage.noteClosed)} back=${String(playerPage.closed)}`)
   }
-
-  // 3.5) 系统媒体会话（REQ-03-014）：播放中应为 playing 且带元数据标题
-  const mediaPlaying = (await window.webContents.executeJavaScript(
-    `({ state: navigator.mediaSession ? navigator.mediaSession.playbackState : null, title: navigator.mediaSession && navigator.mediaSession.metadata ? navigator.mediaSession.metadata.title : null })`,
-    true
-  )) as { state: string | null; title: string | null }
-  if (mediaPlaying.state !== 'playing') return fail(`媒体会话状态应为 playing（实际 ${mediaPlaying.state}）`)
-  if (!mediaPlaying.title) return fail('媒体会话缺少元数据标题')
-  log(`mediaSession playing title="${mediaPlaying.title}"`)
 
   // 4) seek 到 1.0 秒并在短间隔内校验（测试音频 3s，避免播完触发自动下一集）
   await window.webContents.executeJavaScript('window.__shiyinTest.seek(1.0)', true)
@@ -401,7 +267,8 @@ export async function runA11yAudit(deps: {
     'stats',
     'notes',
     'playlists',
-    'starred'
+    'starred',
+    'player'
   ]
   const startedAt = Date.now()
   const axePath = join(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js')

@@ -14,6 +14,7 @@ import { DiscoverView } from './views/DiscoverView'
 import { SearchView } from './views/SearchView'
 import { LibraryView } from './views/LibraryView'
 import { PodcastView } from './views/PodcastView'
+import { PlayerView } from './views/PlayerView'
 import { StarredView } from './views/StarredView'
 import { NotesView } from './views/NotesView'
 import { StatsView } from './views/StatsView'
@@ -97,6 +98,8 @@ function ViewRouter(): JSX.Element {
       return <LibraryView />
     case 'podcast':
       return <PodcastView podcastId={view.podcastId} />
+    case 'player':
+      return <PlayerView episodeId={view.episodeId} />
     case 'starred':
       return <StarredView />
     case 'notes':

@@ -82,6 +82,13 @@ export function TestBridge(): null {
           app.navigate({ name: view } as never)
           return true
         }
+        if (view === 'player') {
+          const episode = app.snapshot?.episodes?.[0]
+          if (episode) {
+            app.navigate({ name: 'player', episodeId: episode.id } as never)
+            return true
+          }
+        }
         if (view === 'podcast') {
           const podcast = app.snapshot?.podcasts?.[0]
           if (podcast) {

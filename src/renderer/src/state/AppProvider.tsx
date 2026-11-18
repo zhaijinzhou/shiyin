@@ -15,6 +15,7 @@ export type View =
   | { name: 'discover' }
   | { name: 'library' }
   | { name: 'podcast'; podcastId: string }
+  | { name: 'player'; episodeId: string }
   | { name: 'starred' }
   | { name: 'notes' }
   | { name: 'playlists' }
@@ -127,6 +128,10 @@ function initialView(): View {
         return { name: 'downloads' }
       case 'settings':
         return { name: 'settings' }
+      case 'player': {
+        const episodeId = params.get('episodeId')
+        return episodeId ? { name: 'player', episodeId } : { name: 'library' }
+      }
       case 'podcast': {
         const podcastId = params.get('podcastId')
         return podcastId ? { name: 'podcast', podcastId } : { name: 'library' }
