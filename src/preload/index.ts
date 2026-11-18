@@ -177,6 +177,9 @@ const api: ShiYinApi = {
   media: {
     probe: (url: string) => invoke<MediaProbeResult>(IPC.mediaProbe, { url })
   },
+  diagnostics: {
+    export: () => invoke(IPC.diagnosticsExport)
+  },
   backups: {
     list: () => invoke(IPC.backupsList),
     restore: (input) => invoke(IPC.backupsRestore, input),

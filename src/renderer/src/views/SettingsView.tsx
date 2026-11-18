@@ -123,6 +123,13 @@ export function SettingsView(): JSX.Element {
     if ((result.imported ?? 0) > 0) app.toast('success', t('toast.migrated', { n: result.imported ?? 0 }))
   }
 
+  const exportDiagnostics = async (): Promise<void> => {
+    const result = await app.runTask(() => api.diagnostics.export(), { silentError: true })
+    if (result && !result.canceled && result.path) {
+      app.toast('success', t('settings.diagnosticsExported', { path: result.path }))
+    }
+  }
+
   const exportProgress = async (): Promise<void> => {
     const result = await app.runTask(() => api.data.exportProgress({}), { silentError: true })
     if (!result || result.canceled) return
@@ -536,6 +543,9 @@ export function SettingsView(): JSX.Element {
               </button>
               <button className="ghost-button" onClick={() => void exportProgress()}>
                 {t('settings.exportProgress')}
+              </button>
+              <button className="ghost-button" onClick={() => void exportDiagnostics()}>
+                {t('settings.exportDiagnostics')}
               </button>
               <button className="ghost-button" onClick={() => void migrateImport()}>
                 {t('settings.migrateImport')}

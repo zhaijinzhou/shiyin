@@ -665,6 +665,8 @@ const zhCN: Dict = {
   'backups.kind.auto': '自动备份',
   'backups.kind.migration': '迁移备份',
   'backups.kind.other': '其他备份',
+  'settings.exportDiagnostics': '导出诊断信息',
+  'settings.diagnosticsExported': '诊断信息已导出到 {path}',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1327,6 +1329,8 @@ const enUS: Dict = {
   'backups.kind.auto': 'Auto backup',
   'backups.kind.migration': 'Migration backup',
   'backups.kind.other': 'Other backup',
+  'settings.exportDiagnostics': 'Export diagnostics',
+  'settings.diagnosticsExported': 'Diagnostics exported to {path}',
   'starred.orphan': 'Show unsubscribed'
 }
 

@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { buildDiagnostics, type DiagnosticsInput } from '../src/shared/diagnostics'
+
+function input(overrides: Partial<DiagnosticsInput> = {}): DiagnosticsInput {
+  return {
+    appVersion: '0.5.13',
+    electronVersion: '33.4.11',
+    chromeVersion: '130.0.6723.191',
+    nodeVersion: '20.0.0',
+    platform: 'win32',
+    arch: 'x64',
+    osRelease: '10.0.26100',
+    schemaVersion: 5,
+    counts: { podcasts: 6, episodes: 22, notes: 3, history: 16, downloads: 4 },
+    settings: { locale: 'zh-CN', autoBackup: true },
+    paths: { userData: 'C:/data', downloadDir: 'C:/downloads' },
+    libraryBytes: 72686,
+    backups: [],
+    asr: null,
+    generatedAt: '2026-11-18T00:00:00.000Z',
+    ...overrides
+  }
+}
+
+describe('诊断信息导出', () => {
+  it('包含应用/系统/数据概要', () => {
+    const result = buildDiagnostics(input()) as Record<string, unknown>
+    expect((result.app as { version: string }).version).toBe('0.5.13')
+    expect((result.system as { platform: string }).platform).toBe('win32')
+    expect((result.data as { schemaVersion: number }).schemaVersion).toBe(5)
+    expect((result.data as { counts: { notes: number } }).counts.notes).toBe(3)
+  })
+
+  it('不包含笔记正文或音频内容字段', () => {
+    const result = buildDiagnostics(input()) as Record<string, unknown>
+    const text = JSON.stringify(result)
+    expect(text).not.toContain('notesText')
+    expect(text).not.toContain('audioUrl')
+    expect(text).not.toContain('transcript')
+  })
+
+  it('设置原样保留非敏感项', () => {
+    const result = buildDiagnostics(input()) as { settings: Record<string, unknown> }
+    expect(result.settings.autoBackup).toBe(true)
+    expect(result.settings.locale).toBe('zh-CN')
+  })
+})

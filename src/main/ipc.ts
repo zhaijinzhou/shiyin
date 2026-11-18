@@ -23,6 +23,8 @@ import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown, obsidianFileName } 
 import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { classifyBackupFile } from '@shared/backup'
+import { buildDiagnostics } from '@shared/diagnostics'
+import { release as osRelease } from 'node:os'
 import { parseMigrationFile } from './feed/migration'
 import type { NoteSyncService } from './notes/sync'
 import type { SearchService } from './search-service'
@@ -1004,6 +1006,59 @@ export function registerIpcHandlers(context: IpcContext): void {
       result.finalUrl = probeTarget
     }
     return result
+  })
+
+  handle(IPC.diagnosticsExport, async () => {
+    const userData = app.getPath('userData')
+    const libraryFile = join(userData, 'library.json')
+    const snapshot = context.getSnapshot()
+    const backupsDir = join(userData, 'backups')
+    const backups = existsSync(backupsDir)
+      ? readdirSync(backupsDir)
+          .filter((name) => name.endsWith('.json'))
+          .map((name) => {
+            try {
+              const stats = statSync(join(backupsDir, name))
+              return { fileName: name, size: stats.size, mtime: stats.mtimeMs, kind: classifyBackupFile(name) }
+            } catch {
+              return null
+            }
+          })
+          .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+          .sort((a, b) => b.mtime - a.mtime)
+      : []
+    const diagnostics = buildDiagnostics({
+      appVersion: app.getVersion(),
+      electronVersion: process.versions.electron ?? '',
+      chromeVersion: process.versions.chrome ?? '',
+      nodeVersion: process.versions.node ?? '',
+      platform: process.platform,
+      arch: process.arch,
+      osRelease: osRelease(),
+      schemaVersion: snapshot.schemaVersion,
+      counts: {
+        podcasts: snapshot.podcasts.length,
+        episodes: snapshot.episodes.length,
+        notes: snapshot.notes.length,
+        history: snapshot.history.length,
+        downloads: snapshot.episodes.filter((episode) => episode.download.state === 'done').length
+      },
+      settings: { ...store.getSettings() },
+      paths: { userData, downloadDir: store.getSettings().downloadDir },
+      libraryBytes: existsSync(libraryFile) ? statSync(libraryFile).size : 0,
+      backups,
+      asr: context.asr?.manager.status() ?? null,
+      generatedAt: new Date().toISOString()
+    })
+    const target = await saveAs(context.getWindow(), {
+      title: '导出诊断信息',
+      defaultPath: join(app.getPath('documents'), `shiyin-diagnostics-${new Date().toISOString().slice(0, 10)}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (!target) return { canceled: true }
+    writeFileSync(`${target}.tmp`, JSON.stringify(diagnostics, null, 2), 'utf8')
+    renameSync(`${target}.tmp`, target)
+    return { canceled: false, path: target }
   })
 
   handle(IPC.backupsList, async () => {
