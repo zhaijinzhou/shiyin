@@ -29,7 +29,7 @@ export function mediaHeaderProfiles(target: URL): MediaHeaderProfile[] {
     accept: '*/*',
     'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8'
   }
-  return [
+  const profiles: MediaHeaderProfile[] = [
     {
       id: 'browser+referer+sec-fetch',
       headers: {
@@ -62,4 +62,14 @@ export function mediaHeaderProfiles(target: URL): MediaHeaderProfile[] {
     },
     { id: 'minimal', headers: { accept: '*/*' } }
   ]
+  // 实测（2026-11-18）：喜马拉雅 CDN 对桌面 Chrome UA/Sec-Fetch 返回 403，
+  // 对移动端 Safari / AppleCoreMedia 返回 206 audio/mp4；优先使用可用组合，避免每次都先 3 次 403。
+  if (/(^|\.)(ximalaya|xmcdn)\.com$/i.test(target.hostname)) {
+    const preferred = ['mobile-no-referer', 'ios-no-reference']
+    return [
+      ...preferred.map((id) => profiles.find((profile) => profile.id === id)).filter((profile): profile is MediaHeaderProfile => Boolean(profile)),
+      ...profiles.filter((profile) => !preferred.includes(profile.id))
+    ]
+  }
+  return profiles
 }

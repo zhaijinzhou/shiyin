@@ -5,6 +5,7 @@ import {
   mediaSessionPlaybackState
 } from '../src/shared/media-session'
 import { normalizeXimalayaAudioUrl } from '../src/shared/media'
+import { mediaHeaderProfiles } from '../src/main/lib/media-headers'
 
 function podcast(id: string, title: string, imageUrl = 'https://example.com/podcast.jpg'): Podcast {
   return {
@@ -121,5 +122,18 @@ describe('喜马拉雅音频地址规范化', () => {
 
   it('无效 URL 原样返回', () => {
     expect(normalizeXimalayaAudioUrl('not a url')).toBe('not a url')
+  })
+})
+
+describe('喜马拉雅请求头优先级', () => {
+  it('优先移动端 Safari，再 AppleCoreMedia', () => {
+    const profiles = mediaHeaderProfiles(new URL('https://aod.cos.tx.xmcdn.com/storages/a.m4a'))
+    expect(profiles[0].id).toBe('mobile-no-referer')
+    expect(profiles[1].id).toBe('ios-no-reference')
+  })
+
+  it('非喜马拉雅地址保持浏览器优先', () => {
+    const profiles = mediaHeaderProfiles(new URL('https://example.com/a.m4a'))
+    expect(profiles[0].id).toBe('browser+referer+sec-fetch')
   })
 })
