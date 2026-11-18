@@ -58,6 +58,8 @@ export interface IpcContext {
   broadcastSnapshot(): void
   emit(event: AppEvent): void
   getWindow(): BrowserWindow | null
+  /** 关闭主窗口（统一处理关闭到托盘/退出）。 */
+  closeWindow?: () => void
   appVersion: string
   /** 设置变更后的副作用（如重新注册全局快捷键）。 */
   onSettingsChanged?: (settings: Settings) => void
@@ -896,7 +898,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.miniWindow?.dispatchCommand(payload.command, seekTo)
   })
 
-  ipcMain.handle(IPC.winMinimize, () => {
+  // preload 使用 ipcRenderer.send，因此这里必须用 ipcMain.on（handle 只响应 invoke）
+  ipcMain.on(IPC.winMinimize, () => {
     context.getWindow()?.minimize()
   })
   ipcMain.handle(IPC.winToggleMaximize, () => {
@@ -906,8 +909,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     else window.maximize()
     return window.isMaximized()
   })
-  ipcMain.handle(IPC.winClose, () => {
-    context.getWindow()?.close()
+  ipcMain.on(IPC.winClose, () => {
+    if (context.closeWindow) context.closeWindow()
+    else context.getWindow()?.close()
   })
   ipcMain.handle(IPC.winIsMaximized, () => context.getWindow()?.isMaximized() ?? false)
 }

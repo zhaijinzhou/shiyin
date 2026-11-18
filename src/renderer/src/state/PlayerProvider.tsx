@@ -420,9 +420,20 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       setStatus((current) => ({ ...current, playing: true, error: null }))
       if (fadeMs > 0) fadeVolumeTo(settingsRef.current.volume, fadeMs)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      setStatus((current) => ({ ...current, playing: false, error: t('error.audio') }))
-      toast('error', `${t('player.error', { message })}`)
+      const src = audio.currentSrc || audio.src || ''
+      const code = audio.error?.code ?? 0
+      let host = ''
+      if (src) {
+        try {
+          host = new URL(src).host
+        } catch {
+          host = src.slice(0, 80)
+        }
+      }
+      console.error('[player] play rejected', { code, host, src, error })
+      const message = src ? t('player.errorDetailed', { code: String(code), host }) : t('player.noSource')
+      setStatus((current) => ({ ...current, playing: false, error: message }))
+      toast('error', message)
     }
   }, [ensureAudio, fadeVolumeTo, t, toast])
 
@@ -433,6 +444,12 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const episode = data?.episodes.find((item) => item.id === episodeId)
       if (!episode) return
       const src = audioSrcFor(episode)
+      if (!src) {
+        const message = t('player.noSource')
+        setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
+        toast('error', message)
+        return
+      }
       const useProcessed = /^shiyin-media:\/\//i.test(src) || src.startsWith('blob:')
       const audio = useProcessed ? ensureProcessedAudio() : ensurePlainAudio()
       if (audioRef.current && audioRef.current !== audio) {

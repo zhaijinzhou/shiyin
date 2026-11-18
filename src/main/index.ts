@@ -138,6 +138,35 @@ function broadcastSnapshot(): void {
   mainWindow.webContents.send(IPC.snapshotPush, getSnapshot())
 }
 
+/**
+ * 处理“关闭窗口”请求（标题栏 X / 系统关闭统一入口）。
+ * - closeToTray 且托盘可用：先 toast 提示，再隐藏；避免用户以为按钮无反应。
+ * - 否则：保存并退出应用。
+ */
+function requestCloseWindow(): void {
+  const window = mainWindow
+  if (!window || window.isDestroyed()) return
+  const settings = store.getSettings()
+  if (settings.closeToTray && tray) {
+    emitEvent({
+      type: 'toast',
+      level: 'info',
+      message:
+        settings.locale === 'en-US'
+          ? 'Minimized to tray. Click the tray icon to reopen (disable "Close to tray" in Settings to quit).'
+          : '已最小化到托盘，点击任务栏托盘图标可恢复（可在设置中关闭「关闭窗口时最小化到托盘」）'
+    })
+    saveWindowStateNow()
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide()
+    }, 500)
+    return
+  }
+  quitting = true
+  store.flushNow()
+  app.quit()
+}
+
 function emitEvent(event: AppEvent): void {
   if (!mainWindow || mainWindow.isDestroyed()) return
   mainWindow.webContents.send(IPC.eventPush, event)
@@ -354,6 +383,7 @@ async function bootstrap(): Promise<void> {
     broadcastSnapshot,
     emit: emitEvent,
     getWindow: () => mainWindow,
+    closeWindow: () => requestCloseWindow(),
     getManifest: () => manifest,
     appVersion: app.getVersion(),
     onSettingsChanged: () => {
@@ -486,6 +516,16 @@ function registerCustomProtocol(): void {
 /* 窗口                                                                */
 /* ------------------------------------------------------------------ */
 
+function saveWindowStateNow(): void {
+  const window = mainWindow
+  if (!window || window.isDestroyed()) return
+  try {
+    windowStateStore.saveMain(window.getNormalBounds(), window.isMaximized())
+  } catch (error) {
+    console.error('[window-state] save failed', error)
+  }
+}
+
 function createWindow(): void {
   // 窗口位置/大小记忆（REQ-11-007）：多显示器下校验可见性，否则回退主屏居中
   const savedMain = windowStateStore.read().main
@@ -531,28 +571,51 @@ function createWindow(): void {
     const elapsed = Date.now() - processStartedAt
     console.log(`[perf] window-ready ${elapsed}ms`)
   })
+
+  // 关闭按钮探针（自动化回归；仅 SHIYIN_CLOSE_PROBE=1）
+  if (process.env.SHIYIN_CLOSE_PROBE === '1') {
+    mainWindow.once('ready-to-show', () => {
+      setTimeout(() => {
+        void (async () => {
+          const win = mainWindow
+          if (!win) return
+          const rect = (await win.webContents.executeJavaScript(
+            "(() => { const el = document.querySelector('.window-close'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()",
+            true
+          )) as { x: number; y: number } | null
+          if (!rect) {
+            console.log('[close-probe] no-button')
+            app.exit(2)
+            return
+          }
+          await win.webContents.executeJavaScript("window.__probeClicked = false; document.querySelector('.window-close').addEventListener('click', () => { window.__probeClicked = true })", true)
+          win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 })
+          win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 })
+          setTimeout(async () => {
+            const clicked = (await win.webContents.executeJavaScript('window.__probeClicked === true', true)) as boolean
+            if (!clicked) await win.webContents.executeJavaScript('window.api.window.close()', true)
+            setTimeout(() => {
+              const visible = mainWindow?.isVisible() ?? false
+              const destroyed = mainWindow?.isDestroyed() ?? true
+              console.log(`[close-probe] clicked=${clicked} visible=${visible} destroyed=${destroyed}`)
+              app.exit(0)
+            }, 1200)
+          }, 300)
+        })()
+      }, 800)
+    })
+  }
   mainWindow.on('resize', scheduleWindowStateSave)
   mainWindow.on('move', scheduleWindowStateSave)
   mainWindow.on('maximize', scheduleWindowStateSave)
   mainWindow.on('unmaximize', scheduleWindowStateSave)
   mainWindow.on('close', saveWindowState)
 
-  let trayHintShown = false
   mainWindow.on('close', (event) => {
     if (quitting) return
     if (store.getSettings().closeToTray && tray) {
       event.preventDefault()
-      mainWindow?.hide()
-      // 用户反馈「点关闭没反应」：首次隐藏到托盘时提示如何找回窗口（可通过设置关闭该行为）
-      if (!trayHintShown) {
-        trayHintShown = true
-        notify(
-          store.getSettings().locale === 'en-US' ? 'ShiYin is still running' : '拾音仍在后台运行',
-          store.getSettings().locale === 'en-US'
-            ? 'Click the tray icon to reopen, or disable "Close to tray" in Settings.'
-            : '点击任务栏托盘图标可恢复窗口；可在设置中关闭「关闭窗口时最小化到托盘」。'
-        )
-      }
+      requestCloseWindow()
     }
   })
 

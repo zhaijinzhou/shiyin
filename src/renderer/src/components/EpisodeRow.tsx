@@ -64,6 +64,7 @@ export function EpisodeRow({
 }: EpisodeRowProps): JSX.Element {
   const { t, locale } = useI18n()
   const player = usePlayer()
+  const app = useApp()
   const actions = useEpisodeActions(episode)
 
   const isCurrent = player.status.episodeId === episode.id
@@ -226,6 +227,24 @@ export function EpisodeRow({
             <button role="menuitem" onClick={() => openTranscript(episode.id)}>
               {t('transcript.open')}
             </button>
+            {episode.audioUrl ? (
+              <>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(episode.audioUrl).then(
+                      () => app.toast('success', t('player.audioUrlCopied')),
+                      () => app.toast('error', t('player.audioUrlCopyFailed'))
+                    )
+                  }}
+                >
+                  {t('player.copyAudioUrl')}
+                </button>
+                <button role="menuitem" onClick={() => void api.app.openExternal(episode.audioUrl)}>
+                  {t('player.openAudioInBrowser')}
+                </button>
+              </>
+            ) : null}
             {extraMenuItems ?? null}
           </div>
         </details>

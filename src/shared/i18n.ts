@@ -642,6 +642,11 @@ const zhCN: Dict = {
   'discover.back': '返回分类',
   'player.localFallback': '本地文件不可用，已尝试在线播放',
   'player.errorDetailed': '播放失败（{host}，错误码 {code}）',
+  'player.noSource': '该单集没有可用的音频地址（可能源未提供 enclosure）',
+  'player.copyAudioUrl': '复制音频地址',
+  'player.openAudioInBrowser': '在浏览器打开音频地址',
+  'player.audioUrlCopied': '音频地址已复制',
+  'player.audioUrlCopyFailed': '复制失败，请检查剪贴板权限',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1281,6 +1286,11 @@ const enUS: Dict = {
   'discover.back': 'Back to categories',
   'player.localFallback': 'Local file unavailable; trying online audio',
   'player.errorDetailed': 'Playback failed ({host}, error code {code})',
+  'player.noSource': 'This episode has no playable audio URL',
+  'player.copyAudioUrl': 'Copy audio URL',
+  'player.openAudioInBrowser': 'Open audio URL in browser',
+  'player.audioUrlCopied': 'Audio URL copied',
+  'player.audioUrlCopyFailed': 'Copy failed; check clipboard permission',
   'starred.orphan': 'Show unsubscribed'
 }
 

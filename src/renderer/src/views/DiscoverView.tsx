@@ -317,11 +317,25 @@ export function DiscoverView(): JSX.Element {
   }
 
   const clearFilters = (): void => setFilters(EMPTY_CATALOG_FILTERS)
+  const resetDiscover = (): void => {
+    setMode('idle')
+    setResult(null)
+    setTerm('')
+    setActiveGenreId(null)
+    setPreview(null)
+    setPeople(null)
+  }
+  const showDiscoverBack = mode !== 'idle' || Boolean(preview) || Boolean(people)
 
   return (
     <div className="view discover-view">
       <header className="view-header discover-header">
-        <div>
+        <div className="discover-heading">
+          {showDiscoverBack ? (
+            <button className="ghost-button small discover-back" onClick={resetDiscover}>
+              ← {t('discover.back')}
+            </button>
+          ) : null}
           <h1 className="view-title">{t('discover.title')}</h1>
           <p className="view-subtitle">{t('discover.pasteFeed')}</p>
         </div>
@@ -489,19 +503,6 @@ export function DiscoverView(): JSX.Element {
               {t('discover.resultCount', { n: filteredResult.items.length })}
               {hasActiveFilters(filters) ? ` · ${t('discover.filterActiveNote')}` : ''}
             </span>
-            <button
-              className="ghost-button small"
-              onClick={() => {
-                setMode('idle')
-                setResult(null)
-                setTerm('')
-                setActiveGenreId(null)
-                setPreview(null)
-                setPeople(null)
-              }}
-            >
-              {t('discover.back')}
-            </button>
             <button className={`ghost-button small ${filterOpen ? 'is-active' : ''}`} onClick={() => setFilterOpen((value) => !value)}>
               <Icon name="search" size={14} />
               {t('discover.filter')}
