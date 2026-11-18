@@ -116,3 +116,35 @@ export function formatAllNotesMarkdown(input: {
   }
   return lines.join('\n')
 }
+
+/**
+ * Obsidian 文件夹导出的文件名（REQ-07-004）：
+ * `YYYY-MM-DD - 节目 - 单集.md`，去除 Windows 非法字符，限制长度；重名时追加序号。
+ */
+export function obsidianFileName(
+  episode: Episode,
+  podcast: Podcast | null | undefined,
+  exportedAt: string,
+  used: Set<string> = new Set()
+): string {
+  const date = new Date(exportedAt)
+  const stamp = Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : 'unknown-date'
+  const sanitize = (value: string): string =>
+    value
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80)
+  const parts = [stamp, podcast?.title ?? '', episode.title]
+    .map(sanitize)
+    .filter((part) => part.length > 0)
+  const base = parts.join(' - ') || episode.id
+  let candidate = `${base}.md`
+  let index = 2
+  while (used.has(candidate)) {
+    candidate = `${base} (${index}).md`
+    index += 1
+  }
+  used.add(candidate)
+  return candidate
+}

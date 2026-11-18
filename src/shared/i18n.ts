@@ -649,6 +649,8 @@ const zhCN: Dict = {
   'player.audioUrlCopyFailed': '复制失败，请检查剪贴板权限',
   'player.probeAudioUrl': '诊断音频地址（复制结果）',
   'player.probeCopied': '诊断结果已复制，请发给开发者',
+  'notes.exportObsidian': '导出到 Obsidian 文件夹',
+  'notes.exportedObsidian': '已导出 {n} 个单集笔记到 {path}{failed}',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1295,6 +1297,8 @@ const enUS: Dict = {
   'player.audioUrlCopyFailed': 'Copy failed; check clipboard permission',
   'player.probeAudioUrl': 'Diagnose audio URL (copy result)',
   'player.probeCopied': 'Diagnostics copied; please send to developer',
+  'notes.exportObsidian': 'Export to Obsidian folder',
+  'notes.exportedObsidian': 'Exported {n} episode notes to {path}{failed}',
   'starred.orphan': 'Show unsubscribed'
 }
 

@@ -107,6 +107,16 @@ export function NotesView(): JSX.Element {
     await app.runTask(() => api.notes.remove({ noteId: target.id }), { successToast: t('notes.deleted') })
   }
 
+  const exportObsidian = async (): Promise<void> => {
+    const result = await app.runTask(() => api.notes.exportObsidian({}), { silentError: true })
+    if (result && !result.canceled && result.path) {
+      app.toast(
+        result.failed > 0 ? 'info' : 'success',
+        t('notes.exportedObsidian', { n: result.count, path: result.path, failed: result.failed })
+      )
+    }
+  }
+
   const exportMarkdown = async (episodeId?: string): Promise<void> => {
     const result = await app.runTask(() => api.notes.exportMarkdown(episodeId ? { episodeId } : {}), { silentError: true })
     if (result && !result.canceled && result.path) {
@@ -178,6 +188,10 @@ export function NotesView(): JSX.Element {
               ))}
             </select>
           ) : null}
+          <button className="ghost-button" disabled={notes.length === 0} onClick={() => void exportObsidian()}>
+            <Icon name="note" size={15} />
+            {t('notes.exportObsidian')}
+          </button>
           <button className="ghost-button" disabled={notes.length === 0} onClick={() => void exportMarkdown()}>
             <Icon name="external" size={15} />
             {t('notes.export')}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Episode, Note, Podcast } from '@shared/contracts'
-import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '../src/shared/notes'
+import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown, obsidianFileName } from '../src/shared/notes'
 
 const podcast = { id: 'p1', title: '科技早知道' } as Podcast
 
@@ -135,5 +135,27 @@ describe('formatAllNotesMarkdown（全库导出）', () => {
     expect(markdown).toContain('## 来源不可用')
     expect(markdown).toContain('孤儿笔记')
     expect(markdown).toContain('来源单集已不存在')
+  })
+})
+
+describe('Obsidian 文件夹导出文件名（REQ-07-004）', () => {
+  it('包含日期、节目与单集名，并替换非法字符', () => {
+    const demo = { ...episode('ep1'), title: '第 1 期: A/B "测试"?' }
+    const name = obsidianFileName(demo, { ...podcast, title: '科技/早知道' }, '2026-11-18T03:00:00.000Z')
+    expect(name).toBe('2026-11-18 - 科技_早知道 - 第 1 期_ A_B _测试__.md')
+  })
+
+  it('重名时追加序号', () => {
+    const used = new Set<string>()
+    const demo = episode('ep2')
+    const first = obsidianFileName(demo, podcast, '2026-11-18T03:00:00.000Z', used)
+    const second = obsidianFileName(demo, podcast, '2026-11-18T03:00:00.000Z', used)
+    expect(first).not.toBe(second)
+    expect(second).toMatch(/ \(2\)\.md$/)
+  })
+
+  it('日期无效时使用 unknown-date', () => {
+    const name = obsidianFileName(episode('ep3'), null, 'not-a-date')
+    expect(name.startsWith('unknown-date')).toBe(true)
   })
 })

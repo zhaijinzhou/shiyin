@@ -860,6 +860,8 @@ export interface ShiYinApi {
     remove(input: { noteId: string }): Promise<void>
     /** 导出 Markdown（episodeId 缺省导出全部笔记）。 */
     exportMarkdown(input: { episodeId?: string }): Promise<{ canceled: boolean; path?: string; count: number }>
+    /** 导出到 Obsidian 文件夹（每单集一个 Markdown，REQ-07-004）。 */
+    exportObsidian(input: { episodeId?: string }): Promise<{ canceled: boolean; path?: string; count: number; failed: number }>
     /** 生成分享卡片图片（SVG，REQ-07-008）。 */
     exportCard(input: { noteId: string; theme?: 'dark' | 'light' }): Promise<{ canceled: boolean; path?: string }>
   }
@@ -1063,6 +1065,7 @@ export const IPC = {
   notesUpdate: 'shiyin:notes:update',
   notesRemove: 'shiyin:notes:remove',
   notesExportMarkdown: 'shiyin:notes:export-markdown',
+  notesExportObsidian: 'shiyin:notes:export-obsidian',
   notesExportCard: 'shiyin:notes:export-card',
   coversResolve: 'shiyin:covers:resolve',
   noteSyncProviders: 'shiyin:note-sync:providers',

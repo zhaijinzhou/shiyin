@@ -19,7 +19,7 @@ import { mediaHeaderProfiles } from './lib/media-headers'
 import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
-import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown } from '@shared/notes'
+import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown, obsidianFileName } from '@shared/notes'
 import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { parseMigrationFile } from './feed/migration'
@@ -385,6 +385,52 @@ export function registerIpcHandlers(context: IpcContext): void {
     writeFileSync(`${target}.tmp`, content, 'utf8')
     renameSync(`${target}.tmp`, target)
     return { canceled: false, path: target, count: notes.length }
+  })
+
+  handle(IPC.notesExportObsidian, async (input?: { episodeId?: string }) => {
+    const episodeId = input?.episodeId ? String(input.episodeId) : undefined
+    const notes = episodeId ? store.getNotesForEpisode(episodeId) : store.getNotes()
+    if (notes.length === 0) return { canceled: true, count: 0, failed: 0 }
+    const window = context.getWindow()
+    const picked = window
+      ? await dialog.showOpenDialog(window, {
+          title: '选择 Obsidian 库文件夹',
+          properties: ['openDirectory', 'createDirectory']
+        })
+      : { canceled: true, filePaths: [] }
+    if (picked.canceled || !picked.filePaths[0]) return { canceled: true, count: 0, failed: 0 }
+    const folder = picked.filePaths[0]
+    const exportedAt = new Date().toISOString()
+    const groups = new Map<string, typeof notes>()
+    for (const note of notes) {
+      const group = groups.get(note.episodeId) ?? []
+      group.push(note)
+      groups.set(note.episodeId, group)
+    }
+    const used = new Set<string>()
+    let count = 0
+    let failed = 0
+    for (const [id, groupNotes] of groups) {
+      const episode = store.getEpisode(id)
+      if (!episode) continue
+      const fileName = obsidianFileName(episode, store.getPodcast(episode.podcastId), exportedAt, used)
+      const target = join(folder, fileName)
+      const content = formatEpisodeNotesMarkdown({
+        podcast: store.getPodcast(episode.podcastId),
+        episode,
+        notes: groupNotes,
+        exportedAt
+      })
+      try {
+        writeFileSync(`${target}.tmp`, content, 'utf8')
+        renameSync(`${target}.tmp`, target)
+        count += 1
+      } catch (error) {
+        failed += 1
+        console.error('[notes] obsidian export failed', target, error)
+      }
+    }
+    return { canceled: false, path: folder, count, failed }
   })
 
   handle(IPC.notesExportCard, async (input: { noteId: string; theme?: 'dark' | 'light' }) => {
