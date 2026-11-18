@@ -87,6 +87,26 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   if (!(duration > 0)) return fail(`未拿到音频时长（duration=${duration}）`)
   log(`playing position=${position.toFixed(2)}s duration=${duration.toFixed(2)}s`)
 
+  // 3b) 剧集详情：点击播放条标题应打开详情弹层（含简介区），Esc 应关闭
+  const detail = (await window.webContents.executeJavaScript(
+    `(async () => {
+      const title = document.querySelector('.player-track-title')
+      if (!title) return { ok: false, reason: 'no title button' }
+      title.click()
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      const modal = document.querySelector('.episode-detail-modal')
+      const desc = modal?.querySelector('.episode-detail-desc')
+      if (!modal) return { ok: false, reason: 'modal not opened' }
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      const closed = !document.querySelector('.episode-detail-modal')
+      return { ok: Boolean(desc) && closed, textLength: (desc?.textContent ?? '').length, closed }
+    })()`,
+    true
+  )) as { ok: boolean; reason?: string; textLength?: number; closed?: boolean }
+  if (!detail?.ok) return fail(`剧集详情弹层异常：${detail?.reason ?? '未知'} closed=${String(detail?.closed)}`)
+  log(`episode detail ok length=${detail.textLength ?? 0} closed=${String(detail.closed)}`)
+
   // 双元素引擎（REQ-04-001/04-002 基础）：校验当前音频路径
   const sourceInfo = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {
     sourceKind?: string | null
