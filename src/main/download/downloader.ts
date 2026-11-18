@@ -4,6 +4,7 @@ import type { DownloadState, Episode, Podcast } from '@shared/contracts'
 import { AppError } from '../lib/errors'
 import { assertHttpUrl } from '../lib/http'
 import { normalizeXimalayaAudioUrl } from '@shared/media'
+import { mediaHeaderProfiles } from '../lib/media-headers'
 import type { DownloadManifest } from './manifest'
 import type { LibraryStore } from '../store/library-store'
 
@@ -259,7 +260,24 @@ export class DownloadManager {
     if (existingBytes > 0) headers.range = `bytes=${existingBytes}-`
 
     const requestUrl = normalizeXimalayaAudioUrl(url.toString())
-    const response = await fetch(requestUrl, { signal, headers, redirect: 'follow' })
+    let response: globalThis.Response | null = null
+    const targetUrl = new URL(requestUrl)
+    for (const profile of mediaHeaderProfiles(targetUrl)) {
+      const attemptHeaders: Record<string, string> = { ...profile.headers }
+      if (existingBytes > 0) attemptHeaders.range = `bytes=${existingBytes}-`
+      const attempt = await fetch(requestUrl, { signal, headers: attemptHeaders, redirect: 'follow' })
+      if (attempt.ok || attempt.status === 206) {
+        response = attempt
+        break
+      }
+      try {
+        await attempt.body?.cancel()
+      } catch {
+        /* ignore */
+      }
+      response = attempt
+    }
+    if (!response) throw new AppError('network', 'no header profile succeeded')
     if (!response.ok && response.status !== 206) {
       throw new AppError('http', `HTTP ${response.status}`)
     }

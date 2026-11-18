@@ -53,9 +53,9 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
   const probeAudio = (await window.webContents.executeJavaScript(
     'window.__shiyinTest.mediaProbe(' + JSON.stringify(audioUrl) + ')',
     true
-  )) as { ok: boolean; status: number | null; contentType: string | null; error: string | null }
+  )) as { ok: boolean; status: number | null; contentType: string | null; error: string | null; attempts?: unknown[] }
   if (!probeAudio?.ok) return fail('媒体地址探测失败：status=' + String(probeAudio?.status) + ' ' + String(probeAudio?.error ?? ''))
-  log('media probe ok status=' + probeAudio.status + ' type=' + probeAudio.contentType)
+  log('media probe ok status=' + probeAudio.status + ' type=' + probeAudio.contentType + ' attempts=' + String(probeAudio.attempts?.length ?? 0))
   log(`test hook ready in ${Date.now() - startedAt}ms`)
 
   // 2) 播放测试音频

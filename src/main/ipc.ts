@@ -15,6 +15,7 @@ import {
   type TraceCategory
 } from '@shared/contracts'
 import { normalizeXimalayaAudioUrl } from '@shared/media'
+import { mediaHeaderProfiles } from './lib/media-headers'
 import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
@@ -876,7 +877,8 @@ export function registerIpcHandlers(context: IpcContext): void {
       finalUrl: null as string | null,
       referer: null as string | null,
       bodyPreview: null as string | null,
-      error: null as string | null
+      error: null as string | null,
+      attempts: [] as Array<{ profile: string; status: number | null; contentType: string | null; error: string | null; bodyPreview: string | null }>
     }
     let target: URL
     try {
@@ -903,33 +905,56 @@ export function registerIpcHandlers(context: IpcContext): void {
       ? 'https://www.ximalaya.com/'
       : `${target.protocol}//${target.host}/`
     result.referer = headers.referer
-    try {
-      const response = await net.fetch(probeTarget, { headers, redirect: 'follow' })
-      result.status = response.status
-      result.ok = response.ok || response.status === 206
-      result.contentType = response.headers.get('content-type')
-      const length = response.headers.get('content-length')
-      result.contentLength = length ? Number(length) : null
-      result.acceptRanges = response.headers.get('accept-ranges')
-      result.finalUrl = response.url || probeTarget
-      const type = (result.contentType ?? '').toLowerCase()
-      const wantsBody = result.status >= 400 || type.includes('text/') || type.includes('json')
-      if (wantsBody) {
-        try {
-          const text = await response.text()
-          result.bodyPreview = text.slice(0, 300)
-        } catch {
-          /* ignore */
-        }
-      } else {
-        try {
-          await response.body?.cancel()
-        } catch {
-          /* ignore */
-        }
+    const targetUrl = new URL(probeTarget)
+    for (const profile of mediaHeaderProfiles(targetUrl)) {
+      const attemptHeaders: Record<string, string> = { ...profile.headers, range: 'bytes=0-1023' }
+      const attempt: { profile: string; status: number | null; contentType: string | null; error: string | null; bodyPreview: string | null } = {
+        profile: profile.id,
+        status: null,
+        contentType: null,
+        error: null,
+        bodyPreview: null
       }
-    } catch (error) {
-      result.error = error instanceof Error ? error.message : String(error)
+      try {
+        const response = await net.fetch(probeTarget, { headers: attemptHeaders, redirect: 'follow' })
+        attempt.status = response.status
+        attempt.contentType = response.headers.get('content-type')
+        const ok = response.ok || response.status === 206
+        const type = (attempt.contentType ?? '').toLowerCase()
+        if (!ok || type.includes('text/') || type.includes('json')) {
+          try {
+            attempt.bodyPreview = (await response.text()).slice(0, 300)
+          } catch {
+            /* ignore */
+          }
+        } else {
+          try {
+            await response.body?.cancel()
+          } catch {
+            /* ignore */
+          }
+        }
+        if (ok && result.status === null) {
+          result.status = response.status
+          result.ok = true
+          result.contentType = attempt.contentType
+          const length = response.headers.get('content-length')
+          result.contentLength = length ? Number(length) : null
+          result.acceptRanges = response.headers.get('accept-ranges')
+          result.finalUrl = response.url || probeTarget
+          result.bodyPreview = attempt.bodyPreview
+        }
+      } catch (error) {
+        attempt.error = error instanceof Error ? error.message : String(error)
+      }
+      result.attempts.push(attempt)
+    }
+    if (!result.ok) {
+      const last = result.attempts[result.attempts.length - 1]
+      result.status = last?.status ?? null
+      result.contentType = last?.contentType ?? null
+      result.bodyPreview = last?.bodyPreview ?? null
+      result.finalUrl = probeTarget
     }
     return result
   })

@@ -139,6 +139,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const pendingRestoreRef = useRef(0)
   const localFallbackTriedRef = useRef<Set<string>>(new Set())
   const lastLocalSaveAtRef = useRef(0)
+  const suppressPlaybackErrorRef = useRef(false)
   const switchFadeAtRef = useRef(0)
 
   statusRef.current = status
@@ -415,6 +416,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
     }
     const fadeMs = Math.round(settingsRef.current.crossfadeSec * 1000)
     if (fadeMs > 0) audio.volume = 0
+    suppressPlaybackErrorRef.current = false
     try {
       await audio.play()
       setStatus((current) => ({ ...current, playing: true, error: null }))
@@ -431,6 +433,10 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         }
       }
       console.error('[player] play rejected', { code, host, src, error })
+      if (suppressPlaybackErrorRef.current) {
+        setStatus((current) => ({ ...current, playing: false, buffering: false, error: null }))
+        return
+      }
       const message = src ? t('player.errorDetailed', { code: String(code), host }) : t('player.noSource')
       setStatus((current) => ({ ...current, playing: false, error: message }))
       toast('error', message)
@@ -628,6 +634,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const saved = JSON.parse(raw) as { episodeId?: string; position?: number }
       if (!saved.episodeId) return
       if (!snapshot.episodes.some((episode) => episode.id === saved.episodeId)) return
+      suppressPlaybackErrorRef.current = true
       loadEpisode(saved.episodeId, { autoplay: false })
       pendingRestoreRef.current = Number(saved.position) || 0
     } catch {
@@ -889,6 +896,10 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         host = (audio.currentSrc || audio.src || '').slice(0, 80)
       }
       console.error('[player] audio error', { code, host, src: audio.currentSrc || audio.src })
+      if (suppressPlaybackErrorRef.current) {
+        setStatus((current) => ({ ...current, playing: false, buffering: false, error: null }))
+        return
+      }
       const currentId = statusRef.current.episodeId
       const episode = currentId ? snapshotRef.current?.episodes.find((item) => item.id === currentId) : null
       const src = audio.currentSrc || audio.src

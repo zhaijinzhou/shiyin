@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type Podcast } from '@shared/contracts'
 import { normalizeXimalayaAudioUrl } from '@shared/media'
+import { mediaHeaderProfiles } from './lib/media-headers'
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
 import { DownloadManifest } from './download/manifest'
@@ -478,26 +479,25 @@ function registerCustomProtocol(): void {
           return new Response('forbidden protocol', { status: 403 })
         }
         const proxiedUrl = normalizeXimalayaAudioUrl(targetUrl.toString())
-        const headers = new Headers()
         const range = request.headers.get('range')
-        if (range) headers.set('range', range)
-        headers.set(
-          'user-agent',
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
-        )
-        headers.set('accept', '*/*')
-        headers.set('accept-language', 'zh-CN,zh;q=0.9,en;q=0.8')
-        headers.set('sec-fetch-dest', 'audio')
-        headers.set('sec-fetch-mode', 'no-cors')
-        headers.set('sec-fetch-site', 'cross-site')
-        // 部分国内源站（如喜马拉雅）校验 Referer；无 Referer 会返回 403，音频元素表现为错误码 4。
-        if (/(^|\.)(ximalaya|xmcdn)\.com$/i.test(targetUrl.hostname)) {
-          headers.set('referer', 'https://www.ximalaya.com/')
-        } else {
-          headers.set('referer', `${targetUrl.protocol}//${targetUrl.host}/`)
-        }
         try {
-          const upstream = await net.fetch(proxiedUrl, { headers, redirect: 'follow' })
+          let upstream: Response | null = null
+          for (const profile of mediaHeaderProfiles(targetUrl)) {
+            const headers = new Headers(profile.headers)
+            if (range) headers.set('range', range)
+            const response = await net.fetch(proxiedUrl, { headers, redirect: 'follow' })
+            if (response.ok || response.status === 206) {
+              upstream = response
+              break
+            }
+            try {
+              await response.body?.cancel()
+            } catch {
+              /* ignore */
+            }
+            upstream = response
+          }
+          if (!upstream) throw new Error('no header profile succeeded')
           const responseHeaders = new Headers()
           for (const name of ['content-type', 'content-length', 'accept-ranges', 'content-range', 'last-modified', 'etag']) {
             const value = upstream.headers.get(name)

@@ -770,6 +770,14 @@ export interface MediaProbeResult {
   /** 4xx/5xx 或 text/json 响应的正文前 300 字（用于看源站拒绝原因）。 */
   bodyPreview: string | null
   error: string | null
+  /** 多组请求头依次尝试的结果（用于判断源站 WAF 接受哪组）。 */
+  attempts: Array<{
+    profile: string
+    status: number | null
+    contentType: string | null
+    error: string | null
+    bodyPreview: string | null
+  }>
 }
 
 export interface ShiYinApi {
