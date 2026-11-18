@@ -10,7 +10,8 @@ import {
 } from 'react'
 import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
 import { buildPlayerBroadcast } from '@shared/broadcast'
-import { audioSrcFor, decodeRemoteMediaSrc, isRemoteMediaSrc, normalizeXimalayaAudioUrl, remoteMediaSrc } from '@shared/media'
+import Hls from 'hls.js'
+import { audioSrcFor, decodeRemoteMediaSrc, isHlsUrl, isRemoteMediaSrc, normalizeXimalayaAudioUrl, remoteMediaSrc } from '@shared/media'
 import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/media-session'
 import { findAutoContinueEpisode } from '@shared/auto-continue'
 import { buildFadePlan, clampVolume } from '@shared/fade'
@@ -140,6 +141,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   const localFallbackTriedRef = useRef<Set<string>>(new Set())
   const lastLocalSaveAtRef = useRef(0)
   const suppressPlaybackErrorRef = useRef(false)
+  const hlsRef = useRef<Hls | null>(null)
   const switchFadeAtRef = useRef(0)
 
   statusRef.current = status
@@ -457,9 +459,12 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         return
       }
       const isRemote = /^https?:/i.test(src)
+      const hlsSource = isRemote && isHlsUrl(src)
       const playbackSrc = isRemote ? remoteMediaSrc(src) : src
       const useProcessed = !isRemote && (/^shiyin-media:\/\//i.test(src) || src.startsWith('blob:'))
       const audio = useProcessed ? ensureProcessedAudio() : ensurePlainAudio()
+      hlsRef.current?.destroy()
+      hlsRef.current = null
       if (audioRef.current && audioRef.current !== audio) {
         const previous = audioRef.current
         try {
@@ -518,7 +523,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         }
       }
 
-      audio.src = playbackSrc
+      if (!hlsSource) audio.src = playbackSrc
       audio.playbackRate = settingsRef.current.playbackRate
       audio.volume = settingsRef.current.volume
       audio.muted = settingsRef.current.muted
@@ -533,7 +538,64 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         error: null
       }))
       updateMediaSession(episode)
-      audio.load()
+      if (hlsSource) {
+        try {
+          if (!Hls.isSupported()) {
+            const message = t('player.hlsUnsupported')
+            setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
+            toast('error', message)
+          } else {
+            const instance = new Hls({
+              enableWorker: false,
+              lowLatencyMode: false,
+              manifestLoadingTimeOut: 8000,
+              manifestLoadingMaxRetry: 1,
+              levelLoadingTimeOut: 8000,
+              fragLoadingTimeOut: 8000
+            })
+            hlsRef.current = instance
+            const debug: Array<{ event: string; detail?: unknown }> = []
+            ;(window as unknown as { __hlsDebug?: typeof debug }).__hlsDebug = debug
+            const track = (event: string): void => {
+              ;(instance as unknown as { on: (name: string, handler: (event: unknown, data: unknown) => void) => void }).on(
+                event,
+                (_event: unknown, data: unknown) => {
+                  const detail = (data ?? {}) as { details?: unknown; type?: unknown; url?: unknown }
+                  debug.push({ event, detail: { details: String(detail.details ?? ''), type: String(detail.type ?? ''), url: String(detail.url ?? '') } })
+                }
+              )
+            }
+            for (const event of [
+              Hls.Events.MEDIA_ATTACHED,
+              Hls.Events.MANIFEST_LOADING,
+              Hls.Events.MANIFEST_LOADED,
+              Hls.Events.MANIFEST_PARSED,
+              Hls.Events.LEVEL_LOADED,
+              Hls.Events.FRAG_LOADED,
+              Hls.Events.ERROR
+            ]) {
+              if (event) track(event)
+            }
+            instance.on(Hls.Events.ERROR, (_event, data) => {
+              console.error('[player] hls event', data.fatal, data.type, data.details)
+              if (!data.fatal) return
+              console.error('[player] hls error', data)
+              const message = `${t('player.hlsError')} (${String(data.details || data.type)})`
+              setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
+              toast('error', message)
+            })
+            instance.loadSource(src)
+            instance.attachMedia(audio)
+          }
+        } catch (error) {
+          console.error('[player] hls init failed', error)
+          const message = `${t('player.hlsError')} (${error instanceof Error ? error.message : String(error)})`
+          setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
+          toast('error', message)
+        }
+      } else {
+        audio.load()
+      }
 
       // 队列语义：开始播放即从待播列表中移除
       if (data?.queue.some((ref) => ref.episodeId === episodeId)) {
@@ -949,6 +1011,8 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
   useEffect(() => {
     ensurePlainAudio()
     return () => {
+      hlsRef.current?.destroy()
+      hlsRef.current = null
       for (const cleanup of audioCleanupsRef.current) cleanup()
       audioCleanupsRef.current = []
       try {

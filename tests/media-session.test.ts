@@ -4,7 +4,7 @@ import {
   buildMediaSessionMetadata,
   mediaSessionPlaybackState
 } from '../src/shared/media-session'
-import { normalizeXimalayaAudioUrl } from '../src/shared/media'
+import { isHlsUrl, normalizeXimalayaAudioUrl } from '../src/shared/media'
 import { mediaHeaderProfiles } from '../src/main/lib/media-headers'
 
 function podcast(id: string, title: string, imageUrl = 'https://example.com/podcast.jpg'): Podcast {
@@ -135,5 +135,22 @@ describe('喜马拉雅请求头优先级', () => {
   it('非喜马拉雅地址保持浏览器优先', () => {
     const profiles = mediaHeaderProfiles(new URL('https://example.com/a.m4a'))
     expect(profiles[0].id).toBe('browser+referer+sec-fetch')
+  })
+})
+
+describe('HLS 地址识别', () => {
+  it('识别 .m3u8 路径（含查询参数）', () => {
+    expect(isHlsUrl('https://example.com/live/index.m3u8?token=1')).toBe(true)
+    expect(isHlsUrl('https://example.com/live/index.M3U8')).toBe(true)
+  })
+
+  it('识别 type/format=m3u8', () => {
+    expect(isHlsUrl('https://example.com/stream?format=m3u8')).toBe(true)
+    expect(isHlsUrl('https://example.com/stream?type=m3u8&x=1')).toBe(true)
+  })
+
+  it('普通音频地址不误判', () => {
+    expect(isHlsUrl('https://example.com/a.m4a')).toBe(false)
+    expect(isHlsUrl('')).toBe(false)
   })
 })
