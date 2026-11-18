@@ -866,6 +866,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     const raw = typeof input?.url === 'string' ? input.url.trim() : ''
     const result = {
       ok: false,
+      url: raw,
       host: '',
       status: null as number | null,
       contentType: null as string | null,
@@ -873,6 +874,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       acceptRanges: null as string | null,
       finalUrl: null as string | null,
       referer: null as string | null,
+      bodyPreview: null as string | null,
       error: null as string | null
     }
     let target: URL
@@ -889,6 +891,10 @@ export function registerIpcHandlers(context: IpcContext): void {
       'user-agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
       accept: '*/*',
+      'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+      'sec-fetch-dest': 'audio',
+      'sec-fetch-mode': 'no-cors',
+      'sec-fetch-site': 'cross-site',
       range: 'bytes=0-1023'
     }
     headers.referer = /(^|\.)ximalaya\.com$/i.test(target.hostname)
@@ -904,15 +910,30 @@ export function registerIpcHandlers(context: IpcContext): void {
       result.contentLength = length ? Number(length) : null
       result.acceptRanges = response.headers.get('accept-ranges')
       result.finalUrl = response.url || target.toString()
-      try {
-        await response.body?.cancel()
-      } catch {
-        /* ignore */
+      const type = (result.contentType ?? '').toLowerCase()
+      const wantsBody = result.status >= 400 || type.includes('text/') || type.includes('json')
+      if (wantsBody) {
+        try {
+          const text = await response.text()
+          result.bodyPreview = text.slice(0, 300)
+        } catch {
+          /* ignore */
+        }
+      } else {
+        try {
+          await response.body?.cancel()
+        } catch {
+          /* ignore */
+        }
       }
     } catch (error) {
       result.error = error instanceof Error ? error.message : String(error)
     }
     return result
+  })
+
+  handle(IPC.appCopyText, async (input: { text: string }) => {
+    clipboard.writeText(typeof input?.text === 'string' ? input.text : '')
   })
 
   handle(IPC.openExternal, async (input: { url: string }) => {

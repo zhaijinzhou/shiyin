@@ -246,7 +246,8 @@ export class DownloadManager {
       // 与媒体代理保持一致：部分源站（如喜马拉雅）校验 UA/Referer，默认 UA 会 403
       'user-agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-      accept: '*/*'
+      accept: '*/*',
+      'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8'
     }
     try {
       const host = new URL(url).hostname

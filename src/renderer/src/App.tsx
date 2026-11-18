@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { AppProvider, useApp } from './state/AppProvider'
 import { PlayerProvider } from './state/PlayerProvider'
 import { TestBridge } from './state/TestBridge'
@@ -35,9 +36,23 @@ export default function App(): JSX.Element {
   )
 }
 
+function closeOpenMenus(event: PointerEvent): void {
+  const target = event.target as Node | null
+  for (const element of Array.from(document.querySelectorAll('details.menu[open]'))) {
+    if (target && element.contains(target)) continue
+    ;(element as HTMLDetailsElement).open = false
+  }
+}
+
 function Shell(): JSX.Element {
   const app = useApp()
   const { t } = useI18n()
+
+  // 点击菜单以外的任意位置时收起所有 <details> 菜单（单集更多、播放条等）
+  useEffect(() => {
+    document.addEventListener('pointerdown', closeOpenMenus)
+    return () => document.removeEventListener('pointerdown', closeOpenMenus)
+  }, [])
 
   if (!app.snapshot) {
     return (

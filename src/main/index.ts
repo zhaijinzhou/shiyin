@@ -484,6 +484,10 @@ function registerCustomProtocol(): void {
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
         )
         headers.set('accept', '*/*')
+        headers.set('accept-language', 'zh-CN,zh;q=0.9,en;q=0.8')
+        headers.set('sec-fetch-dest', 'audio')
+        headers.set('sec-fetch-mode', 'no-cors')
+        headers.set('sec-fetch-site', 'cross-site')
         // 部分国内源站（如喜马拉雅）校验 Referer；无 Referer 会返回 403，音频元素表现为错误码 4。
         if (/(^|\.)ximalaya\.com$/i.test(targetUrl.hostname)) {
           headers.set('referer', 'https://www.ximalaya.com/')

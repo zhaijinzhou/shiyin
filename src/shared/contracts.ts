@@ -758,6 +758,8 @@ export interface ProgressSaveInput {
 /** 音频地址诊断结果（帮助定位源站 UA/Referer/网络/格式问题）。 */
 export interface MediaProbeResult {
   ok: boolean
+  /** 请求的完整 URL（便于定位 token/路径问题）。 */
+  url: string
   host: string
   status: number | null
   contentType: string | null
@@ -765,6 +767,8 @@ export interface MediaProbeResult {
   acceptRanges: string | null
   finalUrl: string | null
   referer: string | null
+  /** 4xx/5xx 或 text/json 响应的正文前 300 字（用于看源站拒绝原因）。 */
+  bodyPreview: string | null
   error: string | null
 }
 
@@ -980,6 +984,7 @@ export interface ShiYinApi {
   }
   app: {
     version(): Promise<string>
+    copyText(text: string): Promise<void>
     openExternal(url: string): Promise<void>
     revealPath(path: string): Promise<void>
   }
@@ -1110,6 +1115,7 @@ export const IPC = {
   appVersion: 'shiyin:app:version',
   openExternal: 'shiyin:app:open-external',
   mediaProbe: 'shiyin:media:probe',
+  appCopyText: 'shiyin:app:copy-text',
   revealPath: 'shiyin:app:reveal',
   winMinimize: 'shiyin:win:minimize',
   winToggleMaximize: 'shiyin:win:toggle-maximize',
