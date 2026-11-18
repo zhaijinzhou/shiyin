@@ -15,6 +15,8 @@ export interface DiagnosticsInput {
   libraryBytes: number
   backups: Array<{ fileName: string; size: number; mtime: number; kind: string }>
   asr: unknown
+  /** 最近的主进程日志（已截断；由调用方提供）。 */
+  logs: string[]
   generatedAt: string
 }
 
@@ -48,6 +50,7 @@ export function buildDiagnostics(input: DiagnosticsInput): Record<string, unknow
       backups: input.backups
     },
     asr: input.asr,
+    logs: input.logs,
     settings
   }
 }

@@ -17,6 +17,7 @@ function input(overrides: Partial<DiagnosticsInput> = {}): DiagnosticsInput {
     libraryBytes: 72686,
     backups: [],
     asr: null,
+    logs: ['2026-11-18T00:00:00.000Z [info] boot'],
     generatedAt: '2026-11-18T00:00:00.000Z',
     ...overrides
   }

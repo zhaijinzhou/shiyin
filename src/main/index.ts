@@ -20,6 +20,7 @@ import { ChapterService } from './chapter-service'
 import { SpeedLimiter } from './download/speed-limit'
 import { WindowStateStore, resolveRestoredBounds } from './window-state'
 import { AutoBackupService } from './backup/auto-backup'
+import { installLogCapture, mainLogs } from './logging'
 import { AsrModelDownloader } from './transcribe/model-download'
 import { SherpaStreamingRecognizer, SherpaStreamingVad, getAsrStatus, resolveAsrModelPaths } from './transcribe/sherpa'
 import { TranscriptionSession } from './transcribe/streaming'
@@ -45,6 +46,8 @@ const SCREENSHOT_DELAY = Number(process.env.SHIYIN_SCREENSHOT_DELAY ?? '3200')
 const CUSTOM_SCHEME = 'shiyin-media'
 /** 从主进程脚本加载开始计时，用于「冷启动到窗口可交互」的实测（GAP-005）。 */
 const processStartedAt = Date.now()
+
+installLogCapture()
 
 if (process.env.SHIYIN_USER_DATA) {
   app.setPath('userData', process.env.SHIYIN_USER_DATA)
@@ -653,7 +656,7 @@ function createWindow(): void {
             setTimeout(() => {
               const visible = mainWindow?.isVisible() ?? false
               const destroyed = mainWindow?.isDestroyed() ?? true
-              console.log(`[close-probe] clicked=${clicked} visible=${visible} destroyed=${destroyed}`)
+              console.log(`[close-probe] clicked=${clicked} visible=${visible} destroyed=${destroyed} logs=${mainLogs().length}`)
               app.exit(0)
             }, 1200)
           }, 300)

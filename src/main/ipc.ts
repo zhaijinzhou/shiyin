@@ -24,6 +24,7 @@ import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { classifyBackupFile } from '@shared/backup'
 import { buildDiagnostics } from '@shared/diagnostics'
+import { mainLogs } from './logging'
 import { release as osRelease } from 'node:os'
 import { parseMigrationFile } from './feed/migration'
 import type { NoteSyncService } from './notes/sync'
@@ -1048,6 +1049,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       libraryBytes: existsSync(libraryFile) ? statSync(libraryFile).size : 0,
       backups,
       asr: context.asr?.manager.status() ?? null,
+      logs: mainLogs(),
       generatedAt: new Date().toISOString()
     })
     const target = await saveAs(context.getWindow(), {
