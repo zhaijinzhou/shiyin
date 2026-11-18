@@ -463,6 +463,49 @@ function registerCustomProtocol(): void {
   protocol.handle(CUSTOM_SCHEME, async (request) => {
     try {
       const url = new URL(request.url)
+      // 远程音频代理：shiyin-media://remote/<encodeURIComponent(http(s) URL)>
+      // 目的：带浏览器 UA/Referer 转发，兼容喜马拉雅等对来源做校验的源站；支持 Range/seek。
+      if (url.hostname === 'remote') {
+        const target = decodeURIComponent(url.pathname.replace(/^\//, ''))
+        let targetUrl: URL
+        try {
+          targetUrl = new URL(target)
+        } catch {
+          return new Response('invalid url', { status: 400 })
+        }
+        if (targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:') {
+          return new Response('forbidden protocol', { status: 403 })
+        }
+        const headers = new Headers()
+        const range = request.headers.get('range')
+        if (range) headers.set('range', range)
+        headers.set(
+          'user-agent',
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+        )
+        headers.set('accept', '*/*')
+        // 部分国内源站（如喜马拉雅）校验 Referer；无 Referer 会返回 403，音频元素表现为错误码 4。
+        if (/(^|\.)ximalaya\.com$/i.test(targetUrl.hostname)) {
+          headers.set('referer', 'https://www.ximalaya.com/')
+        } else {
+          headers.set('referer', `${targetUrl.protocol}//${targetUrl.host}/`)
+        }
+        try {
+          const upstream = await net.fetch(targetUrl.toString(), { headers, redirect: 'follow' })
+          const responseHeaders = new Headers()
+          for (const name of ['content-type', 'content-length', 'accept-ranges', 'content-range', 'last-modified', 'etag']) {
+            const value = upstream.headers.get(name)
+            if (value) responseHeaders.set(name, value)
+          }
+          // 自定义协议跨源供 <audio>/Web Audio 使用
+          responseHeaders.set('access-control-allow-origin', '*')
+          responseHeaders.set('cache-control', 'no-store')
+          return new Response(upstream.body, { status: upstream.status, headers: responseHeaders })
+        } catch (error) {
+          console.error('[media-proxy] fetch failed', targetUrl.hostname, error)
+          return new Response('upstream fetch failed', { status: 502 })
+        }
+      }
       // 封面缓存：shiyin-media://cover/<文件名>（REQ-05-011）
       if (url.hostname === 'cover') {
         const encoded = url.pathname.replace(/^\//, '')

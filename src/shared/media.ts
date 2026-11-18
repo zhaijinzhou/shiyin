@@ -61,3 +61,19 @@ export function formatRelativeDate(timestamp: number, now = Date.now(), locale: 
   }
   return `${date.getFullYear()}/${`${date.getMonth() + 1}`.padStart(2, '0')}/${`${date.getDate()}`.padStart(2, '0')}`
 }
+
+/** 远程音频代理（主进程转发，附带浏览器 UA/Referer；避免源站 403 → 错误码 4）。 */
+export const REMOTE_MEDIA_PREFIX = 'shiyin-media://remote/'
+
+export function remoteMediaSrc(originalUrl: string): string {
+  if (!originalUrl) return ''
+  return `${REMOTE_MEDIA_PREFIX}${encodeURIComponent(originalUrl)}`
+}
+
+export function isRemoteMediaSrc(src: string): boolean {
+  return src.startsWith(REMOTE_MEDIA_PREFIX)
+}
+
+export function decodeRemoteMediaSrc(src: string): string {
+  return isRemoteMediaSrc(src) ? decodeURIComponent(src.slice(REMOTE_MEDIA_PREFIX.length)) : src
+}

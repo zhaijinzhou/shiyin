@@ -3,7 +3,6 @@ import { dirname, extname, join, resolve, sep } from 'node:path'
 import type { DownloadState, Episode, Podcast } from '@shared/contracts'
 import { AppError } from '../lib/errors'
 import { assertHttpUrl } from '../lib/http'
-import { USER_AGENT } from '../lib/http'
 import type { DownloadManifest } from './manifest'
 import type { LibraryStore } from '../store/library-store'
 
@@ -243,7 +242,18 @@ export class DownloadManager {
     mkdirSync(dirname(filePath), { recursive: true })
 
     const existingBytes = existsSync(partPath) ? Math.max(0, statSync(partPath).size) : 0
-    const headers: Record<string, string> = { 'user-agent': USER_AGENT, accept: '*/*' }
+    const headers: Record<string, string> = {
+      // 与媒体代理保持一致：部分源站（如喜马拉雅）校验 UA/Referer，默认 UA 会 403
+      'user-agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+      accept: '*/*'
+    }
+    try {
+      const host = new URL(url).hostname
+      headers.referer = /(^|\.)ximalaya\.com$/i.test(host) ? 'https://www.ximalaya.com/' : `https://${host}/`
+    } catch {
+      /* ignore */
+    }
     if (existingBytes > 0) headers.range = `bytes=${existingBytes}-`
 
     const response = await fetch(url, { signal, headers, redirect: 'follow' })

@@ -10,7 +10,7 @@ import {
 } from 'react'
 import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
 import { buildPlayerBroadcast } from '@shared/broadcast'
-import { audioSrcFor } from '@shared/media'
+import { audioSrcFor, decodeRemoteMediaSrc, isRemoteMediaSrc, remoteMediaSrc } from '@shared/media'
 import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/media-session'
 import { findAutoContinueEpisode } from '@shared/auto-continue'
 import { buildFadePlan, clampVolume } from '@shared/fade'
@@ -425,9 +425,9 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       let host = ''
       if (src) {
         try {
-          host = new URL(src).host
+          host = new URL(decodeRemoteMediaSrc(src)).host
         } catch {
-          host = src.slice(0, 80)
+          host = decodeRemoteMediaSrc(src).slice(0, 80)
         }
       }
       console.error('[player] play rejected', { code, host, src, error })
@@ -450,7 +450,9 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         toast('error', message)
         return
       }
-      const useProcessed = /^shiyin-media:\/\//i.test(src) || src.startsWith('blob:')
+      const isRemote = /^https?:/i.test(src)
+      const playbackSrc = isRemote ? remoteMediaSrc(src) : src
+      const useProcessed = !isRemote && (/^shiyin-media:\/\//i.test(src) || src.startsWith('blob:'))
       const audio = useProcessed ? ensureProcessedAudio() : ensurePlainAudio()
       if (audioRef.current && audioRef.current !== audio) {
         const previous = audioRef.current
@@ -510,7 +512,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         }
       }
 
-      audio.src = audioSrcFor(episode)
+      audio.src = playbackSrc
       audio.playbackRate = settingsRef.current.playbackRate
       audio.volume = settingsRef.current.volume
       audio.muted = settingsRef.current.muted
@@ -882,7 +884,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const code = audio.error?.code ?? 0
       let host = ''
       try {
-        host = new URL(audio.currentSrc || audio.src).host
+        host = new URL(decodeRemoteMediaSrc(audio.currentSrc || audio.src)).host
       } catch {
         host = (audio.currentSrc || audio.src || '').slice(0, 80)
       }
@@ -890,13 +892,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const currentId = statusRef.current.episodeId
       const episode = currentId ? snapshotRef.current?.episodes.find((item) => item.id === currentId) : null
       const src = audio.currentSrc || audio.src
-      const isLocal = /^shiyin-media:\/\//i.test(src)
+      const isLocal = /^shiyin-media:\/\//i.test(src) && !isRemoteMediaSrc(src)
       // 已下载文件可能被手动删除/移动：本地协议失败时回退到在线地址重试一次
       if (isLocal && episode?.audioUrl && !localFallbackTriedRef.current.has(episode.id)) {
         localFallbackTriedRef.current.add(episode.id)
         console.warn('[player] 本地文件不可用，回退在线播放', episode.id)
         try {
-          audio.src = episode.audioUrl
+          audio.src = remoteMediaSrc(episode.audioUrl)
           audio.load()
           void playAudio()
           toast('info', t('player.localFallback'))
