@@ -104,7 +104,7 @@ pnpm test:e2e:long # 长音频 E2E（10 分钟本地音频：中点/尾部 seek/
 pnpm test:window # 窗口/多显示器探针（显示器/缩放、位置恢复、屏幕外回退）
 pnpm release:check # 发布一致性（版本/发布说明/SHA256/标签/docs/制品）
 pnpm release:report --full # 生成 G8 发布报告（docs/26）+ 重跑 CI/安装器
-pnpm maintain:check # 维护检查（文档/标签/制品/脚本/警告项）
+pnpm maintain:check # 维护检查（文档/标签/制品/脚本/警告项；--ci 用于 CI）
 pnpm test:handover # 接管演练（干净 worktree 安装 + 完整 CI；--full 含重打包/迁移）
 pnpm userdata:backup -- --source <userData> --out <dir> # 用户数据备份（恢复见 docs/23）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
@@ -229,4 +229,5 @@ MIT（见 `docs/07` 与后续发布的许可声明）。第三方依赖与素材
 - 一页接管执行包：`docs/27-独立接管执行包.md`
 - 故障排查与运维：`docs/24-故障排查与运维手册.md`
 - 维护运行手册：`docs/28-维护运行手册.md`
+- 维护周期记录模板：`docs/29-维护周期执行记录模板.md`
 - 质量与门禁：`docs/16-质量与门禁自查.md`

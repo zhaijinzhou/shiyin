@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const ciMode = process.argv.includes('--ci')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const version = pkg.version
 const failures = []
@@ -36,7 +37,11 @@ check('packageManager 锁定', typeof pkg.scripts === 'object' && Boolean(pkg.pa
 check('pnpm-lock.yaml 存在', existsSync(join(root, 'pnpm-lock.yaml')))
 check('发布说明存在', existsSync(join(root, 'docs', `14-发布说明-v${version}.md`)), `docs/14-发布说明-v${version}.md`)
 check('交付清单存在', existsSync(join(root, 'docs', `20-交付清单与第三方许可-v${version}.md`)))
-check('发布报告存在', existsSync(join(root, 'docs', `26-发布报告-v${version}.md`)))
+if (ciMode) {
+  if (!existsSync(join(root, 'docs', `26-发布报告-v${version}.md`))) warn('发布报告缺失', '发布前生成')
+} else {
+  check('发布报告存在', existsSync(join(root, 'docs', `26-发布报告-v${version}.md`)))
+}
 check('接管执行包存在', existsSync(join(root, 'docs', '27-独立接管执行包.md')))
 check('维护手册存在', existsSync(join(root, 'docs', '28-维护运行手册.md')))
 check('故障排查手册存在', existsSync(join(root, 'docs', '24-故障排查与运维手册.md')))
@@ -47,12 +52,18 @@ check('发布报告脚本存在', existsSync(join(root, 'scripts', 'release-repo
 const tags = git('git tag -l "REL-*"').split('\n').filter(Boolean)
 check('REL 标签存在', tags.length > 0, `${tags.length} 个`)
 const headTags = git('git tag --points-at HEAD').split('\n').filter(Boolean)
-if (!headTags.includes(`REL-${version}`)) warn('当前 HEAD 未打 REL 版本标签', headTags.join(',') || '无')
+if (!headTags.includes(`REL-${version}`)) {
+  if (ciMode) console.log('  ⬜ 当前 HEAD 未打 REL 版本标签（CI 检出允许）')
+  else warn('当前 HEAD 未打 REL 版本标签', headTags.join(',') || '无')
+}
 else checks.push({ name: '当前 HEAD 标签', ok: true, detail: `REL-${version}` })
 
 for (const kind of ['setup', 'portable']) {
   const artifact = join(root, 'release', `ShiYin-${version}-${kind}.exe`)
-  if (!existsSync(artifact)) warn(`缺少本版本制品 ShiYin-${version}-${kind}.exe`, '如刚升版本需先 pnpm dist')
+  if (!existsSync(artifact)) {
+    if (ciMode) warn(`缺少本版本制品 ShiYin-${version}-${kind}.exe`, 'CI 不打包，允许')
+    else warn(`缺少本版本制品 ShiYin-${version}-${kind}.exe`, '如刚升版本需先 pnpm dist')
+  }
   else checks.push({ name: `制品 ${kind}`, ok: true, detail: '' })
 }
 

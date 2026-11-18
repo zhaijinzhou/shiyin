@@ -15,6 +15,7 @@ const pnpm = isWindows ? 'pnpm.cmd' : 'pnpm'
 const steps = [
   { name: 'Gate（typecheck + test + build）', command: pnpm, args: ['run', 'check'] },
   { name: '文档一致性（编号/计数/发布说明）', command: pnpm, args: ['run', 'check:docs'] },
+  { name: '维护检查（maintain:check --ci）', command: 'node', args: ['scripts/maintenance-check.mjs', '--ci'] },
   { name: '可访问性审计（axe-core WCAG A/AA）', command: pnpm, args: ['run', 'a11y'] },
   { name: 'E2E 播放冒烟（远程直连）', command: pnpm, args: ['test:e2e'] },
   { name: 'E2E 播放冒烟（本地 Web Audio）', command: pnpm, args: ['test:e2e:local'] },
