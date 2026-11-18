@@ -15,6 +15,81 @@ export interface TranscriptCue {
 
 export type TranscriptFormat = 'vtt' | 'srt' | 'json'
 
+export interface TranscriptParagraph {
+  start: number
+  end: number
+  text: string
+  /** 该段包含的 cue 索引范围（含头含尾）。 */
+  cueStartIndex: number
+  cueEndIndex: number
+}
+
+export interface ParagraphOptions {
+  /** 单段最大字符数。 */
+  maxChars?: number
+  /** cue 间隔超过该秒数则另起一段。 */
+  gapSec?: number
+  /** 单段最大时长（秒）。 */
+  maxDurationSec?: number
+}
+
+/**
+ * 把逐句 cue 聚合成便于阅读的段落：按间隔/长度/时长切分。
+ * 播放高亮、点击跳转都以段落为单位，避免一句一行导致窗口频繁滚动。
+ */
+export function groupTranscriptCues(
+  cues: TranscriptCue[],
+  options: ParagraphOptions = {}
+): TranscriptParagraph[] {
+  const maxChars = options.maxChars ?? 260
+  const gapSec = options.gapSec ?? 1.5
+  const maxDurationSec = options.maxDurationSec ?? 60
+  const paragraphs: TranscriptParagraph[] = []
+  let current: TranscriptParagraph | null = null
+  let previousEnd = 0
+  cues.forEach((cue, index) => {
+    const text = cue.text.replace(/\s+/g, ' ').trim()
+    if (!text) return
+    const needNew =
+      !current ||
+      cue.start - previousEnd > gapSec ||
+      current.text.length + text.length > maxChars ||
+      cue.end - current.start > maxDurationSec
+    if (needNew && current) {
+      paragraphs.push(current)
+      current = null
+    }
+    if (!current) {
+      current = { start: cue.start, end: cue.end, text, cueStartIndex: index, cueEndIndex: index }
+    } else {
+      current.end = Math.max(current.end, cue.end)
+      current.text = `${current.text} ${text}`
+      current.cueEndIndex = index
+    }
+    previousEnd = cue.end
+  })
+  if (current) paragraphs.push(current)
+  return paragraphs
+}
+
+/** 找到当前播放位置所在的段落索引；无匹配返回 -1。 */
+export function findActiveParagraphIndex(paragraphs: TranscriptParagraph[], position: number): number {
+  if (!Number.isFinite(position) || paragraphs.length === 0) return -1
+  let low = 0
+  let high = paragraphs.length - 1
+  let found = -1
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const paragraph = paragraphs[mid]
+    if (position < paragraph.start) high = mid - 1
+    else {
+      found = mid
+      low = mid + 1
+    }
+  }
+  return found
+}
+
 export interface ParsedTranscript {
   format: TranscriptFormat
   cues: TranscriptCue[]

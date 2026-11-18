@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TranscriptResult } from '@shared/contracts'
-import { findActiveCueIndex } from '@shared/transcript'
+import { findActiveParagraphIndex, groupTranscriptCues } from '@shared/transcript'
 import { formatDuration } from '@shared/media'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -50,19 +50,23 @@ export function TranscriptTrack({
 
   const isCurrent = player.status.episodeId === episodeId
   const position = isCurrent ? player.status.position : null
+  const paragraphs = useMemo(() => (result ? groupTranscriptCues(result.cues) : []), [result])
   const activeIndex = useMemo(() => {
-    if (!result || position === null) return -1
-    return findActiveCueIndex(result.cues, position)
-  }, [result, position])
+    if (paragraphs.length === 0 || position === null) return -1
+    return findActiveParagraphIndex(paragraphs, position)
+  }, [paragraphs, position])
 
   useEffect(() => {
     if (!autoFollow || activeIndex < 0) return
     const container = listRef.current
     if (!container) return
-    const target = container.querySelector<HTMLElement>(`[data-track-cue="${activeIndex}"]`)
+    const target = container.querySelector<HTMLElement>(`[data-track-paragraph="${activeIndex}"]`)
     if (!target) return
-    const top = target.offsetTop - container.clientHeight / 2 + target.clientHeight / 2
-    container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    // 用 rect 计算相对容器的偏移，避免 offsetTop 相对页面导致高亮被埋在下方
+    const containerRect = container.getBoundingClientRect()
+    const targetRect = target.getBoundingClientRect()
+    const delta = targetRect.top - containerRect.top - container.clientHeight / 2 + targetRect.height / 2
+    container.scrollTo({ top: Math.max(0, container.scrollTop + delta), behavior: 'smooth' })
   }, [activeIndex, autoFollow])
 
   const jump = (start: number): void => {
@@ -118,15 +122,15 @@ export function TranscriptTrack({
           onWheel={() => setAutoFollow(false)}
           onTouchMove={() => setAutoFollow(false)}
         >
-          {result.cues.map((cue, index) => (
+          {paragraphs.map((paragraph, index) => (
             <button
-              key={`${cue.start}-${index}`}
-              data-track-cue={index}
-              className={`cue-row ${index === activeIndex ? 'is-active' : ''}`}
-              onClick={() => jump(cue.start)}
+              key={`${paragraph.start}-${index}`}
+              data-track-paragraph={index}
+              className={`cue-row transcript-paragraph ${index === activeIndex ? 'is-active' : ''}`}
+              onClick={() => jump(paragraph.start)}
             >
-              <span className="cue-time">{formatDuration(cue.start > 0 ? cue.start : 0.001, locale)}</span>
-              <span className="cue-text">{cue.text}</span>
+              <span className="cue-time">{formatDuration(paragraph.start > 0 ? paragraph.start : 0.001, locale)}</span>
+              <span className="cue-text">{paragraph.text}</span>
             </button>
           ))}
         </div>

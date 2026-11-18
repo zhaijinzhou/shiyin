@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { findActiveCueIndex, formatTranscript, guessFormat, parseTimestamp, parseTranscript } from '../src/shared/transcript'
+import {
+  findActiveCueIndex,
+  findActiveParagraphIndex,
+  formatTranscript,
+  groupTranscriptCues,
+  guessFormat,
+  parseTimestamp,
+  parseTranscript
+} from '../src/shared/transcript'
 
 const SRT = `1
 00:00:01,000 --> 00:00:03,500
@@ -135,5 +143,35 @@ describe('findActiveCueIndex（REQ-06-003 播放跟随高亮）', () => {
     expect(findActiveCueIndex(many, 5000)).toBe(500)
     expect(findActiveCueIndex(many, 5009)).toBe(-1)
     expect(findActiveCueIndex(many, 5010)).toBe(501)
+  })
+})
+
+describe('groupTranscriptCues（段落聚合）', () => {
+  it('按间隔/长度合并为段落', () => {
+    const cues = [
+      { start: 0, end: 2, text: '第一句。' },
+      { start: 2.2, end: 4, text: '第二句。' },
+      { start: 20, end: 22, text: '隔了很久的新段落。' }
+    ]
+    const paragraphs = groupTranscriptCues(cues, { gapSec: 3 })
+    expect(paragraphs).toHaveLength(2)
+    expect(paragraphs[0].text).toContain('第一句。 第二句。')
+    expect(paragraphs[0].start).toBe(0)
+    expect(paragraphs[0].end).toBe(4)
+    expect(paragraphs[1].start).toBe(20)
+  })
+
+  it('按播放位置定位段落', () => {
+    const paragraphs = groupTranscriptCues(
+      [
+        { start: 0, end: 2, text: 'a' },
+        { start: 2, end: 4, text: 'b' },
+        { start: 30, end: 32, text: 'c' }
+      ],
+      { gapSec: 3 }
+    )
+    expect(findActiveParagraphIndex(paragraphs, 1)).toBe(0)
+    expect(findActiveParagraphIndex(paragraphs, 31)).toBe(1)
+    expect(findActiveParagraphIndex(paragraphs, -1)).toBe(-1)
   })
 })

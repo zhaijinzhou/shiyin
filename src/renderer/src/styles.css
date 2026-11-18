@@ -4069,12 +4069,35 @@ kbd {
 }
 
 .now-playing-cues {
-  height: min(52vh, 520px);
+  height: min(64vh, 680px);
+  min-height: 380px;
   overflow: auto;
-  padding: 8px 4px;
+  padding: 14px 12px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: rgba(0, 0, 0, 0.12);
+  position: relative;
+  scroll-behavior: smooth;
+}
+
+.transcript-paragraph {
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 2px;
+}
+
+.transcript-paragraph .cue-text {
+  font-size: 0.95rem;
+  line-height: 1.75;
+}
+
+.transcript-paragraph.is-active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.transcript-paragraph.is-active .cue-text {
+  color: var(--text);
 }
 
 .now-playing-about {

@@ -56,7 +56,7 @@ const views = [
   { view: 'podcast', file: '41-clip-export.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true, picks: '0,1' },
   { view: 'podcast', file: '42-chapters.png', podcastId: 'pod_seed_tech', transcript: 'first', seedTranscript: true, chapters: true },
   { view: 'podcast', file: '18-transcript.png', podcastId: 'pod_seed_tech', transcript: 'first', quote: true },
-  { view: 'player', file: '43-player.png', episodeId: 'pod_seed_tech_ep0' }
+  { view: 'player', file: '43-player.png', episodeId: 'pod_seed_tech_ep0', seedTranscript: true }
 ]
 
 const baseEnv = { ...process.env }
