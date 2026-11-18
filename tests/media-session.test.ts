@@ -4,6 +4,7 @@ import {
   buildMediaSessionMetadata,
   mediaSessionPlaybackState
 } from '../src/shared/media-session'
+import { normalizeXimalayaAudioUrl } from '../src/shared/media'
 
 function podcast(id: string, title: string, imageUrl = 'https://example.com/podcast.jpg'): Podcast {
   return {
@@ -98,5 +99,27 @@ describe('系统媒体控制元数据（REQ-03-014）', () => {
     expect(mediaSessionPlaybackState({ episodeId: null, playing: false })).toBe('none')
     expect(mediaSessionPlaybackState({ episodeId: 'ep1', playing: true })).toBe('playing')
     expect(mediaSessionPlaybackState({ episodeId: 'ep1', playing: false })).toBe('paused')
+  })
+})
+
+describe('喜马拉雅音频地址规范化', () => {
+  it('优先使用 jt 参数中的 CDN 直链', () => {
+    const raw =
+      'https://jt.ximalaya.com//abc-aacv2-48K.m4a?channel=rss&track_id=1&jt=https://aod.cos.tx.xmcdn.com/storages/14d0/abc.m4a'
+    expect(normalizeXimalayaAudioUrl(raw)).toBe('https://aod.cos.tx.xmcdn.com/storages/14d0/abc.m4a')
+  })
+
+  it('无 jt 时折叠重复斜杠', () => {
+    const raw = 'https://jt.ximalaya.com//abc-aacv2-48K.m4a?channel=rss'
+    expect(normalizeXimalayaAudioUrl(raw)).toBe('https://jt.ximalaya.com/abc-aacv2-48K.m4a?channel=rss')
+  })
+
+  it('非喜马拉雅地址保持不变', () => {
+    const raw = 'https://example.com/a//b.m4a?x=1'
+    expect(normalizeXimalayaAudioUrl(raw)).toBe(raw)
+  })
+
+  it('无效 URL 原样返回', () => {
+    expect(normalizeXimalayaAudioUrl('not a url')).toBe('not a url')
   })
 })

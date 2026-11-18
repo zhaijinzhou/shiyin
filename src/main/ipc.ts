@@ -14,6 +14,7 @@ import {
   type Settings,
   type TraceCategory
 } from '@shared/contracts'
+import { normalizeXimalayaAudioUrl } from '@shared/media'
 import { localizeError } from './lib/errors'
 import { AppError } from './lib/errors'
 import { buildM3u, buildShareText } from './lib/m3u'
@@ -886,7 +887,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (target.protocol !== 'http:' && target.protocol !== 'https:') {
       return { ...result, error: 'unsupported protocol' }
     }
-    result.host = target.hostname
+    const probeTarget = normalizeXimalayaAudioUrl(target.toString())
+    result.host = new URL(probeTarget).hostname
     const headers: Record<string, string> = {
       'user-agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
@@ -897,19 +899,19 @@ export function registerIpcHandlers(context: IpcContext): void {
       'sec-fetch-site': 'cross-site',
       range: 'bytes=0-1023'
     }
-    headers.referer = /(^|\.)ximalaya\.com$/i.test(target.hostname)
+    headers.referer = /(^|\.)(ximalaya|xmcdn)\.com$/i.test(new URL(probeTarget).hostname)
       ? 'https://www.ximalaya.com/'
       : `${target.protocol}//${target.host}/`
     result.referer = headers.referer
     try {
-      const response = await net.fetch(target.toString(), { headers, redirect: 'follow' })
+      const response = await net.fetch(probeTarget, { headers, redirect: 'follow' })
       result.status = response.status
       result.ok = response.ok || response.status === 206
       result.contentType = response.headers.get('content-type')
       const length = response.headers.get('content-length')
       result.contentLength = length ? Number(length) : null
       result.acceptRanges = response.headers.get('accept-ranges')
-      result.finalUrl = response.url || target.toString()
+      result.finalUrl = response.url || probeTarget
       const type = (result.contentType ?? '').toLowerCase()
       const wantsBody = result.status >= 400 || type.includes('text/') || type.includes('json')
       if (wantsBody) {

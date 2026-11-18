@@ -11,7 +11,7 @@ export function audioSrcFor(episode: Episode): string {
   if (episode.download.state === 'done' && episode.download.filePath) {
     return `shiyin-media://local/${encodeURIComponent(episode.download.filePath)}`
   }
-  return episode.audioUrl
+  return normalizeXimalayaAudioUrl(episode.audioUrl)
 }
 
 /** 界面展示用时长/大小格式化。 */
@@ -76,4 +76,31 @@ export function isRemoteMediaSrc(src: string): boolean {
 
 export function decodeRemoteMediaSrc(src: string): string {
   return isRemoteMediaSrc(src) ? decodeURIComponent(src.slice(REMOTE_MEDIA_PREFIX.length)) : src
+}
+
+/**
+ * 喜马拉雅 RSS enclosure 兼容：
+ * - URL 常形如 `https://jt.ximalaya.com//<file>.m4a?...&jt=<CDN直链>`；
+ * - 网关路径可能因双斜杠/防盗链返回 403，优先使用 `jt` 参数中的直链；
+ * - 无 `jt` 时折叠路径中的重复斜杠。
+ */
+export function normalizeXimalayaAudioUrl(raw: string): string {
+  if (!raw) return raw
+  try {
+    const url = new URL(raw)
+    if (!/(^|\.)(ximalaya|xmcdn)\.com$/i.test(url.hostname)) return raw
+    const direct = url.searchParams.get('jt') || url.searchParams.get('url')
+    if (direct) {
+      try {
+        const directUrl = new URL(direct)
+        if (directUrl.protocol === 'http:' || directUrl.protocol === 'https:') return directUrl.toString()
+      } catch {
+        /* ignore invalid direct url */
+      }
+    }
+    url.pathname = url.pathname.replace(/\/{2,}/g, '/')
+    return url.toString()
+  } catch {
+    return raw
+  }
 }

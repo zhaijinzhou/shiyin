@@ -10,7 +10,7 @@ import {
 } from 'react'
 import type { AppEvent, Episode, QueueRef } from '@shared/contracts'
 import { buildPlayerBroadcast } from '@shared/broadcast'
-import { audioSrcFor, decodeRemoteMediaSrc, isRemoteMediaSrc, remoteMediaSrc } from '@shared/media'
+import { audioSrcFor, decodeRemoteMediaSrc, isRemoteMediaSrc, normalizeXimalayaAudioUrl, remoteMediaSrc } from '@shared/media'
 import { buildMediaSessionMetadata, mediaSessionPlaybackState } from '@shared/media-session'
 import { findAutoContinueEpisode } from '@shared/auto-continue'
 import { buildFadePlan, clampVolume } from '@shared/fade'
@@ -898,7 +898,7 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
         localFallbackTriedRef.current.add(episode.id)
         console.warn('[player] 本地文件不可用，回退在线播放', episode.id)
         try {
-          audio.src = remoteMediaSrc(episode.audioUrl)
+          audio.src = remoteMediaSrc(normalizeXimalayaAudioUrl(episode.audioUrl))
           audio.load()
           void playAudio()
           toast('info', t('player.localFallback'))

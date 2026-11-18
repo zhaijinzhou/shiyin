@@ -3,6 +3,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path'
 import type { DownloadState, Episode, Podcast } from '@shared/contracts'
 import { AppError } from '../lib/errors'
 import { assertHttpUrl } from '../lib/http'
+import { normalizeXimalayaAudioUrl } from '@shared/media'
 import type { DownloadManifest } from './manifest'
 import type { LibraryStore } from '../store/library-store'
 
@@ -251,13 +252,14 @@ export class DownloadManager {
     }
     try {
       const host = new URL(url).hostname
-      headers.referer = /(^|\.)ximalaya\.com$/i.test(host) ? 'https://www.ximalaya.com/' : `https://${host}/`
+      headers.referer = /(^|\.)(ximalaya|xmcdn)\.com$/i.test(host) ? 'https://www.ximalaya.com/' : `https://${host}/`
     } catch {
       /* ignore */
     }
     if (existingBytes > 0) headers.range = `bytes=${existingBytes}-`
 
-    const response = await fetch(url, { signal, headers, redirect: 'follow' })
+    const requestUrl = normalizeXimalayaAudioUrl(url.toString())
+    const response = await fetch(requestUrl, { signal, headers, redirect: 'follow' })
     if (!response.ok && response.status !== 206) {
       throw new AppError('http', `HTTP ${response.status}`)
     }
