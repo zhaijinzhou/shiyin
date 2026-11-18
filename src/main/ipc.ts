@@ -24,6 +24,7 @@ import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
 import { classifyBackupFile } from '@shared/backup'
 import { buildDiagnostics, buildDiagnosticsSummary } from '@shared/diagnostics'
+import { BUILD_INFO } from '@shared/build-info'
 import { mainLogs } from './logging'
 import { release as osRelease } from 'node:os'
 import { parseMigrationFile } from './feed/migration'
@@ -914,6 +915,7 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   /* ---------------- 应用/窗口 ---------------- */
   handle<undefined, string>(IPC.appVersion, () => context.appVersion)
+  handle(IPC.appBuildInfo, async () => BUILD_INFO)
   handle(IPC.mediaProbe, async (input: { url: string }) => {
     const raw = typeof input?.url === 'string' ? input.url.trim() : ''
     const result = {
@@ -1029,6 +1031,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           .sort((a, b) => b.mtime - a.mtime)
       : []
   return buildDiagnostics({
+      build: BUILD_INFO,
 
       appVersion: app.getVersion(),
       electronVersion: process.versions.electron ?? '',
@@ -1088,6 +1091,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           .sort((a, b) => b.mtime - a.mtime)
       : []
     const summary = buildDiagnosticsSummary({
+      build: BUILD_INFO,
       appVersion: app.getVersion(),
       electronVersion: process.versions.electron ?? '',
       chromeVersion: process.versions.chrome ?? '',

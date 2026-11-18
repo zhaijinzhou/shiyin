@@ -1,6 +1,7 @@
 /** 诊断信息汇总（纯函数，便于测试；不包含笔记正文/音频内容）。 */
 
 export interface DiagnosticsInput {
+  build: { buildTime: string; commit: string; tag: string }
   appVersion: string
   electronVersion: string
   chromeVersion: string
@@ -33,6 +34,9 @@ export function buildDiagnostics(input: DiagnosticsInput): Record<string, unknow
     generatedAt: input.generatedAt,
     app: {
       version: input.appVersion,
+      buildTime: input.build.buildTime,
+      commit: input.build.commit,
+      tag: input.build.tag,
       electron: input.electronVersion,
       chrome: input.chromeVersion,
       node: input.nodeVersion
@@ -62,6 +66,7 @@ export function buildDiagnosticsSummary(input: DiagnosticsInput): string {
   const lines = [
     '拾音诊断摘要',
     `版本: ${input.appVersion} (Electron ${input.electronVersion} / Chromium ${input.chromeVersion})`,
+    `构建: ${input.build.buildTime} · ${input.build.commit} · ${input.build.tag}`,
     `系统: ${input.platform} ${input.arch} ${input.osRelease}`,
     `数据: schema v${input.schemaVersion} · ${input.counts.podcasts} 节目 / ${input.counts.episodes} 单集 / ${input.counts.notes} 笔记 / 已下载 ${input.counts.downloads}`,
     `目录: ${input.paths.userData}（下载: ${input.paths.downloadDir}）`,

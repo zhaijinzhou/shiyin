@@ -3,6 +3,7 @@ import { buildDiagnostics, buildDiagnosticsSummary, type DiagnosticsInput } from
 
 function input(overrides: Partial<DiagnosticsInput> = {}): DiagnosticsInput {
   return {
+    build: { buildTime: '2026-11-18T00:00:00.000Z', commit: 'abc1234', tag: 'REL-0.5.15' },
     appVersion: '0.5.13',
     electronVersion: '33.4.11',
     chromeVersion: '130.0.6723.191',
@@ -63,5 +64,14 @@ describe('诊断摘要（剪贴板）', () => {
     )
     expect(summary).toContain('最近错误: 1 条')
     expect(summary).toContain('- 2026-11-18T00:01:00.000Z [error] boom')
+  })
+})
+
+describe('诊断中的构建信息', () => {
+  it('包含构建时间/提交/标签', () => {
+    const result = buildDiagnostics(input()) as { app: { buildTime: string; commit: string; tag: string } }
+    expect(result.app.buildTime).toBe('2026-11-18T00:00:00.000Z')
+    expect(result.app.commit).toBe('abc1234')
+    expect(result.app.tag).toBe('REL-0.5.15')
   })
 })

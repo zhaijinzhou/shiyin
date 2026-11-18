@@ -188,6 +188,7 @@ const api: ShiYinApi = {
   },
   app: {
     version: () => invoke(IPC.appVersion),
+    buildInfo: () => invoke(IPC.appBuildInfo),
     copyText: (text) => invoke(IPC.appCopyText, { text }),
     openExternal: (url) => invoke(IPC.openExternal, { url }),
     revealPath: (path) => invoke(IPC.revealPath, { path })

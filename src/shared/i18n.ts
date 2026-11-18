@@ -670,6 +670,7 @@ const zhCN: Dict = {
   'settings.copyDiagnostics': '复制诊断摘要',
   'settings.diagnosticsCopied': '诊断摘要已复制到剪贴板',
   'settings.diagnosticsCopyFailed': '复制诊断摘要失败',
+  'settings.buildInfo': '构建信息',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1337,6 +1338,7 @@ const enUS: Dict = {
   'settings.copyDiagnostics': 'Copy diagnostics summary',
   'settings.diagnosticsCopied': 'Diagnostics summary copied',
   'settings.diagnosticsCopyFailed': 'Failed to copy diagnostics summary',
+  'settings.buildInfo': 'Build info',
   'starred.orphan': 'Show unsubscribed'
 }
 

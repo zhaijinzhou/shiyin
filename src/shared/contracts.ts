@@ -792,6 +792,12 @@ export interface BackupEntry {
   schemaVersion: number | null
 }
 
+export interface BuildInfo {
+  buildTime: string
+  commit: string
+  tag: string
+}
+
 export interface ShiYinApi {
   readonly platform: 'win32' | 'darwin' | 'linux'
   getSnapshot(): Promise<LibrarySnapshot>
@@ -1018,6 +1024,7 @@ export interface ShiYinApi {
   }
   app: {
     version(): Promise<string>
+    buildInfo(): Promise<BuildInfo>
     copyText(text: string): Promise<void>
     openExternal(url: string): Promise<void>
     revealPath(path: string): Promise<void>
@@ -1156,6 +1163,7 @@ export const IPC = {
   backupsRestore: 'shiyin:backups:restore',
   backupsOpenFolder: 'shiyin:backups:open-folder',
   appCopyText: 'shiyin:app:copy-text',
+  appBuildInfo: 'shiyin:app:build-info',
   revealPath: 'shiyin:app:reveal',
   winMinimize: 'shiyin:win:minimize',
   winToggleMaximize: 'shiyin:win:toggle-maximize',

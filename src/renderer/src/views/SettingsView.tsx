@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { AsrModelProgress, AsrModelStatus, BackupEntry, MigrationImportResult, Density, Locale, ThemeMode } from '@shared/contracts'
+import type { AsrModelProgress, AsrModelStatus, BackupEntry, BuildInfo, MigrationImportResult, Density, Locale, ThemeMode } from '@shared/contracts'
 import { formatBackupBytes } from '@shared/backup'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
@@ -38,6 +38,11 @@ export function SettingsView(): JSX.Element {
   const [modelDownloading, setModelDownloading] = useState(false)
   const [modelError, setModelError] = useState<string | null>(null)
   const [backups, setBackups] = useState<BackupEntry[]>([])
+  const [buildInfo, setBuildInfo] = useState<BuildInfo | null>(null)
+
+  useEffect(() => {
+    void api.app.buildInfo().then(setBuildInfo).catch(() => setBuildInfo(null))
+  }, [])
 
   const refreshBackups = (): void => {
     void api.backups
@@ -629,6 +634,11 @@ export function SettingsView(): JSX.Element {
           <Section title={t('settings.about')}>
             <Row label={t('settings.version', { v: app.snapshot?.appVersion ?? '0.0.0' })}>
               <span className="muted small">{t('settings.aboutCoverage')}</span>
+            </Row>
+            <Row label={t('settings.buildInfo')}>
+              <span className="muted small">
+                {buildInfo ? `${buildInfo.buildTime.slice(0, 19)} · ${buildInfo.commit} · ${buildInfo.tag}` : '—'}
+              </span>
             </Row>
             <Row label={t('settings.schemaVersion')}>
               <span className="muted small">schema v{app.snapshot?.schemaVersion ?? 1}</span>
