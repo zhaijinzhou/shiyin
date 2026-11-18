@@ -1,6 +1,7 @@
 {
   "name": "shiyin",
   "version": "0.5.16",
+  "packageManager": "pnpm@12.3.4",
   "productName": "拾音",
   "description": "拾音（ShiYin）— 本地优先的 Windows 桌面播客客户端",
   "main": "./out/main/index.js",
@@ -47,7 +48,8 @@
     "release:check": "node scripts/release-check.mjs",
     "test:handover": "node scripts/handover-check.mjs",
     "userdata:backup": "node scripts/userdata-backup.mjs",
-    "release:report": "node scripts/release-report.mjs"
+    "release:report": "node scripts/release-report.mjs",
+    "maintain:check": "node scripts/maintenance-check.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
