@@ -278,6 +278,15 @@ export class DownloadManager {
       response = attempt
     }
     if (!response) throw new AppError('network', 'no header profile succeeded')
+    // 续传位置无效（416）：丢弃 .part，下一次重试从零下载
+    if (response.status === 416 && existingBytes > 0) {
+      try {
+        unlinkSync(partPath)
+      } catch {
+        /* ignore */
+      }
+      throw new AppError('network', '续传位置无效（HTTP 416），已重置，将从零重试')
+    }
     if (!response.ok && response.status !== 206) {
       throw new AppError('http', `HTTP ${response.status}`)
     }

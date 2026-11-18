@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, statSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -83,6 +83,12 @@ beforeAll(async () => {
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         res.setHeader('Content-Length', String(body.length))
         res.end(body)
+        return
+      }
+      if (url.includes('range416') && req.headers.range) {
+        res.statusCode = 416
+        res.setHeader('Content-Range', `bytes */${AUDIO.length}`)
+        res.end()
         return
       }
       if (url.includes('truncated')) {
@@ -451,5 +457,43 @@ describe('下载完整性校验（防止坏文件被标记 done）', () => {
       expect((episode?.download.error ?? '').length).toBeGreaterThan(0)
     }
     downloads.dispose()
+  }, 30_000)
+})
+
+describe('续传失效处理', () => {
+  it('416 续传位置失效时从零重试并成功', async () => {
+    feedVersion = 1
+    const store = makeStore()
+    const service = new FeedService({ store, catalog: new ItunesCatalog() })
+    const { podcast } = await service.subscribe({ feedUrl: `${baseUrl}/feed.xml` })
+    const episode = store.getEpisodesOf(podcast.id)[0]
+
+    // 先正常下载一次拿到文件路径，再模拟“残留 .part 但服务端拒绝 Range"
+    const first = new DownloadManager({ store })
+    first.enqueue([episode.id])
+    await waitFor(() => store.getEpisode(episode.id)?.download.state === 'done', 10_000)
+    first.dispose()
+    const filePath = store.getEpisode(episode.id)?.download.filePath as string
+    unlinkSync(filePath)
+    writeFileSync(`${filePath}.part`, AUDIO.subarray(0, 1000))
+    store.setDownload(episode.id, { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null })
+
+    // 把该单集的地址换成会返回 416 的地址
+    store.mergeEpisodes(podcast.id, [
+      {
+        ...episode,
+        audioUrl: `${baseUrl}/audio/range416.mp3`
+      }
+    ])
+
+    const second = new DownloadManager({ store })
+    second.enqueue([episode.id])
+    await waitFor(() => store.getEpisode(episode.id)?.download.state === 'done', 20_000)
+    second.dispose()
+    const done = store.getEpisode(episode.id)
+    expect(done?.download.state).toBe('done')
+    expect(existsSync(done?.download.filePath ?? '')).toBe(true)
+    expect(statSync(done?.download.filePath ?? '').size).toBe(AUDIO.length)
+    expect(existsSync(`${done?.download.filePath}.part`)).toBe(false)
   }, 30_000)
 })

@@ -728,6 +728,18 @@ export function registerIpcHandlers(context: IpcContext): void {
       unlink: (path) => unlinkSync(path),
       clearRecord: (episodeId) => store.setDownload(episodeId, { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null })
     })
+    // 同时清理残留的 .part（否则重新下载会带 Range，可能触发 HTTP 416）
+    for (const episode of store.raw().episodes) {
+      if (!ids.has(episode.id) || !episode.download.filePath) continue
+      const partPath = `${episode.download.filePath}.part`
+      if (existsSync(partPath)) {
+        try {
+          unlinkSync(partPath)
+        } catch {
+          /* ignore */
+        }
+      }
+    }
     if (result.deleted.length > 0 || result.missing.length > 0) {
       store.flushNow()
       afterWrite()

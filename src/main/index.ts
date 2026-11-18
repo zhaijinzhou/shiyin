@@ -230,6 +230,35 @@ function notify(title: string, body: string): void {  if (!store.getSettings().n
 /* 启动                                                                */
 /* ------------------------------------------------------------------ */
 
+/** 启动时校验已下载文件：缺失/明显非音频（HTML/JSON）时标记为 error，避免恢复播放时报错误码 3。 */
+function validateDownloadedFiles(): void {
+  let changed = false
+  for (const episode of store.raw().episodes) {
+    if (episode.download.state !== 'done' || !episode.download.filePath) continue
+    let invalid: string | null = null
+    try {
+      if (!existsSync(episode.download.filePath)) {
+        invalid = '本地文件不存在'
+      } else {
+        const fd = openSync(episode.download.filePath, 'r')
+        const head = Buffer.alloc(16)
+        const read = readSync(fd, head, 0, 16, 0)
+        closeSync(fd)
+        const text = head.subarray(0, read).toString('utf8').trimStart()
+        if (text.startsWith('<') || text.startsWith('{')) invalid = '本地文件不是音频（可能为错误页面），请重新下载'
+      }
+    } catch {
+      invalid = '本地文件无法读取，请重新下载'
+    }
+    if (invalid) {
+      store.setDownload(episode.id, { state: 'error', error: invalid })
+      console.warn('[download] 已下载文件校验失败', episode.id, invalid)
+      changed = true
+    }
+  }
+  if (changed) store.flushNow()
+}
+
 async function bootstrap(): Promise<void> {
   app.setAppUserModelId(APP_ID)
   Menu.setApplicationMenu(null)
@@ -254,6 +283,7 @@ async function bootstrap(): Promise<void> {
   const missingLocal = store.findMissingLocalImports()
   if (missingLocal.length > 0) store.markLocalImportsMissing(missingLocal)
   applyUiOverrides(store)
+  validateDownloadedFiles()
   transcripts = new TranscriptService(store, join(userData, 'data', 'transcripts'))
   localImport = new LocalImportService(store)
   coverCache = new CoverCache(join(userData, 'data', 'covers'))
