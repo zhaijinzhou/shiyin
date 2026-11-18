@@ -78,6 +78,7 @@ const FALLBACK_SETTINGS: Settings = {
   refreshIntervalMin: 0,
   notifications: true,
   closeToTray: true,
+  autoBackup: true,
   globalShortcuts: false,
   searchCountry: 'auto',
   episodeSortDesc: true,

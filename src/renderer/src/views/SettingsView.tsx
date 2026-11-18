@@ -448,6 +448,9 @@ export function SettingsView(): JSX.Element {
             <Row label={t('settings.closeToTray')}>
               <Toggle checked={settings.closeToTray} onChange={(value) => void update({ closeToTray: value })} ariaLabel={t('settings.closeToTray')} />
             </Row>
+            <Row label={t('settings.autoBackup')} hint={t('settings.autoBackupHint')}>
+              <Toggle checked={settings.autoBackup} onChange={(value) => void update({ autoBackup: value })} ariaLabel={t('settings.autoBackup')} />
+            </Row>
             <Row label={t('settings.globalShortcuts')} hint={t('settings.globalShortcutsHint')}>
               <Toggle checked={settings.globalShortcuts} onChange={(value) => void update({ globalShortcuts: value })} ariaLabel={t('settings.globalShortcuts')} />
             </Row>

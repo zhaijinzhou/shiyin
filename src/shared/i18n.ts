@@ -652,6 +652,8 @@ const zhCN: Dict = {
   'notes.exportObsidian': '导出到 Obsidian 文件夹',
   'notes.exportedObsidian': '已导出 {n} 个单集笔记到 {path}{failed}',
   'player.hlsUnsupported': '该单集是 HLS(m3u8) 流，当前版本暂不支持播放；请尝试下载或换源',
+  'settings.autoBackup': '自动备份播放库',
+  'settings.autoBackupHint': '启动时与每 6 小时备份到数据目录的 backups/（保留最近 7 份）',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1301,6 +1303,8 @@ const enUS: Dict = {
   'notes.exportObsidian': 'Export to Obsidian folder',
   'notes.exportedObsidian': 'Exported {n} episode notes to {path}{failed}',
   'player.hlsUnsupported': 'This episode is an HLS (m3u8) stream, not supported yet; try downloading or another source',
+  'settings.autoBackup': 'Automatically back up library',
+  'settings.autoBackupHint': 'Back up on startup and every 6 hours to backups/ (keep latest 7)',
   'starred.orphan': 'Show unsubscribed'
 }
 

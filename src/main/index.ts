@@ -19,6 +19,7 @@ import { SearchService } from './search-service'
 import { ChapterService } from './chapter-service'
 import { SpeedLimiter } from './download/speed-limit'
 import { WindowStateStore, resolveRestoredBounds } from './window-state'
+import { AutoBackupService } from './backup/auto-backup'
 import { AsrModelDownloader } from './transcribe/model-download'
 import { SherpaStreamingRecognizer, SherpaStreamingVad, getAsrStatus, resolveAsrModelPaths } from './transcribe/sherpa'
 import { TranscriptionSession } from './transcribe/streaming'
@@ -60,6 +61,7 @@ let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let miniPlayer: MiniPlayerWindow | null = null
 let store: LibraryStore
+let autoBackup: AutoBackupService | null = null
 let catalog: ItunesCatalog
 let feeds: FeedService
 let downloads: DownloadManager
@@ -409,6 +411,11 @@ async function bootstrap(): Promise<void> {
   applyRetention()
 
   registerCustomProtocol()
+  autoBackup = new AutoBackupService({
+    dataDir: app.getPath('userData'),
+    getSettings: () => store.getSettings()
+  })
+  autoBackup.start()
   configureSession()
   createWindow()
   createTray()
@@ -1036,6 +1043,7 @@ app.on('before-quit', () => {
 })
 
 app.on('will-quit', () => {
+  autoBackup?.stop()
   tray?.destroy()
   tray = null
 })
