@@ -15,24 +15,29 @@ import { join, resolve } from 'node:path'
 export interface ModelFileSpec {
   name: string
   url: string
+  /** 主源不可达时依次尝试的镜像（同文件同 SHA256）。 */
+  alternateUrls?: string[]
   sha256: string
   size: number
 }
 
 export const ASR_MODEL_VERSION = 'sensevoice-zh-en-ja-ko-yue-2024-07-17-int8'
 const HF_BASE = 'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main'
+const HF_MIRROR_BASE = 'https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main'
 const VAD_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
 
 export const ASR_MODEL_FILES: ModelFileSpec[] = [
   {
     name: 'model.int8.onnx',
     url: `${HF_BASE}/model.int8.onnx`,
+    alternateUrls: [`${HF_MIRROR_BASE}/model.int8.onnx`],
     sha256: 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51',
     size: 239233841
   },
   {
     name: 'tokens.txt',
     url: `${HF_BASE}/tokens.txt`,
+    alternateUrls: [`${HF_MIRROR_BASE}/tokens.txt`],
     sha256: 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc',
     size: 315894
   },
@@ -55,6 +60,13 @@ export function modelInstallPaths(modelDir: string): Record<string, string> {
     'tokens.txt': join(modelDir, 'tokens.txt'),
     'silero_vad.onnx': join(modelDir, '..', 'silero', 'silero_vad.onnx')
   }
+}
+
+/** 返回某文件应依次尝试的下载地址（显式镜像优先于内置主源/备用镜像）。 */
+export function modelUrlsFor(file: ModelFileSpec, mirrorBase?: string): string[] {
+  const base = mirrorBase?.replace(/\/+$/, '')
+  if (base) return [`${base}/${file.name}`]
+  return [file.url, ...(file.alternateUrls ?? [])]
 }
 
 export function modelFilesFor(mirrorBase?: string): ModelFileSpec[] {
@@ -196,9 +208,28 @@ export class AsrModelDownloader {
         mkdirSync(resolve(target, '..'), { recursive: true })
         const temp = `${target}.part`
         rmSync(temp, { force: true })
-        const response = await this.fetchImpl(file.url, { signal: controller.signal })
-        if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`)
-        const reader = response.body.getReader()
+        const urls = modelUrlsFor(file)
+        const errors: string[] = []
+        let response: Response | null = null
+        for (const url of urls) {
+          try {
+            const attempt = await this.fetchImpl(url, { signal: controller.signal })
+            if (attempt.ok && attempt.body) {
+              response = attempt
+              break
+            }
+            errors.push(`${url} → HTTP ${attempt.status}`)
+          } catch (error) {
+            if (controller.signal.aborted) throw error
+            errors.push(`${url} → ${error instanceof Error ? error.message : String(error)}`)
+          }
+        }
+        if (!response) {
+          throw new Error(`模型文件下载失败（${file.name}）：${errors.join('；')}`)
+        }
+        const body = response.body
+        if (!body) throw new Error(`模型文件下载失败（${file.name}）：响应为空`)
+        const reader = body.getReader()
         const fd = openSync(temp, 'w')
         const hash = createHash('sha256')
         const fileStart = downloadedBytes

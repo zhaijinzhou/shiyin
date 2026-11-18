@@ -671,6 +671,10 @@ const zhCN: Dict = {
   'settings.diagnosticsCopied': '诊断摘要已复制到剪贴板',
   'settings.diagnosticsCopyFailed': '复制诊断摘要失败',
   'settings.buildInfo': '构建信息',
+  'episode.detail.title': '剧集详情',
+  'episode.detail.description': '节目简介',
+  'episode.detail.openPodcast': '查看节目',
+  'episode.detail.noDescription': '这一集没有提供简介。',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1339,6 +1343,10 @@ const enUS: Dict = {
   'settings.diagnosticsCopied': 'Diagnostics summary copied',
   'settings.diagnosticsCopyFailed': 'Failed to copy diagnostics summary',
   'settings.buildInfo': 'Build info',
+  'episode.detail.title': 'Episode details',
+  'episode.detail.description': 'Show notes',
+  'episode.detail.openPodcast': 'Open podcast',
+  'episode.detail.noDescription': 'No description provided for this episode.',
   'starred.orphan': 'Show unsubscribed'
 }
 

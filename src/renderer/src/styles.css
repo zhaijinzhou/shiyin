@@ -3891,3 +3891,52 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.episode-detail-modal {
+  max-width: 720px;
+  width: min(720px, calc(100vw - 48px));
+}
+
+.episode-detail-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.episode-detail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.episode-detail-title {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.episode-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.episode-detail-section {
+  margin: 14px 0 6px;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.episode-detail-desc {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  max-height: 45vh;
+  overflow: auto;
+  padding-right: 4px;
+  font-size: 0.9rem;
+}

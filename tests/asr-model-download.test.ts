@@ -148,3 +148,28 @@ describe('模型分发清单与校验（Q-018/D-076）', () => {
     expect(verified.filter((item) => !item.ok).map((item) => item.name)).toContain('tokens.txt')
   })
 })
+
+describe('模型下载镜像回退', () => {
+  it('主源失败后尝试备用镜像并成功', async () => {
+    const modelDir = join(tempDir(), 'sensevoice')
+    const filesWithMirror: ModelFileSpec[] = files().map((file) => ({
+      ...file,
+      alternateUrls: [`https://mirror.test/${file.name}`]
+    }))
+    const fetched: string[] = []
+    const fetchFallback = (async (input: string | URL | Request) => {
+      const url = String(input)
+      fetched.push(url)
+      const name = url.split('/').pop() ?? ''
+      const bytes = name === 'model.int8.onnx' ? MODEL : name === 'tokens.txt' ? TOKENS : VAD
+      if (url.includes('example.test')) return new Response('blocked', { status: 503 })
+      return new Response(bytes)
+    }) as typeof fetch
+    const downloader = new AsrModelDownloader({ modelDir, files: filesWithMirror, fetchImpl: fetchFallback })
+    const result = await downloader.download()
+    expect(result.ok).toBe(true)
+    expect(fetched.some((url) => url.includes('example.test'))).toBe(true)
+    expect(fetched.filter((url) => url.includes('mirror.test')).length).toBe(3)
+    expect(inspectModel(modelDir, filesWithMirror).state).toBe('ready')
+  })
+})

@@ -8,6 +8,7 @@ import { openNote } from './NoteDialog'
 import { openTranscript } from './TranscriptPanel'
 import { api } from '../lib/api'
 import { CoverImage } from './CoverImage'
+import { EpisodeDetailDialog } from './EpisodeDetailDialog'
 import { Icon } from './Icons'
 
 const RATES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.8, 2, 2.5, 3]
@@ -24,6 +25,7 @@ export function PlayerBar(): JSX.Element {
   )
 
   const [dragValue, setDragValue] = useState<number | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
   const sliderRef = useRef<HTMLInputElement | null>(null)
   const sleepMenuRef = useRef<HTMLDetailsElement | null>(null)
 
@@ -75,7 +77,7 @@ export function PlayerBar(): JSX.Element {
       <div className="player-track">
         <CoverImage src={currentEpisode.imageUrl || podcast?.imageUrl || ''} alt={currentEpisode.title} size={54} radius={10} />
         <div className="player-track-meta">
-          <button className="player-track-title" title={currentEpisode.title} onClick={() => navigate({ name: 'podcast', podcastId: currentEpisode.podcastId })}>
+          <button className="player-track-title" title={currentEpisode.title} onClick={() => setDetailOpen(true)}>
             {currentEpisode.title}
           </button>
           <div className="player-track-sub">
@@ -222,6 +224,9 @@ export function PlayerBar(): JSX.Element {
           {snapshot && snapshot.queue.length > 0 ? <span className="icon-badge">{snapshot.queue.length}</span> : null}
         </button>
       </div>
+      {detailOpen && currentEpisode ? (
+        <EpisodeDetailDialog episode={currentEpisode} podcast={podcast ?? null} onClose={() => setDetailOpen(false)} />
+      ) : null}
     </footer>
   )
 }
