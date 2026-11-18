@@ -1,3 +1,4 @@
+import type { MediaProbeResult } from '@shared/contracts'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IPC,
@@ -171,6 +172,9 @@ const api: ShiYinApi = {
     exportProgress: (input) => invoke(IPC.exportProgress, input),
     migrateImport: () => invoke(IPC.migrateImport),
     clearTraces: (input) => invoke(IPC.clearTraces, input)
+  },
+  media: {
+    probe: (url: string) => invoke<MediaProbeResult>(IPC.mediaProbe, { url })
   },
   app: {
     version: () => invoke(IPC.appVersion),

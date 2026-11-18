@@ -647,6 +647,8 @@ const zhCN: Dict = {
   'player.openAudioInBrowser': '在浏览器打开音频地址',
   'player.audioUrlCopied': '音频地址已复制',
   'player.audioUrlCopyFailed': '复制失败，请检查剪贴板权限',
+  'player.probeAudioUrl': '诊断音频地址（复制结果）',
+  'player.probeCopied': '诊断结果已复制，请发给开发者',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1291,6 +1293,8 @@ const enUS: Dict = {
   'player.openAudioInBrowser': 'Open audio URL in browser',
   'player.audioUrlCopied': 'Audio URL copied',
   'player.audioUrlCopyFailed': 'Copy failed; check clipboard permission',
+  'player.probeAudioUrl': 'Diagnose audio URL (copy result)',
+  'player.probeCopied': 'Diagnostics copied; please send to developer',
   'starred.orphan': 'Show unsubscribed'
 }
 

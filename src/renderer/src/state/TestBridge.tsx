@@ -62,6 +62,7 @@ export function TestBridge(): null {
       currentEpisodeId: () => player.status.episodeId,
       /** E2E：迷你播放器开关（验证回归）。 */
       miniToggle: () => api.mini.toggle(),
+      mediaProbe: (url: string) => api.media.probe(url),
       /** E2E：目录搜索探针（离线场景断言优雅失败，不抛异常）。 */
       catalogSearchProbe: async (term: string) => {
         try {

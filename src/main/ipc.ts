@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, session, shell } from 'electron'
 import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import {
@@ -862,6 +862,59 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   /* ---------------- 应用/窗口 ---------------- */
   handle<undefined, string>(IPC.appVersion, () => context.appVersion)
+  handle(IPC.mediaProbe, async (input: { url: string }) => {
+    const raw = typeof input?.url === 'string' ? input.url.trim() : ''
+    const result = {
+      ok: false,
+      host: '',
+      status: null as number | null,
+      contentType: null as string | null,
+      contentLength: null as number | null,
+      acceptRanges: null as string | null,
+      finalUrl: null as string | null,
+      referer: null as string | null,
+      error: null as string | null
+    }
+    let target: URL
+    try {
+      target = new URL(raw)
+    } catch {
+      return { ...result, error: 'invalid url' }
+    }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+      return { ...result, error: 'unsupported protocol' }
+    }
+    result.host = target.hostname
+    const headers: Record<string, string> = {
+      'user-agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+      accept: '*/*',
+      range: 'bytes=0-1023'
+    }
+    headers.referer = /(^|\.)ximalaya\.com$/i.test(target.hostname)
+      ? 'https://www.ximalaya.com/'
+      : `${target.protocol}//${target.host}/`
+    result.referer = headers.referer
+    try {
+      const response = await net.fetch(target.toString(), { headers, redirect: 'follow' })
+      result.status = response.status
+      result.ok = response.ok || response.status === 206
+      result.contentType = response.headers.get('content-type')
+      const length = response.headers.get('content-length')
+      result.contentLength = length ? Number(length) : null
+      result.acceptRanges = response.headers.get('accept-ranges')
+      result.finalUrl = response.url || target.toString()
+      try {
+        await response.body?.cancel()
+      } catch {
+        /* ignore */
+      }
+    } catch (error) {
+      result.error = error instanceof Error ? error.message : String(error)
+    }
+    return result
+  })
+
   handle(IPC.openExternal, async (input: { url: string }) => {
     const url = String(input?.url ?? '')
     if (!/^https?:\/\//i.test(url)) return

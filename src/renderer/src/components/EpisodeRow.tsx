@@ -243,6 +243,22 @@ export function EpisodeRow({
                 <button role="menuitem" onClick={() => void api.app.openExternal(episode.audioUrl)}>
                   {t('player.openAudioInBrowser')}
                 </button>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    void api.media.probe(episode.audioUrl).then(async (result) => {
+                      const text = JSON.stringify(result, null, 2)
+                      try {
+                        await navigator.clipboard.writeText(text)
+                        app.toast('info', t('player.probeCopied'))
+                      } catch {
+                        app.toast('info', text.slice(0, 180))
+                      }
+                    })
+                  }}
+                >
+                  {t('player.probeAudioUrl')}
+                </button>
               </>
             ) : null}
             {extraMenuItems ?? null}

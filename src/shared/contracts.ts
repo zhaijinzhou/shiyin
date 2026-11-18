@@ -755,6 +755,19 @@ export interface ProgressSaveInput {
   listenedSec?: number
 }
 
+/** 音频地址诊断结果（帮助定位源站 UA/Referer/网络/格式问题）。 */
+export interface MediaProbeResult {
+  ok: boolean
+  host: string
+  status: number | null
+  contentType: string | null
+  contentLength: number | null
+  acceptRanges: string | null
+  finalUrl: string | null
+  referer: string | null
+  error: string | null
+}
+
 export interface ShiYinApi {
   readonly platform: 'win32' | 'darwin' | 'linux'
   getSnapshot(): Promise<LibrarySnapshot>
@@ -970,6 +983,10 @@ export interface ShiYinApi {
     openExternal(url: string): Promise<void>
     revealPath(path: string): Promise<void>
   }
+  /** 音频地址诊断（定位源站 UA/Referer/网络/格式问题）。 */
+  media: {
+    probe(url: string): Promise<MediaProbeResult>
+  }
   /** 无边框窗口的自定义标题栏控制。 */
   window: {
     minimize(): void
@@ -1092,6 +1109,7 @@ export const IPC = {
   clearTraces: 'shiyin:data:clear-traces',
   appVersion: 'shiyin:app:version',
   openExternal: 'shiyin:app:open-external',
+  mediaProbe: 'shiyin:media:probe',
   revealPath: 'shiyin:app:reveal',
   winMinimize: 'shiyin:win:minimize',
   winToggleMaximize: 'shiyin:win:toggle-maximize',
