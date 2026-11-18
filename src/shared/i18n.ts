@@ -675,6 +675,8 @@ const zhCN: Dict = {
   'episode.detail.description': '节目简介',
   'episode.detail.openPodcast': '查看节目',
   'episode.detail.noDescription': '这一集没有提供简介。',
+  'settings.notificationSound': '通知提示音',
+  'settings.notificationSoundHint': '默认关闭；开启后系统通知会播放提示音（订阅刷新/下载等）',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1347,6 +1349,8 @@ const enUS: Dict = {
   'episode.detail.description': 'Show notes',
   'episode.detail.openPodcast': 'Open podcast',
   'episode.detail.noDescription': 'No description provided for this episode.',
+  'settings.notificationSound': 'Notification sound',
+  'settings.notificationSoundHint': 'Off by default; when enabled, system notifications play a sound',
   'starred.orphan': 'Show unsubscribed'
 }
 

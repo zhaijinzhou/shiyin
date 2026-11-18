@@ -82,3 +82,12 @@ describe('音频处理与智能续播设置白名单（回归）', () => {
     expect(sanitizeSettingsPatch({ autoContinueNext: false }).autoContinueNext).toBe(false)
   })
 })
+
+describe('通知提示音默认关闭', () => {
+  it('默认设置与白名单', () => {
+    expect(defaultSettings('C:/downloads').notificationSound).toBe(false)
+    expect(sanitizeSettingsPatch({ notificationSound: true }).notificationSound).toBe(true)
+    expect(sanitizeSettingsPatch({ notificationSound: false }).notificationSound).toBe(false)
+    expect(sanitizeSettingsPatch({ notificationSound: 'yes' as never }).notificationSound).toBeUndefined()
+  })
+})

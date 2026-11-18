@@ -214,7 +214,13 @@ function applyRetention(): void {
 function notify(title: string, body: string): void {  if (!store.getSettings().notifications) return
   if (!Notification.isSupported()) return
   try {
-    new Notification({ title, body, icon: resourcePath('icon.png'), silent: false }).show()
+    new Notification({
+      title,
+      body,
+      icon: resourcePath('icon.png'),
+      // 默认静音：订阅刷新/下载完成可能频繁触发系统通知音
+      silent: !store.getSettings().notificationSound
+    }).show()
   } catch (error) {
     console.error('[main] 通知失败', error)
   }

@@ -77,6 +77,7 @@ const FALLBACK_SETTINGS: Settings = {
   skipSilenceMinSec: 1,
   refreshIntervalMin: 0,
   notifications: true,
+  notificationSound: false,
   closeToTray: true,
   autoBackup: true,
   globalShortcuts: false,

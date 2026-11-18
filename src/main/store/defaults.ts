@@ -28,6 +28,7 @@ export function defaultSettings(downloadDir: string): Settings {
   skipSilenceMinSec: 1,
     refreshIntervalMin: 0,
     notifications: true,
+    notificationSound: false,
     closeToTray: true,
     autoBackup: true,
     globalShortcuts: false,
@@ -95,6 +96,7 @@ export function sanitizeSettingsPatch(patch: Partial<Settings>): Partial<Setting
     output.refreshIntervalMin = Math.round(clamp(patch.refreshIntervalMin, 0, 24 * 60))
   }
   if (typeof patch.notifications === 'boolean') output.notifications = patch.notifications
+  if (typeof patch.notificationSound === 'boolean') output.notificationSound = patch.notificationSound
   if (typeof patch.closeToTray === 'boolean') output.closeToTray = patch.closeToTray
   if (typeof patch.autoBackup === 'boolean') output.autoBackup = patch.autoBackup
   if (typeof patch.globalShortcuts === 'boolean') output.globalShortcuts = patch.globalShortcuts

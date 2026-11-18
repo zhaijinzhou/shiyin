@@ -490,6 +490,15 @@ export function SettingsView(): JSX.Element {
             <Row label={t('settings.notifications')}>
               <Toggle checked={settings.notifications} onChange={(value) => void update({ notifications: value })} ariaLabel={t('settings.notifications')} />
             </Row>
+            {settings.notifications ? (
+              <Row label={t('settings.notificationSound')} hint={t('settings.notificationSoundHint')}>
+                <Toggle
+                  checked={settings.notificationSound}
+                  onChange={(value) => void update({ notificationSound: value })}
+                  ariaLabel={t('settings.notificationSound')}
+                />
+              </Row>
+            ) : null}
             <Row label={t('settings.closeToTray')}>
               <Toggle checked={settings.closeToTray} onChange={(value) => void update({ closeToTray: value })} ariaLabel={t('settings.closeToTray')} />
             </Row>

@@ -8,12 +8,12 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **v0.5.18**（功能版：全文搜索、下载限速、音频片段导出、按嘉宾/人名搜节目、窗口位置/多显示器记忆、自动章节、语音增强轻量 DSP；发布说明见 `docs/14-发布说明-v0.5.18.md`） |
+| 版本 | **v0.5.19**（功能版：全文搜索、下载限速、音频片段导出、按嘉宾/人名搜节目、窗口位置/多显示器记忆、自动章节、语音增强轻量 DSP；发布说明见 `docs/14-发布说明-v0.5.19.md`） |
 | 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
-| 质量门禁 | `pnpm run check` 全绿：typecheck + 422 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
+| 质量门禁 | `pnpm run check` 全绿：typecheck + 423 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
 | UI 验证 | `pnpm run screenshot` 自动截取 28 张界面截图；另有 14 张打包/安装/便携版/覆盖升级验证截图（共 42 张，见 `screenshots/`） |
 | 启动性能 | 实测 spawn→窗口可显示中位数 392ms（`pnpm perf`，本机 SSD） |
-| 发布形态 | Windows 免签名内测包 v0.5.18（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`；含原生转写运行时约 22MB，不含语音模型）；签名待确认（Q-019），自动更新推迟（ADR-027） |
+| 发布形态 | Windows 免签名内测包 v0.5.19（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`；含原生转写运行时约 22MB，不含语音模型）；签名待确认（Q-019），自动更新推迟（ADR-027） |
 
 ## 已实现能力（v0.1.0）
 
@@ -92,7 +92,7 @@ pnpm dev          # 开发模式（热更新）
 pnpm run check    # 类型检查 + 测试 + 构建（提交前必须全绿）
 pnpm build        # 产出 out/
 pnpm start        # 预览构建产物
-pnpm test         # 仅跑测试（422 个用例；网络冒烟默认跳过）
+pnpm test         # 仅跑测试（423 个用例；网络冒烟默认跳过）
 # 完整门禁（typecheck + 测试 + 构建 + E2E）
 pnpm run ci
 pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
@@ -137,12 +137,12 @@ pnpm verify:dist  # 校验制品大小与 SHA256
 
 ```powershell
 $env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-builder-binaries/'
-pnpm dist        # release/ShiYin-0.5.18-setup.exe + ShiYin-0.5.18-portable.exe + win-unpacked/（自动准备原生运行时）
+pnpm dist        # release/ShiYin-0.5.19-setup.exe + ShiYin-0.5.19-portable.exe + win-unpacked/（自动准备原生运行时）
 pnpm dist:asr:selftest # 从打包目录加载原生 sherpa 并识别真实语音（需模型与样本）
 pnpm verify:dist # 输出大小与 SHA256
 ```
 
-v0.5.18 为**免签名内测包**：SmartScreen 会提示未知发布者（选择「更多信息 → 仍要运行」）。v0.3.1 的安装/卸载/便携/解包运行已实测；v0.4.0/v0.5.18 已通过打包目录原生识别自检与打包应用 E2E，安装器人工复核待 G7；签名与分发渠道等待确认（见 `docs/14-发布说明-v0.5.18.md`）。
+v0.5.19 为**免签名内测包**：SmartScreen 会提示未知发布者（选择「更多信息 → 仍要运行」）。v0.3.1 的安装/卸载/便携/解包运行已实测；v0.4.0/v0.5.19 已通过打包目录原生识别自检与打包应用 E2E，安装器人工复核待 G7；签名与分发渠道等待确认（见 `docs/14-发布说明-v0.5.19.md`）。
 
 ## 项目结构
 
@@ -221,7 +221,7 @@ MIT（见 `docs/07` 与后续发布的许可声明）。第三方依赖与素材
 
 ## 交付与验收文档
 
-- 交付清单与第三方许可：`docs/20-交付清单与第三方许可-v0.5.18.md`
+- 交付清单与第三方许可：`docs/20-交付清单与第三方许可-v0.5.19.md`
 - G1 范围签认单（待签）：`docs/21-G1需求基线签认单.md`
 - G7 验收：`docs/15-手工验收清单.md`、`docs/17-G7-逐步验收指令.md`
 - 接管演练：`docs/22-接管演练记录.md`
