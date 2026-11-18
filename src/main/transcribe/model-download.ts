@@ -24,7 +24,8 @@ export interface ModelFileSpec {
 export const ASR_MODEL_VERSION = 'sensevoice-zh-en-ja-ko-yue-2024-07-17-int8'
 const HF_BASE = 'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main'
 const HF_MIRROR_BASE = 'https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main'
-const VAD_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
+const VAD_URL = 'https://hf-mirror.com/csukuangfj/vad/resolve/main/silero_vad.onnx'
+const VAD_ALTERNATE_URL = 'https://huggingface.co/csukuangfj/vad/resolve/main/silero_vad.onnx'
 
 export const ASR_MODEL_FILES: ModelFileSpec[] = [
   {
@@ -44,6 +45,7 @@ export const ASR_MODEL_FILES: ModelFileSpec[] = [
   {
     name: 'silero_vad.onnx',
     url: VAD_URL,
+    alternateUrls: [VAD_ALTERNATE_URL],
     sha256: 'a35ebf52fd3ce5f1469b2a36158dba761bc47b973ea3382b3186ca15b1f5af28',
     size: 1807522
   }
@@ -206,64 +208,77 @@ export class AsrModelDownloader {
           continue
         }
         mkdirSync(resolve(target, '..'), { recursive: true })
-        const temp = `${target}.part`
-        rmSync(temp, { force: true })
         const urls = modelUrlsFor(file)
         const errors: string[] = []
-        let response: Response | null = null
+        const fileStart = downloadedBytes
+        let saved = false
         for (const url of urls) {
+          const temp = `${target}.part`
+          rmSync(temp, { force: true })
+          let response: Response
           try {
-            const attempt = await this.fetchImpl(url, { signal: controller.signal })
-            if (attempt.ok && attempt.body) {
-              response = attempt
-              break
-            }
-            errors.push(`${url} → HTTP ${attempt.status}`)
+            response = await this.fetchImpl(url, { signal: controller.signal })
           } catch (error) {
             if (controller.signal.aborted) throw error
             errors.push(`${url} → ${error instanceof Error ? error.message : String(error)}`)
+            continue
           }
+          if (!response.ok || !response.body) {
+            errors.push(`${url} → HTTP ${response.status}`)
+            continue
+          }
+          const reader = response.body.getReader()
+          const fd = openSync(temp, 'w')
+          const hash = createHash('sha256')
+          const startedAt = Date.now()
+          let readBytes = 0
+          try {
+            for (;;) {
+              const { done, value } = await reader.read()
+              if (done) break
+              if (controller.signal.aborted) throw new DOMException('已取消', 'AbortError')
+              const chunk = value instanceof Uint8Array ? value : new Uint8Array(value as ArrayBuffer)
+              hash.update(chunk)
+              writeSync(fd, chunk)
+              readBytes += chunk.length
+              downloadedBytes = fileStart + readBytes
+              const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000)
+              this.deps.onProgress?.(
+                {
+                  phase: 'download',
+                  fileIndex: index,
+                  fileCount: this.files.length,
+                  fileName: file.name,
+                  downloadedBytes,
+                  totalBytes,
+                  overall: Math.min(1, downloadedBytes / totalBytes),
+                  speedBytesPerSec: Math.round(readBytes / elapsed)
+                }
+              )
+            }
+          } catch (error) {
+            closeSync(fd)
+            rmSync(temp, { force: true })
+            downloadedBytes = fileStart
+            if (controller.signal.aborted) throw error
+            errors.push(`${url} → ${error instanceof Error ? error.message : String(error)}`)
+            continue
+          }
+          closeSync(fd)
+          const digest = hash.digest('hex')
+          if (digest !== file.sha256) {
+            rmSync(temp, { force: true })
+            downloadedBytes = fileStart
+            errors.push(`${url} → SHA256 不匹配（期望 ${file.sha256.slice(0, 12)}…，实际 ${digest.slice(0, 12)}…）`)
+            continue
+          }
+          renameSync(temp, target)
+          saved = true
+          break
         }
-        if (!response) {
+        if (!saved) {
           throw new Error(`模型文件下载失败（${file.name}）：${errors.join('；')}`)
         }
-        const body = response.body
-        if (!body) throw new Error(`模型文件下载失败（${file.name}）：响应为空`)
-        const reader = body.getReader()
-        const fd = openSync(temp, 'w')
-        const hash = createHash('sha256')
-        const fileStart = downloadedBytes
-        const startedAt = Date.now()
-        try {
-          for (;;) {
-            const { done, value } = await reader.read()
-            if (done) break
-            if (controller.signal.aborted) throw new DOMException('已取消', 'AbortError')
-            const chunk = value instanceof Uint8Array ? value : new Uint8Array(value as ArrayBuffer)
-            hash.update(chunk)
-            writeSync(fd, chunk)
-            downloadedBytes += chunk.length
-            const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000)
-            this.deps.onProgress?.({
-              phase: 'download',
-              fileIndex: index,
-              fileCount: this.files.length,
-              fileName: file.name,
-              downloadedBytes,
-              totalBytes,
-              overall: Math.min(1, downloadedBytes / totalBytes),
-              speedBytesPerSec: Math.round((downloadedBytes - fileStart) / elapsed)
-            })
-          }
-        } finally {
-          closeSync(fd)
-        }
-        const digest = hash.digest('hex')
-        if (digest !== file.sha256) {
-          rmSync(temp, { force: true })
-          return { ok: false, reason: 'checksum', message: `${file.name} SHA256 校验失败（下载内容可能损坏或被篡改）` }
-        }
-        renameSync(temp, target)
       }
       this.deps.onProgress?.({
         phase: 'done',
@@ -289,7 +304,7 @@ export class AsrModelDownloader {
         totalBytes,
         overall: downloadedBytes / Math.max(1, totalBytes)
       })
-      return { ok: false, reason: message.includes('HTTP') ? 'network' : 'write', message }
+      return { ok: false, reason: message.includes('SHA256') ? 'checksum' : message.includes('HTTP') ? 'network' : 'write', message }
     } finally {
       this.downloading = false
       this.controller = null

@@ -99,13 +99,15 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
       if (!modal) return { ok: false, reason: 'modal not opened' }
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       await new Promise((resolve) => setTimeout(resolve, 300))
+      const rect = modal.getBoundingClientRect()
+      const inViewport = rect.top >= 0 && rect.left >= 0 && rect.bottom <= window.innerHeight && rect.right <= window.innerWidth
       const closed = !document.querySelector('.episode-detail-modal')
-      return { ok: Boolean(desc) && closed, textLength: (desc?.textContent ?? '').length, closed }
+      return { ok: Boolean(desc) && inViewport && closed, textLength: (desc?.textContent ?? '').length, inViewport, closed }
     })()`,
     true
-  )) as { ok: boolean; reason?: string; textLength?: number; closed?: boolean }
-  if (!detail?.ok) return fail(`剧集详情弹层异常：${detail?.reason ?? '未知'} closed=${String(detail?.closed)}`)
-  log(`episode detail ok length=${detail.textLength ?? 0} closed=${String(detail.closed)}`)
+  )) as { ok: boolean; reason?: string; textLength?: number; inViewport?: boolean; closed?: boolean }
+  if (!detail?.ok) return fail(`剧集详情弹层异常：${detail?.reason ?? '未知'} inViewport=${String(detail?.inViewport)} closed=${String(detail?.closed)}`)
+  log(`episode detail ok length=${detail.textLength ?? 0} inViewport=${String(detail.inViewport)} closed=${String(detail.closed)}`)
 
   // 双元素引擎（REQ-04-001/04-002 基础）：校验当前音频路径
   const sourceInfo = (await window.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as {

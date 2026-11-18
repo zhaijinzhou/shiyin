@@ -173,3 +173,24 @@ describe('模型下载镜像回退', () => {
     expect(inspectModel(modelDir, filesWithMirror).state).toBe('ready')
   })
 })
+
+describe('模型下载校验失败换源', () => {
+  it('主源内容哈希错误时换备用源成功', async () => {
+    const modelDir = join(tempDir(), 'sensevoice')
+    const filesWithMirror: ModelFileSpec[] = files().map((file) => ({
+      ...file,
+      alternateUrls: [`https://mirror.test/${file.name}`]
+    }))
+    const corrupted = new Uint8Array([1, 2, 3])
+    const fetchCorrupt = (async (input: string | URL | Request) => {
+      const url = String(input)
+      const name = url.split('/').pop() ?? ''
+      const good = name === 'model.int8.onnx' ? MODEL : name === 'tokens.txt' ? TOKENS : VAD
+      return new Response(url.includes('example.test') ? corrupted : good)
+    }) as typeof fetch
+    const downloader = new AsrModelDownloader({ modelDir, files: filesWithMirror, fetchImpl: fetchCorrupt })
+    const result = await downloader.download()
+    expect(result.ok).toBe(true)
+    expect(inspectModel(modelDir, filesWithMirror).state).toBe('ready')
+  })
+})

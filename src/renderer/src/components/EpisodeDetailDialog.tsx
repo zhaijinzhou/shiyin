@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import type { Episode, Podcast } from '@shared/contracts'
 import { formatDuration, formatRelativeDate } from '@shared/media'
 import { usePlayer } from '../state/PlayerProvider'
@@ -33,7 +34,7 @@ export function EpisodeDetailDialog({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={onClose} role="presentation">
       <div
         className="modal episode-detail-modal"
@@ -90,6 +91,7 @@ export function EpisodeDetailDialog({
           {episode.description ? episode.description : <span className="muted">{t('episode.detail.noDescription')}</span>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
