@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, session, shell } from 'electron'
-import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import {
   APP_NAME,
@@ -22,6 +22,7 @@ import { buildM3u, buildShareText } from './lib/m3u'
 import { formatAllNotesMarkdown, formatEpisodeNotesMarkdown, obsidianFileName } from '@shared/notes'
 import { buildProgressExport } from '@shared/progress-export'
 import { buildStorageReport, deleteStorageFiles, resolveStoredPath } from './download/storage'
+import { classifyBackupFile } from '@shared/backup'
 import { parseMigrationFile } from './feed/migration'
 import type { NoteSyncService } from './notes/sync'
 import type { SearchService } from './search-service'
@@ -1003,6 +1004,67 @@ export function registerIpcHandlers(context: IpcContext): void {
       result.finalUrl = probeTarget
     }
     return result
+  })
+
+  handle(IPC.backupsList, async () => {
+    const dir = join(app.getPath('userData'), 'backups')
+    if (!existsSync(dir)) return []
+    return readdirSync(dir)
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => {
+        const path = join(dir, name)
+        try {
+          const stats = statSync(path)
+          let schemaVersion: number | null = null
+          try {
+            const parsed = JSON.parse(readFileSync(path, 'utf8')) as { schemaVersion?: number }
+            schemaVersion = typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : null
+          } catch {
+            schemaVersion = null
+          }
+          return { fileName: name, size: stats.size, mtime: stats.mtimeMs, kind: classifyBackupFile(name), schemaVersion }
+        } catch {
+          return null
+        }
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .sort((a, b) => b.mtime - a.mtime)
+  })
+
+  handle(IPC.backupsRestore, async (input: { fileName: string }) => {
+    const fileName = typeof input?.fileName === 'string' ? input.fileName : ''
+    if (!fileName || fileName !== basename(fileName) || !fileName.endsWith('.json')) {
+      throw new AppError('validation', 'invalid backup file')
+    }
+    const dir = join(app.getPath('userData'), 'backups')
+    const source = join(dir, fileName)
+    if (!existsSync(source)) throw new AppError('validation', 'backup not found')
+    const content = readFileSync(source)
+    let parsed: { schemaVersion?: number }
+    try {
+      parsed = JSON.parse(content.toString('utf8')) as { schemaVersion?: number }
+    } catch {
+      throw new AppError('validation', 'backup is not valid JSON')
+    }
+    if (parsed.schemaVersion !== 5) throw new AppError('validation', 'backup schema is not v5')
+    const safetyName = `library-pre-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+    const safetyPath = join(dir, safetyName)
+    const libraryFile = join(app.getPath('userData'), 'library.json')
+    if (existsSync(libraryFile)) {
+      writeFileSync(`${safetyPath}.tmp`, readFileSync(libraryFile))
+      renameSync(`${safetyPath}.tmp`, safetyPath)
+    }
+    writeFileSync(`${libraryFile}.tmp`, content)
+    renameSync(`${libraryFile}.tmp`, libraryFile)
+    store.load()
+    context.broadcastSnapshot()
+    return { ok: true, safetyBackup: safetyName }
+  })
+
+  handle(IPC.backupsOpenFolder, async () => {
+    const dir = join(app.getPath('userData'), 'backups')
+    mkdirSync(dir, { recursive: true })
+    await shell.openPath(dir)
   })
 
   handle(IPC.appCopyText, async (input: { text: string }) => {

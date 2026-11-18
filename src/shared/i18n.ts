@@ -654,6 +654,17 @@ const zhCN: Dict = {
   'player.hlsUnsupported': '该单集是 HLS(m3u8) 流，当前版本暂不支持播放；请尝试下载或换源',
   'settings.autoBackup': '自动备份播放库',
   'settings.autoBackupHint': '启动时与每 6 小时备份到数据目录的 backups/（保留最近 7 份）',
+  'backups.title': '备份与恢复',
+  'backups.empty': '暂无备份；开启自动备份后会在启动时生成',
+  'backups.openFolder': '打开备份文件夹',
+  'backups.refresh': '刷新',
+  'backups.restore': '恢复',
+  'backups.confirmRestore': '确认用 {file} 覆盖当前播放库？当前数据会先自动备份。',
+  'backups.restored': '已恢复 {file}（当前数据已备份为 {safety}）',
+  'backups.restoreFailed': '恢复失败：备份无效或版本不兼容',
+  'backups.kind.auto': '自动备份',
+  'backups.kind.migration': '迁移备份',
+  'backups.kind.other': '其他备份',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1305,6 +1316,17 @@ const enUS: Dict = {
   'player.hlsUnsupported': 'This episode is an HLS (m3u8) stream, not supported yet; try downloading or another source',
   'settings.autoBackup': 'Automatically back up library',
   'settings.autoBackupHint': 'Back up on startup and every 6 hours to backups/ (keep latest 7)',
+  'backups.title': 'Backups & restore',
+  'backups.empty': 'No backups yet; enable automatic backup to create one on startup',
+  'backups.openFolder': 'Open backup folder',
+  'backups.refresh': 'Refresh',
+  'backups.restore': 'Restore',
+  'backups.confirmRestore': 'Restore {file} over the current library? Current data will be backed up first.',
+  'backups.restored': 'Restored {file} (previous data saved as {safety})',
+  'backups.restoreFailed': 'Restore failed: invalid or incompatible backup',
+  'backups.kind.auto': 'Auto backup',
+  'backups.kind.migration': 'Migration backup',
+  'backups.kind.other': 'Other backup',
   'starred.orphan': 'Show unsubscribed'
 }
 

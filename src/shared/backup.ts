@@ -30,3 +30,20 @@ export function selectAutoBackupEvictions(files: string[], keep: number): string
     .sort((a, b) => b.time - a.time)
   return entries.slice(Math.max(0, keep)).map((entry) => entry.file)
 }
+
+
+export type BackupKind = 'auto' | 'migration' | 'other'
+
+/** 根据文件名判断备份类型。 */
+export function classifyBackupFile(fileName: string): BackupKind {
+  if (/^auto-\d{8}-\d{6}\.json$/.test(fileName)) return 'auto'
+  if (/^library-.*\.json$/.test(fileName)) return 'migration'
+  return 'other'
+}
+
+/** 备份文件大小展示（KB / MB）。 */
+export function formatBackupBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—'
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+}

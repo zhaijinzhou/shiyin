@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { AsrModelProgress, AsrModelStatus, MigrationImportResult, Density, Locale, ThemeMode } from '@shared/contracts'
+import type { AsrModelProgress, AsrModelStatus, BackupEntry, MigrationImportResult, Density, Locale, ThemeMode } from '@shared/contracts'
+import { formatBackupBytes } from '@shared/backup'
 import { useApp } from '../state/AppProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api } from '../lib/api'
@@ -36,6 +37,29 @@ export function SettingsView(): JSX.Element {
   const [modelProgress, setModelProgress] = useState<AsrModelProgress | null>(null)
   const [modelDownloading, setModelDownloading] = useState(false)
   const [modelError, setModelError] = useState<string | null>(null)
+  const [backups, setBackups] = useState<BackupEntry[]>([])
+
+  const refreshBackups = (): void => {
+    void api.backups
+      .list()
+      .then(setBackups)
+      .catch(() => setBackups([]))
+  }
+
+  useEffect(() => {
+    refreshBackups()
+  }, [])
+
+  const restoreBackup = async (entry: BackupEntry): Promise<void> => {
+    if (!window.confirm(t('backups.confirmRestore', { file: entry.fileName }))) return
+    try {
+      const result = await api.backups.restore({ fileName: entry.fileName })
+      await refreshBackups()
+      app.toast('success', t('backups.restored', { file: entry.fileName, safety: result.safetyBackup }))
+    } catch {
+      app.toast('error', t('backups.restoreFailed'))
+    }
+  }
 
   const refreshAsrModel = (): void => {
     void api.asr
@@ -523,6 +547,38 @@ export function SettingsView(): JSX.Element {
                 {t('settings.reset')}
               </button>
             </div>
+            <Row label={t('backups.title')} stacked>
+              <div className="backup-panel">
+                <div className="button-row">
+                  <button className="ghost-button small" onClick={() => void api.backups.openFolder()}>
+                    {t('backups.openFolder')}
+                  </button>
+                  <button className="ghost-button small" onClick={refreshBackups}>
+                    {t('backups.refresh')}
+                  </button>
+                </div>
+                {backups.length === 0 ? (
+                  <p className="muted small">{t('backups.empty')}</p>
+                ) : (
+                  <ul className="backup-list">
+                    {backups.slice(0, 6).map((entry) => (
+                      <li key={entry.fileName} className="backup-item">
+                        <div className="backup-meta">
+                          <span className="backup-name">{entry.fileName}</span>
+                          <span className="muted small">
+                            {t(`backups.kind.${entry.kind}`)} · {formatBackupBytes(entry.size)} ·{' '}
+                            {new Date(entry.mtime).toLocaleString()}
+                          </span>
+                        </div>
+                        <button className="ghost-button small" onClick={() => void restoreBackup(entry)}>
+                          {t('backups.restore')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Row>
           </Section>
 
           <Section title={t('settings.keyboard')}>

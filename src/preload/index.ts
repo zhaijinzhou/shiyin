@@ -177,6 +177,11 @@ const api: ShiYinApi = {
   media: {
     probe: (url: string) => invoke<MediaProbeResult>(IPC.mediaProbe, { url })
   },
+  backups: {
+    list: () => invoke(IPC.backupsList),
+    restore: (input) => invoke(IPC.backupsRestore, input),
+    openFolder: () => invoke(IPC.backupsOpenFolder)
+  },
   app: {
     version: () => invoke(IPC.appVersion),
     copyText: (text) => invoke(IPC.appCopyText, { text }),

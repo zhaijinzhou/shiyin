@@ -1,5 +1,5 @@
 import { BrowserWindow, Menu, Notification, Tray, app, globalShortcut, nativeImage, net, powerMonitor, protocol, screen, session, shell } from 'electron'
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type Podcast } from '@shared/contracts'
@@ -675,6 +675,45 @@ function createWindow(): void {
     }
   })
 
+  // 备份恢复探针（仅 SHIYIN_BACKUP_PROBE=1；自动化验证 list/restore）
+  if (process.env.SHIYIN_BACKUP_PROBE === '1') {
+    mainWindow.once('ready-to-show', () => {
+      setTimeout(() => {
+        void (async () => {
+          const win = mainWindow
+          if (!win) return
+          const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+          let ready = false
+          for (let index = 0; index < 40; index += 1) {
+            ready = (await win.webContents.executeJavaScript('Boolean(window.__shiyinTest && window.__shiyinTest.backupList)', true)) as boolean
+            if (ready) break
+            await sleep(250)
+          }
+          if (!ready) {
+            console.log('[backup-probe] FAIL hook')
+            app.exit(2)
+            return
+          }
+          const list = (await win.webContents.executeJavaScript('window.__shiyinTest.backupList()', true)) as Array<{ fileName: string; kind: string; schemaVersion: number | null }>
+          const target = list.find((entry) => entry.kind === 'auto' && entry.schemaVersion === 5)
+          if (!target) {
+            console.log('[backup-probe] FAIL no-auto-backup ' + JSON.stringify(list))
+            app.exit(1)
+            return
+          }
+          const result = (await win.webContents.executeJavaScript(
+            `window.__shiyinTest.backupRestore(${JSON.stringify(target.fileName)})`,
+            true
+          )) as { ok: boolean; safetyBackup: string }
+          const library = JSON.parse(readFileSync(join(app.getPath('userData'), 'library.json'), 'utf8')) as { schemaVersion?: number }
+          const ok = result.ok && library.schemaVersion === 5
+          console.log('[backup-probe] ' + JSON.stringify({ ok, target: target.fileName, result, schemaVersion: library.schemaVersion }))
+          app.exit(ok ? 0 : 1)
+        })()
+      }, 800)
+    })
+  }
+
   // 高 DPI / 多显示器探针（G7 M-06 自动化辅助；仅设置 SHIYIN_WINDOW_PROBE 时启用）
   const probePath = process.env.SHIYIN_WINDOW_PROBE
   if (probePath) {
@@ -746,7 +785,7 @@ function createWindow(): void {
   if (initialView) query.view = initialView
   if (initialPodcastId) query.podcastId = initialPodcastId
   if (initialPlaylistId) query.playlistId = initialPlaylistId
-  if (process.env.SHIYIN_E2E === '1' || process.env.SHIYIN_A11Y === '1') query.test = '1'
+  if (process.env.SHIYIN_E2E === '1' || process.env.SHIYIN_A11Y === '1' || process.env.SHIYIN_TEST_HOOK === '1') query.test = '1'
   if (process.env.SHIYIN_SCREENSHOT_TRANSCRIPT) query.transcript = process.env.SHIYIN_SCREENSHOT_TRANSCRIPT
   if (process.env.SHIYIN_SCREENSHOT_QUOTE === '1') query.quote = '1'
   if (process.env.SHIYIN_SCREENSHOT_CARD === '1') query.card = '1'

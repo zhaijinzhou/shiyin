@@ -782,6 +782,16 @@ export interface MediaProbeResult {
   }>
 }
 
+
+/** 备份文件条目（设置页“备份与恢复”）。 */
+export interface BackupEntry {
+  fileName: string
+  size: number
+  mtime: number
+  kind: 'auto' | 'migration' | 'other'
+  schemaVersion: number | null
+}
+
 export interface ShiYinApi {
   readonly platform: 'win32' | 'darwin' | 'linux'
   getSnapshot(): Promise<LibrarySnapshot>
@@ -994,6 +1004,12 @@ export interface ShiYinApi {
     }>
     clearTraces(input: { history: boolean; caches: boolean; downloads?: boolean }): Promise<void>
   }
+  /** 备份管理与恢复（自动备份配套）。 */
+  backups: {
+    list(): Promise<BackupEntry[]>
+    restore(input: { fileName: string }): Promise<{ ok: boolean; safetyBackup: string }>
+    openFolder(): Promise<void>
+  }
   app: {
     version(): Promise<string>
     copyText(text: string): Promise<void>
@@ -1128,6 +1144,9 @@ export const IPC = {
   appVersion: 'shiyin:app:version',
   openExternal: 'shiyin:app:open-external',
   mediaProbe: 'shiyin:media:probe',
+  backupsList: 'shiyin:backups:list',
+  backupsRestore: 'shiyin:backups:restore',
+  backupsOpenFolder: 'shiyin:backups:open-folder',
   appCopyText: 'shiyin:app:copy-text',
   revealPath: 'shiyin:app:reveal',
   winMinimize: 'shiyin:win:minimize',
