@@ -78,6 +78,22 @@ beforeAll(async () => {
         res.end('not found')
         return
       }
+      if (url.includes('html')) {
+        const body = Buffer.from('<html><body>blocked by CDN</body></html>', 'utf8')
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.setHeader('Content-Length', String(body.length))
+        res.end(body)
+        return
+      }
+      if (url.includes('truncated')) {
+        const body = AUDIO.subarray(0, Math.floor(AUDIO.length / 2))
+        res.setHeader('Content-Type', 'audio/mpeg')
+        res.setHeader('Content-Length', String(AUDIO.length))
+        res.write(body)
+        // 模拟传输中断：连接被关闭，客户端拿到的字节数不足
+        setTimeout(() => res.destroy(), 30)
+        return
+      }
       sendRange(req, res, AUDIO)
       return
     }
@@ -348,4 +364,92 @@ describe('DownloadManager 下载与断点续传（真实文件系统）', () => 
     expect(['error', 'none']).toContain(store.getEpisode('ep_bad')?.download.state)
     downloads.dispose()
   })
+})
+
+describe('下载完整性校验（防止坏文件被标记 done）', () => {
+  it('非音频内容与半截下载不应标记完成', async () => {
+    const store = makeStore()
+    store.addPodcast({
+      id: 'pod_bad_audio',
+      title: '坏音频节目',
+      author: '',
+      description: '',
+      imageUrl: '',
+      feedUrl: `${baseUrl}/missing.xml`,
+      siteUrl: '',
+      language: '',
+      categories: [],
+      explicit: false,
+      itunesId: null,
+      subscribedAt: 0,
+      lastFetchedAt: 0,
+      lastEpisodeAt: 0,
+      sortIndex: 2,
+      folderId: null,
+      tags: [],
+      podcasting2: { chapters: false, transcripts: false, funding: false },
+      fetchIntervalMin: 0,
+      autoDownload: false,
+      autoDownloadLimit: 1,
+      lastError: null,
+      failureCount: 0,
+      episodeCount: 2
+    })
+    store.mergeEpisodes('pod_bad_audio', [
+      {
+        id: 'ep_html',
+        podcastId: 'pod_bad_audio',
+        title: 'HTML 假音频',
+        description: '',
+        pubDate: 1,
+        durationSec: 10,
+        audioUrl: `${baseUrl}/audio/html.mp3`,
+        fileSize: 0,
+        imageUrl: '',
+        episodeNumber: null,
+        seasonNumber: null,
+        link: '',
+        chaptersUrl: '',
+        transcriptUrl: '',
+        explicit: false,
+        guid: 'html',
+        progress: null,
+        starred: false,
+        archived: false,
+        download: { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null }
+      },
+      {
+        id: 'ep_truncated',
+        podcastId: 'pod_bad_audio',
+        title: '半截音频',
+        description: '',
+        pubDate: 1,
+        durationSec: 10,
+        audioUrl: `${baseUrl}/audio/truncated.mp3`,
+        fileSize: 0,
+        imageUrl: '',
+        episodeNumber: null,
+        seasonNumber: null,
+        link: '',
+        chaptersUrl: '',
+        transcriptUrl: '',
+        explicit: false,
+        guid: 'truncated',
+        progress: null,
+        starred: false,
+        archived: false,
+        download: { state: 'none', filePath: null, bytes: 0, totalBytes: 0, error: null }
+      }
+    ])
+    const downloads = new DownloadManager({ store })
+    downloads.enqueue(['ep_html', 'ep_truncated'])
+    await waitFor(() => ['ep_html', 'ep_truncated'].every((id) => store.getEpisode(id)?.download.state === 'error'), 20_000)
+    for (const id of ['ep_html', 'ep_truncated']) {
+      const episode = store.getEpisode(id)
+      expect(episode?.download.state).toBe('error')
+      expect(episode?.download.filePath).toBeNull()
+      expect((episode?.download.error ?? '').length).toBeGreaterThan(0)
+    }
+    downloads.dispose()
+  }, 30_000)
 })

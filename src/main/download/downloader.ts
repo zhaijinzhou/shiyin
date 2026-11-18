@@ -281,6 +281,10 @@ export class DownloadManager {
     if (!response.ok && response.status !== 206) {
       throw new AppError('http', `HTTP ${response.status}`)
     }
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+    if (/^(text\/(html|xml|plain)|application\/(json|xml|xhtml))/.test(contentType)) {
+      throw new AppError('http', `源返回的不是音频（Content-Type: ${contentType}）`)
+    }
     const resumed = response.status === 206 && existingBytes > 0 && response.body !== null
     const declaredLength = Number(response.headers.get('content-length') ?? '0')
     const total = resumed ? existingBytes + (Number.isFinite(declaredLength) ? declaredLength : 0) : declaredLength
@@ -323,6 +327,13 @@ export class DownloadManager {
 
     const finalSize = existsSync(partPath) ? statSync(partPath).size : 0
     if (finalSize === 0) throw new AppError('network', 'downloaded file is empty')
+    // 完整性校验：服务端声明了长度时，落盘字节必须一致（防止半截文件被标记为已完成）
+    const contentRange = response.headers.get('content-range') ?? ''
+    const rangeTotal = /\/(\d+)$/.exec(contentRange)
+    const expectedSize = rangeTotal ? Number(rangeTotal[1]) : resumed ? existingBytes + (Number.isFinite(declaredLength) ? declaredLength : 0) : declaredLength
+    if (Number.isFinite(expectedSize) && expectedSize > 0 && finalSize !== expectedSize) {
+      throw new AppError('network', `下载不完整（${finalSize}/${expectedSize} 字节）`)
+    }
     renameSync(partPath, filePath)
     this.store.setDownload(episodeId, {
       state: 'done',

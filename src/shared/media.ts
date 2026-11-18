@@ -15,6 +15,23 @@ export function audioSrcFor(episode: Episode): string {
 }
 
 /** 界面展示用时长/大小格式化。 */
+/**
+ * 按文件头嗅探音频 MIME：下载文件扩展名可能与真实容器不一致
+ * （例如 CDN 返回 m4a/FLAC 但 URL 无扩展名被存成 .mp3），导致 <audio> 解码失败（错误码 3）。
+ */
+export function sniffAudioMime(head: Uint8Array, fallback: string): string {
+  const bytes = head.subarray(0, 12)
+  const ascii = (start: number, length: number): string =>
+    String.fromCharCode(...bytes.subarray(start, start + length))
+  if (ascii(0, 3) === 'ID3') return 'audio/mpeg'
+  if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return 'audio/mpeg'
+  if (ascii(4, 4) === 'ftyp') return 'audio/mp4'
+  if (ascii(0, 4) === 'fLaC') return 'audio/flac'
+  if (ascii(0, 4) === 'OggS') return 'audio/ogg'
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE') return 'audio/wav'
+  return fallback
+}
+
 export function formatDuration(seconds: number, _locale: 'zh-CN' | 'en-US' = 'zh-CN'): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '--:--'
   const total = Math.round(seconds)

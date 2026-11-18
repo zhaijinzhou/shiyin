@@ -1,9 +1,9 @@
 import { BrowserWindow, Menu, Notification, Tray, app, globalShortcut, nativeImage, net, powerMonitor, protocol, screen, session, shell } from 'electron'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { APP_ID, APP_NAME, IPC, type AppEvent, type LibrarySnapshot, type PlayerBroadcast, type Podcast } from '@shared/contracts'
-import { normalizeXimalayaAudioUrl } from '@shared/media'
+import { normalizeXimalayaAudioUrl, sniffAudioMime } from '@shared/media'
 import { mediaHeaderProfiles } from './lib/media-headers'
 import { ItunesCatalog } from './catalog/itunes'
 import { DownloadManager } from './download/downloader'
@@ -563,9 +563,20 @@ function registerCustomProtocol(): void {
                 : ext === 'wav'
                   ? 'audio/wav'
                   : 'application/octet-stream'
+      // 用文件头修正 MIME（扩展名/内容不一致时避免解码错误）
+      let sniffedMime = mime
+      try {
+        const fd = openSync(resolved, 'r')
+        const head = Buffer.alloc(16)
+        const read = readSync(fd, head, 0, 16, 0)
+        closeSync(fd)
+        sniffedMime = sniffAudioMime(head.subarray(0, read), mime)
+      } catch {
+        /* ignore */
+      }
       const response = await net.fetch(pathToFileURL(resolved).toString())
       const headers = new Headers(response.headers)
-      headers.set('Content-Type', mime)
+      headers.set('Content-Type', sniffedMime)
       headers.set('Content-Length', String(stats.size))
       headers.set('Accept-Ranges', 'bytes')
       headers.set('Access-Control-Allow-Origin', '*')

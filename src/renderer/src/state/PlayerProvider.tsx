@@ -910,6 +910,13 @@ export function PlayerProvider({ children }: { children: ReactNode }): JSX.Eleme
       const episode = currentId ? snapshotRef.current?.episodes.find((item) => item.id === currentId) : null
       const src = audio.currentSrc || audio.src
       const isLocal = /^shiyin-media:\/\//i.test(src) && !isRemoteMediaSrc(src)
+      // 本地文件解码失败（错误码 3）：多半是下载内容损坏/格式不符，先提示用户重新下载，不静默切在线
+      if (isLocal && code === 3) {
+        const message = t('player.localFileBroken', { code: String(code) })
+        setStatus((current) => ({ ...current, playing: false, buffering: false, error: message }))
+        toast('error', message)
+        return
+      }
       // 已下载文件可能被手动删除/移动：本地协议失败时回退到在线地址重试一次
       if (isLocal && episode?.audioUrl && !localFallbackTriedRef.current.has(episode.id)) {
         localFallbackTriedRef.current.add(episode.id)
