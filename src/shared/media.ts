@@ -105,7 +105,7 @@ export function normalizeXimalayaAudioUrl(raw: string): string {
   }
 }
 
-/** 是否为 HLS 流（.m3u8 / 明确声明 type=m3u8）。 */
+/** 是否为 HLS 流（.m3u8 / type|format=m3u8）；当前版本不支持播放，仅用于明确提示。 */
 export function isHlsUrl(raw: string): boolean {
   if (!raw) return false
   try {

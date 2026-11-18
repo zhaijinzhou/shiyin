@@ -651,8 +651,7 @@ const zhCN: Dict = {
   'player.probeCopied': '诊断结果已复制，请发给开发者',
   'notes.exportObsidian': '导出到 Obsidian 文件夹',
   'notes.exportedObsidian': '已导出 {n} 个单集笔记到 {path}{failed}',
-  'player.hlsUnsupported': '当前环境不支持 HLS 播放（缺少 MSE）',
-  'player.hlsError': 'HLS 流加载失败，请检查源或网络',
+  'player.hlsUnsupported': '该单集是 HLS(m3u8) 流，当前版本暂不支持播放；请尝试下载或换源',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1301,8 +1300,7 @@ const enUS: Dict = {
   'player.probeCopied': 'Diagnostics copied; please send to developer',
   'notes.exportObsidian': 'Export to Obsidian folder',
   'notes.exportedObsidian': 'Exported {n} episode notes to {path}{failed}',
-  'player.hlsUnsupported': 'HLS is not supported in this environment (MSE missing)',
-  'player.hlsError': 'Failed to load HLS stream; check source/network',
+  'player.hlsUnsupported': 'This episode is an HLS (m3u8) stream, not supported yet; try downloading or another source',
   'starred.orphan': 'Show unsubscribed'
 }
 

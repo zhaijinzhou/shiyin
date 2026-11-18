@@ -138,7 +138,7 @@ describe('喜马拉雅请求头优先级', () => {
   })
 })
 
-describe('HLS 地址识别', () => {
+describe('HLS 地址识别（仅用于明确提示，不在本期支持播放）', () => {
   it('识别 .m3u8 路径（含查询参数）', () => {
     expect(isHlsUrl('https://example.com/live/index.m3u8?token=1')).toBe(true)
     expect(isHlsUrl('https://example.com/live/index.M3U8')).toBe(true)

@@ -668,69 +668,6 @@ function createWindow(): void {
     }
   })
 
-  // HLS 应用级探针（仅 SHIYIN_HLS_PROBE=1；用于手动/联网验证，不进 CI）
-  if (process.env.SHIYIN_HLS_PROBE === '1') {
-    mainWindow.once('ready-to-show', () => {
-      setTimeout(() => {
-        void (async () => {
-          try {
-          const win = mainWindow
-          if (!win) return
-          win.webContents.on('console-message', (_event, _level, message) => {
-            if (/hls|player|media|error/i.test(message)) console.log('[hls-renderer] ' + message.slice(0, 300))
-          })
-          const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-          let hookReady = false
-          for (let index = 0; index < 40; index += 1) {
-            hookReady = (await win.webContents.executeJavaScript('Boolean(window.__shiyinTest)', true)) as boolean
-            if (hookReady) break
-            await sleep(250)
-          }
-          if (!hookReady) {
-            console.log('[hls-probe] FAIL hook-not-ready')
-            app.exit(2)
-            return
-          }
-          const hlsUrl = ((store.raw().episodes.find((item) => /m3u8/i.test(item.audioUrl))?.audioUrl) ?? '') as string
-          const directFetch = (await win.webContents.executeJavaScript(
-            `Promise.race([
-              fetch(${JSON.stringify(hlsUrl)}).then((r) => 'status:' + r.status + ' type:' + (r.headers.get('content-type') || '')).catch((e) => 'ERR:' + String(e && e.message ? e.message : e)),
-              new Promise((resolve) => setTimeout(() => resolve('TIMEOUT'), 8000))
-            ])`,
-            true
-          )) as string
-          const episodeId = (await win.webContents.executeJavaScript(
-            "window.__shiyinTest.playFirstWithAudio('.m3u8')",
-            true
-          )) as string | null
-          if (!episodeId) {
-            console.log('[hls-probe] FAIL no-hls-episode')
-            app.exit(2)
-            return
-          }
-          type ProbeStatus = { playing: boolean; duration: number; position: number; buffering: boolean; error: string | null }
-          let status: ProbeStatus | null = null
-          for (let index = 0; index < 80; index += 1) {
-            status = (await win.webContents.executeJavaScript('window.__shiyinTest.status()', true)) as ProbeStatus
-            if (status && (status.playing || status.error)) break
-            await sleep(300)
-          }
-          const debug = (await win.webContents.executeJavaScript(
-            "window.__shiyinTest.hlsDebug ? window.__shiyinTest.hlsDebug().map((item) => ({ event: item.event, detail: item.detail })) : null",
-            true
-          )) as unknown
-          const ok = Boolean(status && status.playing && status.duration > 0 && !status.error)
-          console.log('[hls-probe] ' + JSON.stringify({ ok, episodeId, status, directFetch, debug }))
-          app.exit(ok ? 0 : 1)
-          } catch (error) {
-            console.log('[hls-probe] ERROR ' + (error instanceof Error ? error.message : String(error)))
-            app.exit(3)
-          }
-        })()
-      }, 800)
-    })
-  }
-
   // 高 DPI / 多显示器探针（G7 M-06 自动化辅助；仅设置 SHIYIN_WINDOW_PROBE 时启用）
   const probePath = process.env.SHIYIN_WINDOW_PROBE
   if (probePath) {
@@ -802,7 +739,7 @@ function createWindow(): void {
   if (initialView) query.view = initialView
   if (initialPodcastId) query.podcastId = initialPodcastId
   if (initialPlaylistId) query.playlistId = initialPlaylistId
-  if (process.env.SHIYIN_E2E === '1' || process.env.SHIYIN_A11Y === '1' || process.env.SHIYIN_TEST_HOOK === '1') query.test = '1'
+  if (process.env.SHIYIN_E2E === '1' || process.env.SHIYIN_A11Y === '1') query.test = '1'
   if (process.env.SHIYIN_SCREENSHOT_TRANSCRIPT) query.transcript = process.env.SHIYIN_SCREENSHOT_TRANSCRIPT
   if (process.env.SHIYIN_SCREENSHOT_QUOTE === '1') query.quote = '1'
   if (process.env.SHIYIN_SCREENSHOT_CARD === '1') query.card = '1'
