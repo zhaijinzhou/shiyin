@@ -103,6 +103,7 @@ pnpm test:e2e:offline # 离线场景 E2E（拦截外部网络：本地播放/页
 pnpm test:e2e:long # 长音频 E2E（10 分钟本地音频：中点/尾部 seek/内存）
 pnpm test:window # 窗口/多显示器探针（显示器/缩放、位置恢复、屏幕外回退）
 pnpm release:check # 发布一致性（版本/发布说明/SHA256/标签/docs/制品）
+pnpm release:report --full # 生成 G8 发布报告（docs/26）+ 重跑 CI/安装器
 pnpm test:handover # 接管演练（干净 worktree 安装 + 完整 CI；--full 含重打包/迁移）
 pnpm userdata:backup -- --source <userData> --out <dir> # 用户数据备份（恢复见 docs/23）
 pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）

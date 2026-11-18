@@ -46,7 +46,8 @@
     "test:window": "node scripts/window-probe.mjs",
     "release:check": "node scripts/release-check.mjs",
     "test:handover": "node scripts/handover-check.mjs",
-    "userdata:backup": "node scripts/userdata-backup.mjs"
+    "userdata:backup": "node scripts/userdata-backup.mjs",
+    "release:report": "node scripts/release-report.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.0"
