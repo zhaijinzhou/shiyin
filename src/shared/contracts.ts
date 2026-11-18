@@ -1007,6 +1007,8 @@ export interface ShiYinApi {
   /** 诊断信息导出（支持/交接用）。 */
   diagnostics: {
     export(): Promise<{ canceled: boolean; path?: string }>
+    /** 生成简短诊断摘要并复制到剪贴板（返回摘要文本）。 */
+    copySummary(): Promise<string>
   }
   /** 备份管理与恢复（自动备份配套）。 */
   backups: {
@@ -1149,6 +1151,7 @@ export const IPC = {
   openExternal: 'shiyin:app:open-external',
   mediaProbe: 'shiyin:media:probe',
   diagnosticsExport: 'shiyin:diagnostics:export',
+  diagnosticsCopySummary: 'shiyin:diagnostics:copy-summary',
   backupsList: 'shiyin:backups:list',
   backupsRestore: 'shiyin:backups:restore',
   backupsOpenFolder: 'shiyin:backups:open-folder',

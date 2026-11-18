@@ -667,6 +667,9 @@ const zhCN: Dict = {
   'backups.kind.other': '其他备份',
   'settings.exportDiagnostics': '导出诊断信息',
   'settings.diagnosticsExported': '诊断信息已导出到 {path}',
+  'settings.copyDiagnostics': '复制诊断摘要',
+  'settings.diagnosticsCopied': '诊断摘要已复制到剪贴板',
+  'settings.diagnosticsCopyFailed': '复制诊断摘要失败',
   'starred.orphan': '来源节目已取消订阅'
 }
 
@@ -1331,6 +1334,9 @@ const enUS: Dict = {
   'backups.kind.other': 'Other backup',
   'settings.exportDiagnostics': 'Export diagnostics',
   'settings.diagnosticsExported': 'Diagnostics exported to {path}',
+  'settings.copyDiagnostics': 'Copy diagnostics summary',
+  'settings.diagnosticsCopied': 'Diagnostics summary copied',
+  'settings.diagnosticsCopyFailed': 'Failed to copy diagnostics summary',
   'starred.orphan': 'Show unsubscribed'
 }
 

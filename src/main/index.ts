@@ -710,7 +710,9 @@ function createWindow(): void {
           )) as { ok: boolean; safetyBackup: string }
           const library = JSON.parse(readFileSync(join(app.getPath('userData'), 'library.json'), 'utf8')) as { schemaVersion?: number }
           const ok = result.ok && library.schemaVersion === 5
-          console.log('[backup-probe] ' + JSON.stringify({ ok, target: target.fileName, result, schemaVersion: library.schemaVersion }))
+          const summary = (await win.webContents.executeJavaScript('window.__shiyinTest.diagnosticsSummary()', true)) as string
+          const summaryOk = typeof summary === 'string' && summary.includes('拾音诊断摘要')
+          console.log('[backup-probe] ' + JSON.stringify({ ok: ok && summaryOk, target: target.fileName, result, schemaVersion: library.schemaVersion, summaryFirstLine: summary.split('\\n')[0] }))
           app.exit(ok ? 0 : 1)
         })()
       }, 800)

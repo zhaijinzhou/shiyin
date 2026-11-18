@@ -54,3 +54,20 @@ export function buildDiagnostics(input: DiagnosticsInput): Record<string, unknow
     settings
   }
 }
+
+
+/** 供剪贴板/支持人员阅读的简短诊断摘要（不含正文）。 */
+export function buildDiagnosticsSummary(input: DiagnosticsInput): string {
+  const errors = input.logs.filter((line) => line.includes('[error]'))
+  const lines = [
+    '拾音诊断摘要',
+    `版本: ${input.appVersion} (Electron ${input.electronVersion} / Chromium ${input.chromeVersion})`,
+    `系统: ${input.platform} ${input.arch} ${input.osRelease}`,
+    `数据: schema v${input.schemaVersion} · ${input.counts.podcasts} 节目 / ${input.counts.episodes} 单集 / ${input.counts.notes} 笔记 / 已下载 ${input.counts.downloads}`,
+    `目录: ${input.paths.userData}（下载: ${input.paths.downloadDir}）`,
+    `备份: ${input.backups.length} 个${input.backups[0] ? `（最近 ${input.backups[0].fileName}）` : ''}`,
+    `最近错误: ${errors.length} 条`,
+    ...errors.slice(-3).map((line) => `- ${line}`)
+  ]
+  return lines.join('\n')
+}

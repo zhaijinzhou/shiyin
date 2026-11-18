@@ -61,6 +61,7 @@ export function TestBridge(): null {
       },
       currentEpisodeId: () => player.status.episodeId,
       backupList: () => api.backups.list(),
+      diagnosticsSummary: () => api.diagnostics.copySummary(),
       backupRestore: (fileName: string) => api.backups.restore({ fileName }),
       /** E2E：迷你播放器开关（验证回归）。 */
       miniToggle: () => api.mini.toggle(),

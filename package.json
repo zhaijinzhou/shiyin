@@ -1,6 +1,6 @@
 {
   "name": "shiyin",
-  "version": "0.5.14",
+  "version": "0.5.15",
   "productName": "拾音",
   "description": "拾音（ShiYin）— 本地优先的 Windows 桌面播客客户端",
   "main": "./out/main/index.js",

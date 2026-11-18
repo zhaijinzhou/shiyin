@@ -123,6 +123,15 @@ export function SettingsView(): JSX.Element {
     if ((result.imported ?? 0) > 0) app.toast('success', t('toast.migrated', { n: result.imported ?? 0 }))
   }
 
+  const copyDiagnostics = async (): Promise<void> => {
+    try {
+      await api.diagnostics.copySummary()
+      app.toast('success', t('settings.diagnosticsCopied'))
+    } catch {
+      app.toast('error', t('settings.diagnosticsCopyFailed'))
+    }
+  }
+
   const exportDiagnostics = async (): Promise<void> => {
     const result = await app.runTask(() => api.diagnostics.export(), { silentError: true })
     if (result && !result.canceled && result.path) {
@@ -546,6 +555,9 @@ export function SettingsView(): JSX.Element {
               </button>
               <button className="ghost-button" onClick={() => void exportDiagnostics()}>
                 {t('settings.exportDiagnostics')}
+              </button>
+              <button className="ghost-button" onClick={() => void copyDiagnostics()}>
+                {t('settings.copyDiagnostics')}
               </button>
               <button className="ghost-button" onClick={() => void migrateImport()}>
                 {t('settings.migrateImport')}
