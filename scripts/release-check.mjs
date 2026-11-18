@@ -18,6 +18,7 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const version = pkg.version
 const failures = []
 const evidence = []
+const warnings = []
 const fail = (message) => {
   failures.push(message)
   console.error(`[release] FAIL ${message}`)
@@ -96,6 +97,23 @@ const distCheck = run('node scripts/verify-dist.mjs')
 if (!distCheck.ok) fail(`制品校验失败：${distCheck.message?.slice(0, 300)}`)
 else ok('制品校验通过（安装包/便携版/解包 + 原生运行时 + 模型未内置）')
 
-const summary = { ok: failures.length === 0, version, failures, evidence }
+// 5) 发布就绪提示：这些项无法自动完成，但必须让发布者看到
+const g7Checklist = existsSync(join(root, 'docs', '15-手工验收清单.md'))
+  ? readFileSync(join(root, 'docs', '15-手工验收清单.md'), 'utf8')
+  : ''
+if (!g7Checklist.includes('G7 最终结论') || !g7Checklist.includes('通过')) {
+  warnings.push('G7 人工验收结论未在 docs/15 记录')
+} else {
+  ok('G7 人工验收结论已记录（docs/15）')
+}
+const deliveryDoc = join(root, 'docs', `20-交付清单与第三方许可-v${version}.md`)
+if (!existsSync(deliveryDoc)) warnings.push(`缺少交付/许可清单 docs/20-交付清单与第三方许可-v${version}.md`)
+else ok('交付/许可清单存在（docs/20）')
+warnings.push('代码签名未启用（D-066，内测包）')
+warnings.push('干净机 / Windows 10 / macOS / Linux 未验证（G8 已知缺口）')
+warnings.push('HLS 暂不支持（KI-043）；第三方同步仅接口预留（D-069）')
+for (const warning of warnings) console.warn(`[release] WARN ${warning}`)
+
+const summary = { ok: failures.length === 0, version, failures, warnings, evidence }
 console.log(`[release] ${failures.length === 0 ? 'PASS' : 'FAIL'} ${JSON.stringify(summary, null, 2)}`)
 process.exit(failures.length === 0 ? 0 : 1)

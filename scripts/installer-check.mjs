@@ -213,6 +213,18 @@ async function main() {
           else if (!Array.isArray(library.podcasts) || library.podcasts.length === 0) fail('覆盖安装后订阅数据丢失')
           else ok(`覆盖升级后数据保留（podcasts=${library.podcasts.length}，schema v5）`)
         }
+        // 2b) 回滚测试：把旧版本重新覆盖安装回来，确认数据仍可读
+        const rollbackExe = runInstaller(previousSetup, upgradeDir, `回滚安装 v0.4.0`, false)
+        if (rollbackExe) {
+          const rollbackLaunch = await launchUntilReady(rollbackExe, upgradeUserData)
+          if (!rollbackLaunch.ok) fail(`回滚到 v0.4.0 后启动失败：${rollbackLaunch.output.slice(-800)}`)
+          else {
+            const library = readLibrary(upgradeUserData)
+            if (!library) fail('回滚后 library.json 丢失')
+            else if (!Array.isArray(library.podcasts) || library.podcasts.length === 0) fail('回滚后订阅数据丢失')
+            else ok(`回滚到 v0.4.0 后数据仍可读（podcasts=${library.podcasts.length}）`)
+          }
+        }
         uninstall(upgradeDir, '覆盖安装版本卸载')
         if (!existsSync(upgradeUserData)) fail('覆盖安装卸载后用户数据目录被删除（应保留）')
         else ok('覆盖安装卸载后用户数据目录保留')
