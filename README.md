@@ -1,233 +1,245 @@
-# 拾音（ShiYin）
+<div align="center">
+  <img src="site/assets/logo.png" width="96" alt="拾音 ShiYin 图标" />
 
-> 本地优先的 Windows 桌面播客客户端：无账号、无遥测，订阅 / 进度 / 历史 / 笔记全部只存在你自己的电脑上。
+  # 拾音 · ShiYin
 
-![订阅库](screenshots/01-library.png)
+  **把播客，听成自己的知识。**
 
-## 当前状态
+  本地优先的 Windows 桌面播客客户端<br />
+  无账号 · 无遥测 · 可离线 · 你的收听只留在你的电脑里
 
-| 项 | 状态 |
+  <p>
+    <a href="https://github.com/zhaijinzhou/shiyin/releases/tag/v0.5.23"><img src="https://img.shields.io/badge/Download-v0.5.23-7C8CFF?style=for-the-badge&logo=windows&logoColor=white" alt="下载 v0.5.23" /></a>
+    <a href="https://zhaijinzhou.github.io/shiyin/"><img src="https://img.shields.io/badge/Showcase-Live%20Site-F3B99C?style=for-the-badge&logo=githubpages&logoColor=0B0F1A" alt="在线展示页" /></a>
+    <a href="https://github.com/zhaijinzhou/shiyin/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-65E0B1?style=for-the-badge" alt="MIT License" /></a>
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/github/actions/workflow/status/zhaijinzhou/shiyin/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI 状态" />
+    <img src="https://img.shields.io/github/v/release/zhaijinzhou/shiyin?include_prereleases&label=release&color=8B9CFF" alt="最新版本" />
+    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-5B8DEF?logo=windows&logoColor=white" alt="支持平台" />
+    <img src="https://img.shields.io/badge/tests-429%20passed-2EA043?logo=vitest&logoColor=white" alt="自动化测试" />
+    <img src="https://img.shields.io/badge/local--first-no%20account%20%C2%B7%20no%20telemetry-65E0B1" alt="本地优先" />
+  </p>
+</div>
+
+<a href="https://zhaijinzhou.github.io/shiyin/">
+  <img src="site/assets/og-cover.png" alt="拾音 ShiYin — 把播客，听成自己的知识。点击打开在线展示页" width="100%" />
+</a>
+
+> **拾音（ShiYin）** 是一款本地优先的 Windows 桌面播客客户端。它把订阅、播放、下载、逐字稿、笔记、搜索与统计收进一个安静的桌面空间：不需要注册账号，不收集遥测数据，能离线完成的事就不麻烦网络。
+>
+> **[打开在线展示页](https://zhaijinzhou.github.io/shiyin/)** · **[下载 v0.5.23 内测包](https://github.com/zhaijinzhou/shiyin/releases/tag/v0.5.23)** · **[浏览工程文档](docs/)**
+
+> [!NOTE]
+> **当前状态：v0.5.23 · 内测预览（Windows 10/11 x64）**<br />
+> 核心收听闭环已经可用，项目仍在持续打磨。当前安装包**暂未签名**，Windows SmartScreen 可能提示「未知发布者」，可选择「更多信息 → 仍要运行」。版本记录见 [Releases](https://github.com/zhaijinzhou/shiyin/releases)，后续计划见 [继续在路上](#继续在路上)。
+
+## 为什么是拾音
+
+- **本地优先，不是口头承诺。** 订阅、进度、历史、笔记与设置保存在本机的 `library.json`；无账号、无云端、无遥测。数据可一键导出为 OPML、整库 JSON 或 Markdown。
+- **听见，也看见。** 独立播放器页面内置逐字稿跟读：整段阅读、当前段落随声音高亮并自动滚动、点句跳转、章节导航，让长节目也能跟上思路。
+- **把听过的，变成留下的。** 带时间戳的笔记与摘录、全文搜索、智能播放列表、矢量分享卡片和本地收听统计，组成一条从「听到」到「记住」的路径。
+- **为 Windows 桌面认真打磨。** 无边框窗口、托盘常驻、迷你播放器、全局媒体键、睡眠定时、四套主题与完整中英双语界面。
+
+## 界面预览
+
+> 在线展示页提供**可筛选的高清界面墙、灯箱浏览与完整特性导览**：[zhaijinzhou.github.io/shiyin](https://zhaijinzhou.github.io/shiyin/)
+
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/43-player.png" alt="独立播放器页面：逐字稿跟随播放高亮" width="100%" /><br /><sub><b>播放器</b> · 逐字稿随声音流动，当前段落自动高亮</sub></td>
+    <td width="50%"><img src="screenshots/30-discover-genres.png" alt="发现页：分类浏览与节目检索" width="100%" /><br /><sub><b>发现</b> · 双目录检索、16 个分类与结果筛选</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/01-library.png" alt="订阅库：分组后的播客卡片与未听计数" width="100%" /><br /><sub><b>订阅库</b> · 分组、标签、未听计数与能力过滤</sub></td>
+    <td width="50%"><img src="screenshots/24-stats.png" alt="收听统计：常听时段与最近 12 个月" width="100%" /><br /><sub><b>收听统计</b> · 时间留下的形状，全部本地计算</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/25-share-card.png" alt="分享卡片：摘录生成矢量图片卡" width="100%" /><br /><sub><b>分享卡片</b> · 把一句话带走，保留节目出处与时间戳</sub></td>
+    <td width="50%"><img src="screenshots/41-clip-export.png" alt="逐字稿选句、保存摘录与音频片段导出" width="100%" /><br /><sub><b>逐字稿摘录</b> · 选句存笔记、导出音频片段与字幕文件</sub></td>
+  </tr>
+</table>
+
+> 自动化验证截图共 43 张，见 `screenshots/`，上方为 v0.5.23 构建的精选展示。
+
+## 核心能力
+
+| 模块 | 你可以做什么 |
 |---|---|
-| 版本 | **v0.5.23**（功能版：全文搜索、下载限速、音频片段导出、按嘉宾/人名搜节目、窗口位置/多显示器记忆、自动章节、语音增强轻量 DSP；发布说明见 `docs/14-发布说明-v0.5.23.md`） |
-| 平台 | Windows 10/11（macOS / Linux 未验证、未承诺） |
-| 质量门禁 | `pnpm run check` 全绿：typecheck + 429 个自动化测试（另 4 个真实网络冒烟需显式开启）+ 构建 + 2 套 E2E + 打包版升级路径/安装器覆盖升级验证 |
-| UI 验证 | `pnpm run screenshot` 自动截取 28 张界面截图；另有 14 张打包/安装/便携版/覆盖升级验证截图（共 43 张，见 `screenshots/`） |
-| 启动性能 | 实测 spawn→窗口可显示中位数 392ms（`pnpm perf`，本机 SSD） |
-| 发布形态 | Windows 免签名内测包 v0.5.23（NSIS 安装包 + 便携版 + 解包目录，`pnpm dist`；含原生转写运行时约 22MB，不含语音模型）；签名待确认（Q-019），自动更新推迟（ADR-027） |
+| **发现与订阅** | 中英双目录并行检索并去重合并；16 个分类浏览、地区筛选、输入联想与拼写纠错；粘贴 RSS / Apple Podcasts / 节目主页链接订阅；OPML 导入导出、其他客户端迁移映射报告 |
+| **订阅库与整理** | 多级分组、标签、拖拽排序与移动；Podcasting 2.0 能力过滤；手动播放列表与 M3U 导出；按未听/已听/收藏、时长、最近 N 天、分组、标签与数量上限组合的智能播放列表 |
+| **播放与队列** | 0.5×–3.0× 倍速、±5–60s 自定义快进快退、独立音量与静音、睡眠定时、显式播放队列、队列空时智能续播；独立播放器页、章节导航、迷你播放器、托盘与全局媒体键 |
+| **下载与离线** | 单集/批量/自动下载、1–6 并发、限速、下载计划、Range 断点续传、失败自动重试、完整性校验与本地 MIME 嗅探；听完删除、保留最近 N 集、总空间上限等策略；存储明细、本地音频导入、封面离线缓存 |
+| **逐字稿与搜索** | 发布者字幕抓取、本地导入 VTT/SRT/JSON、本地语音转写（实验批）、逐段跟读、播放跟随高亮、点句跳转、选句导出音频片段；节目、单集、笔记与本地逐字稿全文搜索；自动章节 |
+| **笔记与知识沉淀** | 时间戳笔记、逐字稿摘录、±5 秒当前片段、回到原声位置、全局笔记搜索与标签、Markdown 导出（front-matter + 时间戳链接）、深/浅主题 SVG 分享卡片 |
+| **统计与外观** | 累计时长/次数/天数/连续天数、24 小时常听时段、最近 12 个月、常听节目 Top 5、年度回顾卡；跟随系统/深色/浅色/纯黑 OLED 四套主题、强调色、字号缩放、列表密度、中英双语 |
+| **数据与隐私** | 纯本机 `library.json`、原子写入、迁移前备份、损坏现场保留；OPML / 整库 JSON / 进度 JSON / 笔记 Markdown 导出；五类痕迹扫描与清理；渲染层无 Node 权限，CSP 限制远程脚本，shownotes 纯文本渲染 |
 
-## 已实现能力（v0.1.0）
+<details>
+<summary><b>展开更多已打磨的细节</b></summary>
 
-**内容发现**
-- 关键词搜索节目（Apple Podcasts / iTunes 目录，**中国+美国双目录并行聚合、去重合并并标注来源**，单目录失败自动降级）
-- 分类浏览（16 个分类，关键词近似目录检索；每类节目数估算、失败可重试并保留搜索/粘贴入口）
-- 结果筛选：地区多选本地过滤（语言/时长因目录字段缺失按「未知不参与」处理并说明）；计数同步、0 结果空态与一键清除
-- 搜索地区切换（自动 / 中国 / 美国）
-- 关键词搜索（中文优先、回退英文库）+ 输入联想与拼写纠错（近期搜索/库内节目/分类词，本地计算）
-- 粘贴 RSS 地址、节目主页或 Apple Podcasts 链接 → 自动发现 feed → 预览后订阅
-- 节目详情页：封面、作者、简介、分类、语言、Podcasting 2.0 能力标记、节目设置
+- **阅读与专注**：逐字稿段落聚合（时间间隔、长度、时长）、窗口高度自适应、开启/关闭跟随滚动；轻量语音增强 DSP（实验）、均衡器预设、跳过静音与自定义快进快退。
+- **下载可靠性**：重新下载时清理遗留 `.part`，HTTP 416 自动丢弃断点重试；启动时检查本地下载文件完整性；旧下载目录中的文件仍可播放。
+- **数据迁移与恢复**：schema 版本迁移、自动备份（保留最近 7 份）、损坏文件先备份再尝试恢复、数据版本高于应用时拒绝写入；崩溃恢复 E2E 验证。
+- **桌面体验**：无边框窗口位置/多显示器记忆、关窗到托盘提示、关闭系统通知提示音选项、开箱默认设置、快捷键覆盖播放与跳转。
+- **国际化与可访问性**：中英文 key 由测试强制对齐；axe-core 可访问性审计覆盖 12 个视图。
 
-**订阅与库**
-- 订阅 / 取消订阅（可选保留下载文件）
-- 自动刷新：全局/单节目间隔、到期 ETag/Last-Modified 条件请求（304 跳过解析）、连续失败退避与「抓取异常」标识
-- 多级分组/文件夹（可折叠、重命名、拖拽排序与移动、删除时保留订阅）、多标签与按标签筛选
-- Podcasting 2.0 能力过滤：只看「有章节 / 有字幕 / 有赞助」的节目
-- 播放列表排序：手动（支持拖拽排序与拖到分组）/ 最近更新 / 未听数量
-- 智能播放列表：按未听/已听/收藏、时长区间、最近 N 天、分组（含子分组）、标签、数量上限与排序方式组合规则，实时求值
-- 手动播放列表：跨节目混排、拖拽排序、随时加入单集、导出 M3U / 复制分享文本
-- 时间戳笔记 / 摘录：播放中随手记、逐字稿选句摘录、全局笔记视图（分组/搜索/标签/±5s 当前片段）、回到对应秒、导出 Markdown（front-matter + 时间戳链接）
-- 收听统计：总时长/次数/天数/连续天数、24 小时时段分布、最近 12 个月、最常听节目 Top5、年度回顾卡（全部本地计算）
-- 分享卡片：摘录/笔记生成 SVG 图片卡（引用文本 + 节目/单集/时间戳/标签，深浅主题，不含音频内容）
-- 逐字稿 / 字幕：发布者字幕抓取与本地导入（VTT/SRT/JSON）、点击任意一句跳到对应时间、播放跟随高亮（自动滚动/手动暂停）、选句保存摘录笔记、导出 SRT/VTT/JSON
-- 收藏（星标）单集、全局收藏列表（取消订阅后收藏与进度仍保留，重新订阅可恢复）
-- 归档单集、标记已听/未听；默认列表隐藏已归档（「已归档」筛选查看）、一键「归档已听」批量操作
-- 听完自动归档
-- 数据导出：OPML（可再导入）、整库 JSON 备份、**进度 JSON 专用格式**（shiyin-progress v1，含百分比/收藏/归档，可标注来源缺失）、笔记 Markdown；OPML 导入；**从其他客户端迁移**（OPML/JSON 识别 + 逐项映射报告）
-- 单节目内搜索与筛选（全部 / 未听 / 收藏 / 已归档）
+</details>
 
-**播放器**
-- 播放 / 暂停、进度拖动（松手才跳转）、±15/30 秒（可配置）、上一集/下一集
-- 显式播放队列：加入队列、插到下一首、拖拽排序、清空
-- 队列空时可选智能续播（同节目下一集，跳过已听/已归档、不循环、无候选停止并提示）
-- 倍速 0.5×–3.0×、独立音量与静音、睡眠定时（15/30/45/60 分钟或本集结束）
-- 播放历史、断点续播（每 5 秒落盘，重启继续）
-- 键盘快捷键：`Space`、`←/→`、`J/K/L`、`P/N`、`M`、`[`/`]`、`0-9`、`F`、`Ctrl+K`
+## 下载与安装
 
-**下载与离线**
-- 单集下载（流式落盘、`.part` + Range 断点续传、失败退避重试、原子 rename）；自动下载新单集（全局默认 + 节目级覆盖）；按筛选结果批量下载；暂停全部/恢复（保留 `.part`，Range 续传）
-- 下载保留策略（听完删除 / 每节目保留最近 N 集 / 总空间上限）、下载计划（时段窗口/仅充电/未知电源处理）、按节目占用统计与单节目清理
-- 存储明细（以磁盘实际文件为准）：按节目分组文件清单/最后使用时间、文件缺失与孤儿文件检测、逐文件清理（失败项保留记录并报告）
-- 本地音频导入：多选 MP3/M4A/WAV 等复制入库、自填标题/封面、文件缺失标记、断点续播
-- 痕迹清理：5 类（历史/缓存/临时与孤儿下载/字幕缓存/未订阅残留）扫描与勾选清理，下载清单防误删
-- 下载队列与并发控制（1–6，默认 2）
-- 自定义下载目录、存储用量统计、下载文件清理
-- 离线可浏览本地库与已下载音频；封面独立离线缓存（200MB 上限自动淘汰，可在清理痕迹中删除）
+当前发布版本：**v0.5.23（内测预览）**。系统要求：**Windows 10/11 x64**；安装包为免签名内测包。
 
-**桌面与个性化**
-- 无边框窗口 + 自定义标题栏、系统托盘常驻与托盘播放控制、可选全局媒体键、迷你播放器小窗（置顶常驻，迷你窗内可播放/切集/拖动进度）
-- 系统通知（新单集、下载完成/失败）
-- 主题：跟随系统 / 浅色 / 深色 / 纯黑 OLED；强调色、字号缩放、列表密度
-- 中英双语界面（字典 key 由测试强制对齐）
-- 高 DPI 由 Electron 默认处理
+| 版本 | 文件 | 大小 | 适合谁 |
+|---|---|---|---|
+| **安装版（NSIS）** | [`ShiYin-0.5.23-setup.exe`](https://github.com/zhaijinzhou/shiyin/releases/download/v0.5.23/ShiYin-0.5.23-setup.exe) | 94.2 MB | 日常使用：可选安装目录，创建桌面与开始菜单快捷方式，支持卸载 |
+| **便携版** | [`ShiYin-0.5.23-portable.exe`](https://github.com/zhaijinzhou/shiyin/releases/download/v0.5.23/ShiYin-0.5.23-portable.exe) | 82.2 MB | 单文件随启随用，不改动安装目录 |
 
-**数据与隐私**
-- 无账号、无云端、无遥测；订阅、进度、历史、设置存放于 `<userData>/library.json`
-- 原子写入 + 迁移前备份 + 损坏现场保留（不静默丢数据）
-- 一键导出 OPML / 整库 JSON；一键清理历史与缓存
-- 不可信 shownotes 一律纯文本渲染；本地文件播放走受控自定义协议
+> [!IMPORTANT]
+> **关于签名：** 当前为免签名内测包，SmartScreen 可能提示未知发布者：点「更多信息 → 仍要运行」。正式签名与自动更新尚未启用，升级请手动下载新版本；卸载不会删除用户数据。
+>
+> 更多历史版本、发布说明与校验值见 **[GitHub Releases](https://github.com/zhaijinzhou/shiyin/releases)**；已知限制见 [`docs/12-已知问题与限制.md`](docs/12-已知问题与限制.md)。
 
-## 尚未实现（后续版本）
-
-> 根据产品决策，**说话人分离本期不做**（D-085，`docs/11`）。其余需求已实现或部分实现。
-
-
-本地语音转写（实验批；模型首次使用下载，约 240MB）、笔记同步到第三方（Readwise/Notion，接口已预留未联网）、智能队列（规则引擎）、跨平台打包、代码签名、系统媒体控制（SMTC）完整集成等。完整清单与版本归属见 `docs/03-版本范围矩阵.md`。
-
-## 快速开始
-
-```powershell
-# 环境：Node 24 + pnpm 12（首次安装细节见 docs/08-环境准备指南.md）
-pnpm install
-
-pnpm dev          # 开发模式（热更新）
-pnpm run check    # 类型检查 + 测试 + 构建（提交前必须全绿）
-pnpm build        # 产出 out/
-pnpm start        # 预览构建产物
-pnpm test         # 仅跑测试（429 个用例；网络冒烟默认跳过）
-# 完整门禁（typecheck + 测试 + 构建 + E2E）
-pnpm run ci
-pnpm test:network # 真实公网链路冒烟（iTunes→feed→订阅→音频可达）
-pnpm test:e2e     # E2E 播放冒烟（远程直连：真实 Chromium 解码 + seek + 进度落盘）
-pnpm test:e2e:local # E2E 播放冒烟（本地音频 + Web Audio 图）
-pnpm test:installer # 安装器自动验收（静默安装/启动/卸载/覆盖升级/数据保留）
-pnpm test:e2e:offline # 离线场景 E2E（拦截外部网络：本地播放/页面渲染/搜索降级）
-pnpm test:e2e:long # 长音频 E2E（10 分钟本地音频：中点/尾部 seek/内存）
-pnpm test:window # 窗口/多显示器探针（显示器/缩放、位置恢复、屏幕外回退）
-pnpm release:check # 发布一致性（版本/发布说明/SHA256/标签/docs/制品）
-pnpm release:report --full # 生成 G8 发布报告（docs/26）+ 重跑 CI/安装器
-pnpm maintain:check # 维护检查（文档/标签/制品/脚本/警告项；--ci 用于 CI）
-pnpm test:handover # 接管演练（干净 worktree 安装 + 完整 CI；--full 含重打包/迁移）
-pnpm userdata:backup -- --source <userData> --out <dir> # 用户数据备份（恢复见 docs/23）
-pnpm test:crash   # E2E 崩溃恢复（强制崩溃 → 自动重载 → 数据完整）
-pnpm check:docs   # 文档一致性（编号/REL/计数）
-pnpm a11y         # 可访问性审计（axe-core WCAG A/AA，12 视图）
-pnpm manual:check # 生成 G7 手工验收记录模板（环境/制品 SHA256/填写表）
-pnpm asr:poc     # 本地转写 POC（sherpa-onnx + SenseVoice，需本地模型；见 docs/18）
-pnpm asr:poc2    # 长音频转写 POC（Silero VAD 切块 + 句子级时间戳）
-pnpm asr:poc3    # 长音频性能 POC（RTF/RSS）
-pnpm asr:model:verify # 校验模型文件 SHA256/大小
-pnpm test:e2e:asr # 本地转写 E2E（需本机模型与语音样本；默认 CI 不运行）
-pnpm probe:webaudio # Web Audio 可行性探针（远程/本地音频 taint 验证）
-pnpm test:migration # 打包版升级路径（schema v4 数据 → v0.2.0 迁移/备份/幂等）
-pnpm screenshot   # 用隔离数据目录启动并截取 19 张界面截图
-pnpm perf         # 实测冷启动耗时（3 次采样取中位数）
-pnpm dist         # 打包 Windows 安装包 + 便携版到 release/
-pnpm verify:dist  # 校验制品大小与 SHA256
-```
-
-演示数据：设置 `SHIYIN_SEED=1` 后启动，会在空库时注入 6 个示例节目（仅开发用途）。
-
-## 持续集成
-
-`\.github/workflows/ci.yml`（Windows runner）依次执行：安装 → `pnpm run check` → E2E 播放冒烟 → E2E 崩溃恢复 → 截图并上传产物。
-本地可用等价门禁：`pnpm run ci`（`scripts/ci.mjs`，全绿约 15s）。
-
-> 注意：工作流已配置，但本仓库尚无远端 CI 运行记录（见 `docs/12` KI-027）。
-
-## 打包（Windows）
-
-```powershell
-$env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-builder-binaries/'
-pnpm dist        # release/ShiYin-0.5.23-setup.exe + ShiYin-0.5.23-portable.exe + win-unpacked/（自动准备原生运行时）
-pnpm dist:asr:selftest # 从打包目录加载原生 sherpa 并识别真实语音（需模型与样本）
-pnpm verify:dist # 输出大小与 SHA256
-```
-
-v0.5.23 为**免签名内测包**：SmartScreen 会提示未知发布者（选择「更多信息 → 仍要运行」）。v0.3.1 的安装/卸载/便携/解包运行已实测；v0.4.0/v0.5.23 已通过打包目录原生识别自检与打包应用 E2E，安装器人工复核待 G7；签名与分发渠道等待确认（见 `docs/14-发布说明-v0.5.23.md`）。
-
-## 项目结构
+<details>
+<summary><b>SHA-256 校验值（v0.5.23）</b></summary>
 
 ```text
-E:\boke
-├─ src/
-│  ├─ main/                 # 主进程：窗口/托盘/协议/定时刷新 + 业务服务
-│  │  ├─ index.ts           # 启动入口、生命周期、单实例锁
-│  │  ├─ ipc.ts             # IPC 处理函数（校验 + 错误本地化 + 快照广播）
-│  │  ├─ catalog/itunes.ts  # iTunes 目录搜索/分类/详情（内存缓存）
-│  │  ├─ feed/              # RSS/Atom 解析、feed 发现、订阅/刷新、OPML
-│  │  ├─ download/          # 下载队列、.part 续传、路径校验
-│  │  ├─ store/             # JSON 原子存储、迁移备份、统计
-│  │  ├─ lib/               # 网络层、错误模型、文本工具、并发、ID
-│  │  └─ seed.ts            # 演示数据（SHIYIN_SEED=1）
-│  ├─ preload/index.ts      # contextBridge 白名单 API
-│  ├─ renderer/             # React 界面（视图/组件/状态/播放引擎/样式）
-│  └─ shared/               # 跨进程契约、i18n、格式化、分类定义
-├─ tests/                   # 63 个测试文件（单元 + 真实 HTTP 集成）
-├─ scripts/                 # 截图冒烟、图标生成
-├─ docs/                    # 需求、术语、版本、追踪、架构/ADR、测试、决策、已知问题、交接
-├─ resources/               # 应用图标 / 托盘图标
-└─ screenshots/             # 自动化截图（构建产物验证证据）
+ShiYin-0.5.23-setup.exe     2BA0483E1F0D20CF44E12C0F06707CF2826549A228A9041A53028A89CF73E958
+ShiYin-0.5.23-portable.exe  4BBB25C89B68F618C6ADE136298F8A191A41A9AD29884BE55285CC6A758E03CB
 ```
 
-## 数据存放位置
+```powershell
+Get-FileHash .\ShiYin-0.5.23-setup.exe -Algorithm SHA256
+```
 
-| 内容 | 位置 |
+</details>
+
+## 快速开始（源码）
+
+环境：**Node.js 24 + pnpm 12**（更早版本可能可用，但当前基线为上述版本；首次环境准备见 [`docs/08-环境准备指南.md`](docs/08-环境准备指南.md)）。
+
+```powershell
+git clone https://github.com/zhaijinzhou/shiyin.git
+cd shiyin
+pnpm install
+
+pnpm dev           # 开发模式（热更新）
+pnpm run check     # typecheck + 429 个自动化测试 + 构建
+pnpm run ci        # 完整质量门禁：文档一致性 + a11y + E2E + 崩溃恢复 + 迁移
+pnpm run screenshot # 用隔离数据目录截取真实界面截图
+pnpm dist          # 打包 Windows 安装版与便携版到 release/
+```
+
+- 演示数据：设置环境变量 `SHIYIN_SEED=1` 后启动，空库时会注入 6 个示例节目（仅开发用途）。
+- 本地预览构建产物：`pnpm build` 后运行 `pnpm start`。
+- 发布与一致性检查：`pnpm release:check`、`pnpm maintain:check`。
+
+## 工程与架构
+
+```mermaid
+flowchart LR
+  subgraph R["渲染层 · React 18 + TypeScript"]
+    V["视图 / 播放器 / 逐字稿 / 队列"]
+  end
+  subgraph M["主进程 · Electron 33"]
+    S["LibraryStore · 原子 JSON"]
+    F["FeedService · RSS / OPML"]
+    D["DownloadManager · 断点续传"]
+    Q["Search / Transcript / Notes"]
+  end
+  L[("本机 library.json")]
+  N["播客目录 · RSS · 音频源"]
+
+  V -->|"preload 白名单 IPC"| M
+  S --> L
+  F --> N
+  D --> N
+```
+
+- **进程隔离**：`contextIsolation: true`、`nodeIntegration: false`；渲染层只能通过 preload 白名单调用 IPC。
+- **本地存储**：单一 `library.json` 数据仓 + schema 迁移 + 原子写入 + 自动备份；缺失或损坏时先留档，不静默清空。
+- **媒体安全**：本地文件播放走受控自定义协议，只允许访问下载目录与库内记录的文件；外部链接交给系统浏览器。
+- **可重复验证**：类型检查、单元与集成测试、构建、文档一致性、可访问性审计、真实 Chromium E2E、崩溃恢复、安装器/迁移检查组成一条质量门禁（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）。
+
+| 质量项 | 当前状态（v0.5.23） |
 |---|---|
-| 本地库（订阅/单集/进度/历史/队列/设置） | `%APPDATA%\拾音\library.json` |
-| 迁移前备份 | `%APPDATA%\拾音\backups\` |
-| 下载音频 | `%USERPROFILE%\Downloads\拾音\<节目名>\`（可在设置中修改） |
-| 封面等 HTTP 缓存 | `%APPDATA%\拾音\Cache\`（可一键清理） |
+| 类型检查 | `tsc --noEmit`（主进程 + 渲染进程）通过 |
+| 自动化测试 | **429 通过**（62 个测试文件通过 + 1 个真实网络文件默认跳过 4 项） |
+| UI 可访问性 | axe-core 审计覆盖 12 个视图 |
+| 界面截图 | 43 张，其中 28 张为 v0.5.23 重新生成 |
+| 发布制品 | Windows NSIS 安装版 + 便携版，SHA-256 已核对 |
+| 平台 | Windows 10/11 x64 实测；macOS / Linux 未验证、未承诺 |
 
-> 删除应用前如需保留数据，请先用「设置 → 数据与隐私 → 导出数据备份 / 导出 OPML」。
+## 继续在路上
+
+**v0.5.23 是一个可以日常使用的内测预览，但不是 1.0 终点。** 项目会继续围绕发布体验、稳定性与知识工作流迭代；这里不写没有依据的日期承诺，实际进展以 [Releases](https://github.com/zhaijinzhou/shiyin/releases) 与 [`docs/14-发布说明`](docs/) 为准。
+
+| 状态 | 内容 |
+|---|---|
+| **现在可用** | 本地优先的订阅/播放/下载/备份闭环；逐字稿跟读、章节、全文搜索、笔记与统计；Windows 安装版与便携版内测包；429 项自动化测试与 Windows CI 门禁 |
+| **下一步重点** | 代码签名与更正式的发布渠道；SMTC、多显示器、长音频等真机体验补验；本地语音转写实验能力的持续收敛；安装、升级与故障恢复路径完善 |
+| **暂不承诺** | macOS / Linux 打包（目前仅验证 Windows）；自动更新机制（待发布工程条件成熟）；Readwise / Notion 等第三方笔记同步；说话人分离（本阶段明确不做） |
+
+最近的版本变化：
+
+- **v0.5.23**：逐字稿按段落展示；修复跟随高亮越滚越被埋在下方的问题；窗口高度与字号/行高优化。
+- **v0.5.22**：修复重新下载 HTTP 416（清理遗留 `.part`，自动丢弃断点重试）；启动时校验损坏的下载文件。
+- **v0.5.21**：下载文件完整性校验、本地 MIME 嗅探，避免坏文件被标记为完成并在播放时转为在线。
+- **v0.5.20**：独立播放器页面替代详情弹层；逐字稿内嵌在播放器并跟随高亮。
+
+### 后续如何更新与发版
+
+仓库按「可持续迭代」组织：版本与校验、发布说明、截图、展示站、CI 和发布流程都有明确入口。发新版本时按 **[MAINTAINING.md](MAINTAINING.md)** 的清单执行：
+
+1. 更新 `package.json` 版本、补充 `docs/14-发布说明-vX.Y.Z.md` 与 `docs/09` 计数；
+2. 更新 `README.md` 的版本/下载链接/测试计数，运行 `pnpm run check` 与 `pnpm run ci`；
+3. 运行 `pnpm run screenshot` 刷新真实界面截图，并按需更新 `site/assets/screens/` 与 `site/assets/og-cover.png`；
+4. 修改 **`site/assets/content.js`** 中的版本号、下载地址与关键数字（展示页会同步更新），提交并推送；
+5. GitHub Actions 自动运行 CI 并重新部署展示页；在 Releases 上传新安装包、粘贴发布说明与 SHA-256。
+
+> 展示站源码在 [`site/`](site/)，零构建依赖，由 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 自动发布到 GitHub Pages。详细清单见 [MAINTAINING.md](MAINTAINING.md)。
 
 ## 文档索引
 
 | 文档 | 内容 |
 |---|---|
 | [功能清单](播客功能清单.md) | 原始需求（83 项已选功能） |
-| [开发指南](播客客户端_AI代理全流程开发指南.md) | 全流程规范与门禁 |
 | [01-需求目录](docs/01-需求目录.md) | 83 张需求卡（REQ 编号、验收条件） |
-| [02-术语表](docs/02-术语表.md) | 领域术语与数据字段 |
 | [03-版本范围矩阵](docs/03-版本范围矩阵.md) | 每项需求的版本归属与取舍 |
 | [04-需求追踪矩阵](docs/04-需求追踪矩阵.md) | REQ → 模块 → 任务 → 测试 → 状态 |
-| [05-需求依赖图](docs/05-需求依赖图.md) | 共享数据依赖与开发顺序 |
-| [06-问题与风险清单](docs/06-问题与风险清单.md) | 未决问题（Q）与风险（RISK） |
-| [07-架构说明与ADR](docs/07-架构说明与ADR.md) | 架构、数据、安全、9 条 ADR、技术债 |
+| [07-架构说明与ADR](docs/07-架构说明与ADR.md) | 架构、数据、安全、ADR 与技术债 |
 | [08-环境准备指南](docs/08-环境准备指南.md) | 从零搭环境与排错 |
-| [09-测试计划与结果](docs/09-测试计划与结果.md) | 测试策略、实际结果、缺口、复现步骤 |
-| [11-决策登记与问题答复](docs/11-决策登记与问题答复.md) | 已落地工程决策与 Q 处置 |
-| [12-已知问题与限制](docs/12-已知问题与限制.md) | 当前限制与规避方式 |
-| [13-交接说明](docs/13-交接说明.md) | 下一位代理的上手路径 |
+| [09-测试计划与结果](docs/09-测试计划与结果.md) | 测试策略、实际结果、缺口与复现步骤 |
+| [12-已知问题与限制](docs/12-已知问题与限制.md) | 当前限制与已知问题（KI 编号） |
+| [14-发布说明](docs/14-发布说明-v0.5.23.md) | 各版本变更、制品与 SHA-256 |
+| [20-交付清单与第三方许可](docs/20-交付清单与第三方许可-v0.5.23.md) | 交付物与第三方依赖许可 |
+| [24-故障排查与运维手册](docs/24-故障排查与运维手册.md) | 故障排查与维护 |
+| [28-维护运行手册](docs/28-维护运行手册.md) | 日常维护周期与检查 |
+| [MAINTAINING.md](MAINTAINING.md) | 展示页、README 与发版更新清单 |
 
-## 已知限制（摘要）
+## 已知限制
 
-- 目录搜索走 iTunes 公开接口：无节目简介字段；无 SLA，接口变更只影响发现页。
-- 分类浏览为关键词近似，不是真实分类榜单。
-- 下载目录改变后不迁移旧文件（旧文件仍可播放）。
-- 取消订阅会移除库内记录（含进度），下载文件默认保留。
-- 托盘 / 通知 / 无边框窗口仅在 Windows 实测；安装包与代码签名未开始。
+- **平台**：仅 Windows 10/11 x64 实测；macOS / Linux 未验证、未承诺。
+- **分发**：当前为免签名内测包，SmartScreen 会提示未知发布者；自动更新未启用，需手动下载新版本覆盖安装（用户数据保留）。
+- **外部目录**：发现页依赖 iTunes 公开搜索接口，无 SLA；分类浏览为关键词近似与目录数量估算，不是官方榜单。
+- **播放格式**：HLS（`.m3u8`）暂不支持；遇到 HLS 源会明确提示不支持（已评估，不再作为待办）。
+- **语音转写**：本地语音转写仍属实验能力，首次使用需下载约 240MB 模型；说话人分离本阶段明确不做。
+- **数据存储**：单库 `library.json` 明文 JSON（依靠系统账户与磁盘加密保护静态数据），未提供 SQLite、云同步或静态加密。
 
-完整清单：`docs/12-已知问题与限制.md`。
+完整清单与规避方式见 [`docs/12-已知问题与限制.md`](docs/12-已知问题与限制.md)。
 
 ## 安全与隐私
 
-- 渲染进程无 Node 权限，所有特权操作经 preload 白名单 API。
-- CSP 限制外部资源类型；shownotes 一律纯文本渲染，杜绝注入。
-- 本地文件只允许访问下载目录内的音频；外部链接一律交给系统浏览器。
-- 不收集任何使用数据；不发起除目录搜索、feed 抓取、音频下载之外的网络请求。
+- 渲染进程无 Node 权限，所有特权操作经 preload 白名单 API；CSP 限制外部资源与脚本类型。
+- shownotes、逐字稿等不可信内容按纯文本渲染；外部链接交给系统浏览器打开。
+- 不收集使用数据；除目录搜索、feed 抓取、音频/字幕下载与可选模型下载外，不发起其他网络请求。
+- 本地音频只允许访问下载目录与库中记录的文件路径；清理下载不会误删清单之外的文件。
 
 ## 许可
 
-MIT（见 `docs/07` 与后续发布的许可声明）。第三方依赖与素材许可在发布阶段统一整理。
+[MIT License](LICENSE) © 2026 ShiYin Project。第三方依赖与素材许可见 [`docs/20-交付清单与第三方许可-v0.5.23.md`](docs/20-交付清单与第三方许可-v0.5.23.md)。
 
-## 交付与验收文档
-
-- 交付清单与第三方许可：`docs/20-交付清单与第三方许可-v0.5.23.md`
-- G1 范围签认单（待签）：`docs/21-G1需求基线签认单.md`
-- G7 验收：`docs/15-手工验收清单.md`、`docs/17-G7-逐步验收指令.md`
-- 接管演练：`docs/22-接管演练记录.md`
-- 独立接管与权限移交：`docs/23-独立接管与权限移交清单.md`
-- 一页接管执行包：`docs/27-独立接管执行包.md`
-- 故障排查与运维：`docs/24-故障排查与运维手册.md`
-- 维护运行手册：`docs/28-维护运行手册.md`
-- 维护周期记录模板：`docs/29-维护周期执行记录模板.md`
-- 质量与门禁：`docs/16-质量与门禁自查.md`
+<div align="center">
+  <sub>安静地听，认真地记。 · Built with care, local by design.</sub>
+</div>

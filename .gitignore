@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 out/
 dist/
 release/
@@ -10,3 +10,4 @@ coverage/
 *.local
 .tmp/
 resources/sherpa/
+.dsh-orchestrator/

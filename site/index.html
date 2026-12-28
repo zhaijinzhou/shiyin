@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>拾音 ShiYin — 本地优先的 Windows 播客客户端</title>
+    <meta
+      name="description"
+      content="拾音是一款本地优先的 Windows 桌面播客客户端：无账号、无遥测，订阅、播放、逐字稿、笔记与统计全部留在你的电脑里。"
+    />
+    <meta name="theme-color" content="#070911" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="拾音 ShiYin" />
+    <meta property="og:title" content="拾音 ShiYin — 把播客，听成自己的知识。" />
+    <meta
+      property="og:description"
+      content="本地优先的 Windows 桌面播客客户端。无账号、无遥测；逐字稿跟读、时间戳笔记、离线下载与全文搜索，全部留在你的电脑里。"
+    />
+    <meta property="og:url" content="https://zhaijinzhou.github.io/shiyin/" />
+    <meta property="og:image" content="https://zhaijinzhou.github.io/shiyin/assets/og-cover.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="拾音 ShiYin — 把播客，听成自己的知识。" />
+    <meta
+      name="twitter:description"
+      content="本地优先的 Windows 桌面播客客户端。订阅、播放、逐字稿、笔记与统计，全部留在你的电脑里。"
+    />
+    <meta name="twitter:image" content="https://zhaijinzhou.github.io/shiyin/assets/og-cover.png" />
+    <link rel="canonical" href="https://zhaijinzhou.github.io/shiyin/" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="alternate icon" type="image/png" href="assets/logo.png" />
+    <link rel="stylesheet" href="assets/styles.css" />
+    <script>
+      document.documentElement.classList.add('js');
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4v15m0 0-6-6m6 6 6-6" /></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6" /></symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9" /></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+        />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+        <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5" />
+      </symbol>
+      <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></symbol>
+      <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1Z" /></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 19h14" /></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="12.5" rx="2" />
+        <path d="M8 20.5h8M12 16.5v4" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+      <symbol id="i-zoom" viewBox="0 0 24 24">
+        <circle cx="10.8" cy="10.8" r="6.6" />
+        <path d="m20 20-4.3-4.3M10.8 8v5.6M8 10.8h5.6" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3 5 6v5c0 4.4 2.8 7.8 7 10 4.2-2.2 7-5.6 7-10V6l-7-3Z" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-windows" viewBox="0 0 24 24">
+        <path fill="currentColor" stroke="none" d="M3 4.7 10.6 3.6v7.7H3V4.7Zm8.8-1.25L21 2v9.3h-9.2V3.45ZM3 12.5h7.6v7.8L3 19.2v-6.7Zm8.8 0H21V22l-9.2-1.3v-8.2Z" />
+      </symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.5 5.2 3.8 8.5 9 9-5.2.5-8.5 3.8-9 9-.5-5.2-3.8-8.5-9-9 5.2-.5 8.5-3.8 9-9Z" /></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="#top" aria-label="拾音 ShiYin 首页">
+          <img src="assets/logo.png" width="72" height="72" alt="" />
+          <span class="brand-text"><span class="brand-cn">拾音</span><span class="brand-en">SHIYIN</span></span>
+        </a>
+        <nav class="nav-links" id="nav-links" aria-label="主导航">
+          <a href="#features">产品特性</a>
+          <a href="#gallery">界面巡礼</a>
+          <a href="#workflow">收听流程</a>
+          <a href="#engineering">工程质量</a>
+          <a href="#roadmap">后续计划</a>
+          <a href="#download">下载</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="nav-github" data-href="repo" href="https://github.com/zhaijinzhou/shiyin" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看拾音源码">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+            <span>GitHub</span>
+          </a>
+          <button class="nav-toggle" type="button" aria-label="打开导航菜单" aria-controls="nav-links" aria-expanded="false">
+            <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ================================================================
+           首屏
+           ================================================================ -->
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="hero-aurora" aria-hidden="true">
+          <span class="blob blob--one"></span>
+          <span class="blob blob--two"></span>
+          <span class="blob blob--three"></span>
+        </div>
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>v<span data-content="version">0.5.23</span></span>
+              <span class="sep" aria-hidden="true">/</span>
+              <span data-content="status">内测预览</span>
+              <span class="sep" aria-hidden="true">/</span>
+              <span>Windows x64</span>
+            </div>
+            <h1 id="hero-title">把播客，<br /><span class="grad-warm">听成自己的知识</span></h1>
+            <p class="hero-lead">
+              拾音是一款<strong>本地优先的 Windows 桌面播客客户端</strong>。发现、收听、逐字稿、笔记与统计，不必经过任何账号或云端——安静地留在你自己的电脑里。
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn--primary" data-href="downloads.setup.href" href="https://github.com/zhaijinzhou/shiyin/releases/download/v0.5.23/ShiYin-0.5.23-setup.exe">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"></use></svg>
+                下载 Windows 版
+              </a>
+              <a class="btn btn--ghost" data-href="repo" href="https://github.com/zhaijinzhou/shiyin" target="_blank" rel="noopener noreferrer">
+                <svg class="icon icon-github" aria-hidden="true"><use href="#i-github"></use></svg>
+                浏览 GitHub
+              </a>
+              <a class="btn btn--quiet" href="#gallery">
+                先看看界面
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+              </a>
+            </div>
+            <ul class="hero-proof" aria-label="产品承诺">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>无需注册</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>无遥测</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>离线可用</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>MIT 开源</li>
+            </ul>
+          </div>
+
+          <div class="hero-stage" aria-label="拾音播放器界面预览">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <span class="orbital orbital--one" aria-hidden="true"></span>
+            <span class="orbital orbital--two" aria-hidden="true"></span>
+            <div class="app-window">
+              <img
+                src="assets/screens/player.webp"
+                width="1280"
+                height="860"
+                alt="拾音播放器页面：单集封面、播放进度，以及随播放高亮并自动滚动的逐字稿段落"
+              />
+            </div>
+            <div class="float-card float-card--highlight" aria-hidden="true">
+              <span class="float-icon"><svg class="icon"><use href="#i-wave"></use></svg></span>
+              <div><strong>逐字稿 · 跟随播放</strong><span>当前段落自动高亮</span></div>
+            </div>
+            <div class="float-card float-card--local" aria-hidden="true">
+              <span class="float-icon float-icon--mint"><svg class="icon"><use href="#i-lock"></use></svg></span>
+              <div><strong>仅写入本机</strong><span>library.json · 原子保存</span></div>
+            </div>
+            <div class="hero-wave" aria-hidden="true">
+              <span style="--h: 22%; --d: -0.2s"></span>
+              <span style="--h: 48%; --d: -1.1s"></span>
+              <span style="--h: 72%; --d: -0.6s"></span>
+              <span style="--h: 38%; --d: -1.8s"></span>
+              <span style="--h: 96%; --d: -0.9s"></span>
+              <span style="--h: 58%; --d: -2.1s"></span>
+              <span style="--h: 84%; --d: -0.3s"></span>
+              <span style="--h: 30%; --d: -1.4s"></span>
+              <span style="--h: 52%; --d: -2.4s"></span>
+              <span style="--h: 20%; --d: -1.7s"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           关键数字
+           ================================================================ -->
+      <section class="stats-section" aria-label="拾音关键数字">
+        <div class="container">
+          <div class="stats-strip" data-reveal>
+            <div class="stat">
+              <span class="stat-value">100%</span>
+              <span class="stat-label">核心数据留在本机</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value">0</span>
+              <span class="stat-label">账号与遥测</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" data-content="stats.tests">429</span>
+              <span class="stat-label">项自动化测试通过</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" data-content="stats.screenshots">43</span>
+              <span class="stat-label">张真实界面截图</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" data-content="stats.themes">4</span>
+              <span class="stat-label">套主题 · 中英双语</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           产品特性
+           ================================================================ -->
+      <section class="section" id="features" aria-labelledby="features-title">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <p class="kicker">LOCAL-FIRST, BY DESIGN</p>
+            <h2 class="section-title" id="features-title">不是把数据搬上云端，<br /><span class="grad-warm">而是把能力装回本地。</span></h2>
+            <p class="section-desc">
+              拾音把「隐私」当作产品结构，而不是设置里的一个开关。无账号、无遥测；能离线完成的事，就不麻烦网络。
+            </p>
+          </div>
+
+          <div class="features-grid">
+            <article class="feature feature--wide" data-reveal>
+              <span class="privacy-rings" aria-hidden="true"></span>
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+              <h3 class="feature-title">你的收听，只属于你</h3>
+              <p class="feature-copy">
+                订阅、进度、历史、笔记与设置，全部保存在本机的 <strong>library.json</strong>。原子写入、迁移前备份、损坏现场保留；OPML、整库 JSON 与 Markdown 随时导出带走。
+              </p>
+              <div class="privacy-badge"><span class="dot" aria-hidden="true"></span><span>%APPDATA%\拾音\library.json</span></div>
+            </article>
+
+            <article class="feature feature--mid" data-reveal style="--delay: 80ms">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-wave"></use></svg></span>
+              <h3 class="feature-title">听见，也看见</h3>
+              <p class="feature-copy">
+                发布者字幕、本地导入字幕与本地转写结果，都能在播放器里逐段跟读。当前段落随声音高亮，点一句就跳回那一刻。
+              </p>
+              <div class="transcript-demo" aria-hidden="true">
+                <span class="t-line"></span>
+                <div class="t-active"><time>22:31</time><span>把「可验证」放在「可演示」之前，评测集比 Demo 更能说明问题。</span></div>
+                <span class="t-line"></span>
+              </div>
+            </article>
+
+            <article class="feature feature--notes" data-reveal>
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-note"></use></svg></span>
+              <h3 class="feature-title">把灵感钉在时间轴上</h3>
+              <p class="feature-copy">
+                带时间戳的笔记与摘录，随时回到原声。一键导出 Markdown，或生成深浅主题的分享卡片。
+              </p>
+              <div class="note-anchor" aria-hidden="true">00:45 · 摘录</div>
+            </article>
+
+            <article class="feature feature--offline" data-reveal style="--delay: 70ms">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+              <h3 class="feature-title">离线，是基本权利</h3>
+              <p class="feature-copy">
+                断点续传、失败重试、下载计划与保留策略。下载后的节目与封面，断网时照常浏览和播放。
+              </p>
+              <div class="download-demo" aria-hidden="true">
+                <div class="download-meta-row"><span>下载中 · 保留策略已启用</span><span>76%</span></div>
+                <div class="download-bar"><span></span></div>
+              </div>
+            </article>
+
+            <article class="feature feature--search" data-reveal style="--delay: 140ms">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg></span>
+              <h3 class="feature-title">找得到，才叫知识库</h3>
+              <p class="feature-copy">
+                节目、单集、笔记与本地逐字稿全文检索；配合智能播放列表规则，把想听的内容自动排好。
+              </p>
+              <div class="search-demo" aria-hidden="true">
+                <svg class="icon"><use href="#i-search"></use></svg>
+                <span>产品经理</span>
+                <kbd>Ctrl K</kbd>
+              </div>
+            </article>
+
+            <article class="feature feature--full" data-reveal>
+              <div class="desktop-copy">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
+                <h3 class="feature-title">为 Windows 桌面认真打磨</h3>
+                <p class="feature-copy">
+                  无边框窗口、系统托盘、迷你播放器、全局媒体键、睡眠定时与 0.5×–3.0× 倍速。四套主题、字号与列表密度，还有完整的中英双语界面。
+                </p>
+              </div>
+              <div class="desktop-chips" aria-label="桌面端特性">
+                <span class="desktop-chip"><i style="--c: #9aa8ff"></i>无边框窗口</span>
+                <span class="desktop-chip"><i style="--c: #b79aff"></i>托盘常驻</span>
+                <span class="desktop-chip"><i style="--c: #f3b99c"></i>迷你播放器</span>
+                <span class="desktop-chip"><i style="--c: #8ed9ff"></i>全局媒体键</span>
+                <span class="desktop-chip"><i style="--c: #65e0b1"></i>睡眠定时</span>
+                <span class="desktop-chip"><i style="--c: #d5b4ff"></i>0.5×–3.0×</span>
+                <span class="desktop-chip"><i style="--c: #f2c66d"></i>中 / EN</span>
+                <span class="desktop-chip"><i style="--c: #aeb7c9"></i>OLED 纯黑</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           界面巡礼
+           ================================================================ -->
+      <section class="section" id="gallery" aria-labelledby="gallery-title">
+        <div class="container">
+          <div class="section-head section-head--center" data-reveal>
+            <p class="kicker">A CLOSER LOOK</p>
+            <h2 class="section-title" id="gallery-title">界面巡礼</h2>
+            <p class="section-desc">真实运行截图，不是概念稿。点击任意画面放大，可用方向键浏览。</p>
+          </div>
+
+          <div class="gallery-filter" role="group" aria-label="筛选界面截图" data-reveal>
+            <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">全部 <span class="count">08</span></button>
+            <button class="filter-btn" type="button" data-filter="player" aria-pressed="false">播放与逐字稿 <span class="count">02</span></button>
+            <button class="filter-btn" type="button" data-filter="library" aria-pressed="false">订阅与发现 <span class="count">02</span></button>
+            <button class="filter-btn" type="button" data-filter="insights" aria-pressed="false">笔记与洞察 <span class="count">02</span></button>
+            <button class="filter-btn" type="button" data-filter="detail" aria-pressed="false">主题与细节 <span class="count">02</span></button>
+          </div>
+
+          <div class="gallery-grid" id="gallery-grid" data-filter="all">
+            <button
+              class="shot shot--wide"
+              type="button"
+              data-cat="player"
+              data-src="assets/screens/player.webp"
+              data-title="播放器 · 逐字稿随声音流动"
+              data-desc="独立播放器页面：封面、进度与播放控制集中在顶部，逐字稿以整段呈现；当前段落随播放高亮，并自动滚动到视野中央。"
+            >
+              <img src="assets/screens/player.webp" width="1280" height="860" alt="拾音播放器页面与逐字稿跟随高亮" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">01 · 播放与逐字稿</span>
+                <span class="shot-title">播放器 · 逐字稿随声音流动</span>
+                <span class="shot-desc">独立播放器页面：封面、进度与播放控制集中在顶部，逐字稿以整段呈现；当前段落随播放高亮，并自动滚动到视野中央。</span>
+              </span>
+            </button>
+
+            <button
+              class="shot shot--mid"
+              type="button"
+              data-cat="library"
+              data-src="assets/screens/discover.webp"
+              data-title="发现 · 找到下一档好节目"
+              data-desc="中英双目录并行检索并去重合并，支持 16 个分类浏览、关键词联想与地区筛选；目录卡片可直接订阅。"
+            >
+              <img src="assets/screens/discover.webp" width="1280" height="860" loading="lazy" decoding="async" alt="拾音发现页面：节目检索结果与分类浏览" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">02 · 订阅与发现</span>
+                <span class="shot-title">发现 · 找到下一档好节目</span>
+                <span class="shot-desc">中英双目录并行检索并去重合并，支持 16 个分类浏览、关键词联想与地区筛选；目录卡片可直接订阅。</span>
+              </span>
+            </button>
+
+            <button
+              class="shot"
+              type="button"
+              data-cat="library"
+              data-src="assets/screens/library.webp"
+              data-title="订阅库 · 待听清单井然有序"
+              data-desc="多级分组、标签、未听计数与 Podcasting 2.0 能力过滤；手动排序、批量刷新与拖拽移动，让节目库保持自己的秩序。"
+            >
+              <img src="assets/screens/library.webp" width="1280" height="860" loading="lazy" decoding="async" alt="拾音订阅库页面：分组后的播客卡片与未听数量" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">03 · 订阅与发现</span>
+                <span class="shot-title">订阅库 · 待听清单井然有序</span>
+                <span class="shot-desc">多级分组、标签、未听计数与 Podcasting 2.0 能力过滤；手动排序、批量刷新与拖拽移动，让节目库保持自己的秩序。</span>
+              </span>
+            </button>
+
+            <button
+              class="shot"
+              type="button"
+              data-cat="insights"
+              data-src="assets/screens/share-card.webp"
+              data-title="分享卡片 · 把一句话带走"
+              data-desc="从笔记与逐字稿摘录生成矢量分享卡片，保留节目、单集、时间戳与标签；支持深浅两套卡片主题，不含音频内容。"
+            >
+              <img src="assets/screens/share-card.webp" width="1280" height="860" loading="lazy" decoding="async" alt="拾音分享卡片弹窗：深色摘录卡片与保存图片按钮" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">04 · 笔记与洞察</span>
+                <span class="shot-title">分享卡片 · 把一句话带走</span>
+                <span class="shot-desc">从笔记与逐字稿摘录生成矢量分享卡片，保留节目、单集、时间戳与标签；支持深浅两套卡片主题，不含音频内容。</span>
+              </span>
+            </button>
+
+            <button
+              class="shot"
+              type="button"
+              data-cat="insights"
+              data-src="assets/screens/stats.webp"
+              data-title="收听统计 · 时间留下的形状"
+              data-desc="累计时长、收听次数、连续天数、常听时段与最近 12 个月的趋势，全部在本地计算；不向任何服务器上传收听记录。"
+            >
+              <img src="assets/screens/stats.webp" width="1280" height="860" loading="lazy" decoding="async" alt="拾音收听统计页面：年度回顾、常听时段柱状图与最近 12 个月统计" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">05 · 笔记与洞察</span>
+                <span class="shot-title">收听统计 · 时间留下的形状</span>
+                <span class="shot-desc">累计时长、收听次数、连续天数、常听时段与最近 12 个月的趋势，全部在本地计算；不向任何服务器上传收听记录。</span>
+              </span>
+            </button>
+
+            <button
+              class="shot"
+              type="button"
+              data-cat="player"
+              data-src="assets/screens/clip-export.webp"
+              data-title="逐字稿 · 摘录、章节与导出"
+              data-desc="选中逐字稿中的句子即可保存笔记或导出音频片段，完整逐字稿可导出 SRT / VTT / JSON；自动章节让长节目也能按图索骥。"
+            >
+              <img src="assets/screens/clip-export.webp" width="1280" height="860" loading="lazy" decoding="async" alt="拾音逐字稿选句与导出界面" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">06 · 播放与逐字稿</span>
+                <span class="shot-title">逐字稿 · 摘录、章节与导出</span>
+                <span class="shot-desc">选中逐字稿中的句子即可保存笔记或导出音频片段，完整逐字稿可导出 SRT / VTT / JSON；自动章节让长节目也能按图索骥。</span>
+              </span>
+            </button>
+
+            <button
+              class="shot"
+              type="button"
+              data-cat="detail"
+              data-src="assets/screens/library-light.webp"
+              data-title="浅色主题 · 换一种光线继续听"
+              data-desc="跟随系统、深色、浅色与纯黑 OLED 四套主题，可调强调色、字号缩放与列表密度。无论白天还是深夜，都有舒服的阅读光线。"
+            >
+              <img src="assets/screens/library-light.webp" width="1280" height="860" loading="lazy" decoding="async" alt="拾音浅色主题的订阅库页面" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">07 · 主题与细节</span>
+                <span class="shot-title">浅色主题 · 换一种光线继续听</span>
+                <span class="shot-desc">跟随系统、深色、浅色与纯黑 OLED 四套主题，可调强调色、字号缩放与列表密度。无论白天还是深夜，都有舒服的阅读光线。</span>
+              </span>
+            </button>
+
+            <button
+              class="shot"
+              type="button"
+              data-cat="detail"
+              data-src="assets/screens/settings-en.webp"
+              data-title="English UI · 中英双语界面"
+              data-desc="界面文案由同一套 i18n 字典驱动，测试保证中英文 key 对齐；截图中的英文设置页与中文界面共享同一套功能。"
+            >
+              <img src="assets/screens/settings-en.webp" width="1280" height="860" loading="lazy" decoding="async" alt="拾音英文界面设置页" />
+              <span class="shot-zoom" aria-hidden="true"><svg class="icon"><use href="#i-zoom"></use></svg></span>
+              <span class="shot-meta">
+                <span class="shot-cat">08 · 主题与细节</span>
+                <span class="shot-title">English UI · 中英双语界面</span>
+                <span class="shot-desc">界面文案由同一套 i18n 字典驱动，测试保证中英文 key 对齐；截图中的英文设置页与中文界面共享同一套功能。</span>
+              </span>
+            </button>
+          </div>
+
+          <div class="gallery-foot" data-reveal>
+            <span>所有画面均取自 v<span data-content="version">0.5.23</span> 自动化截图流程；仓库内共保留 <span data-content="stats.screenshots">43</span> 张界面与验收截图。</span>
+            <a data-href="repo" href="https://github.com/zhaijinzhou/shiyin" target="_blank" rel="noopener noreferrer">在 GitHub 查看全部截图 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           收听流程
+           ================================================================ -->
+      <section class="section" id="workflow" aria-labelledby="workflow-title">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <p class="kicker">A QUIET LISTENING RITUAL</p>
+            <h2 class="section-title" id="workflow-title">从发现，到真正听懂。</h2>
+            <p class="section-desc">不是功能按钮的堆叠，而是一条顺畅的收听流水线：让每一段声音，都能抵达、留存，并再次被找到。</p>
+          </div>
+
+          <div class="flow">
+            <article class="flow-step" data-reveal>
+              <div class="flow-index" aria-hidden="true">01</div>
+              <span class="flow-en">Discover</span>
+              <h3>发现</h3>
+              <p>搜索中外播客目录，粘贴 RSS 或 Apple Podcasts 链接；也可以从 OPML 或整库备份迁移进来。</p>
+            </article>
+            <article class="flow-step" data-reveal style="--delay: 70ms">
+              <div class="flow-index" aria-hidden="true">02</div>
+              <span class="flow-en">Keep &amp; Listen</span>
+              <h3>离线</h3>
+              <p>加入队列，或让新单集自动下载。限速、下载计划与保留策略让磁盘保持秩序，断网也能继续听。</p>
+            </article>
+            <article class="flow-step" data-reveal style="--delay: 140ms">
+              <div class="flow-index" aria-hidden="true">03</div>
+              <span class="flow-en">Read Along</span>
+              <h3>跟读</h3>
+              <p>在播放器里展开逐字稿：自动段落、跟随高亮、章节导航与点句跳转，让耳朵和眼睛同步。</p>
+            </article>
+            <article class="flow-step" data-reveal style="--delay: 210ms">
+              <div class="flow-index" aria-hidden="true">04</div>
+              <span class="flow-en">Remember</span>
+              <h3>沉淀</h3>
+              <p>把一句话存成带时间戳的笔记，用全文搜索重新找到它；再用分享卡片或 Markdown 导出带走。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           工程质量
+           ================================================================ -->
+      <section class="section" id="engineering" aria-labelledby="engineering-title">
+        <div class="container engineering-grid">
+          <div class="engineering-copy" data-reveal>
+            <div class="section-head">
+              <p class="kicker">CRAFT &amp; CONFIDENCE</p>
+              <h2 class="section-title" id="engineering-title">好看是表面，<br /><span class="grad-cool">可靠才是底盘。</span></h2>
+              <p class="section-desc">
+                桌面应用值得更扎实的工程。拾音以严格的进程隔离、本地数据保护和可重复验证的质量门禁，支撑每一次继续迭代。
+              </p>
+            </div>
+
+            <ul class="proof-list">
+              <li>
+                <span class="proof-marker"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                <div>
+                  <h3>三层隔离</h3>
+                  <p>Electron 主进程 / preload 白名单 / React 渲染层；渲染层无 Node 权限，CSP 限制远程脚本，shownotes 纯文本渲染。</p>
+                </div>
+              </li>
+              <li>
+                <span class="proof-marker"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                <div>
+                  <h3>数据先于功能</h3>
+                  <p>JSON 原子写入、迁移前备份、损坏现场保留；旧版本不会写坏新版本的数据，用户资产不静默丢失。</p>
+                </div>
+              </li>
+              <li>
+                <span class="proof-marker"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                <div>
+                  <h3>把回归交给门禁</h3>
+                  <p>类型检查、<span data-content="stats.tests">429</span> 项自动化测试、构建、文档一致性、可访问性审计、端到端播放与迁移验证，串成一条可重复执行的 CI。</p>
+                </div>
+              </li>
+              <li>
+                <span class="proof-marker"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                <div>
+                  <h3>为继续迭代而写</h3>
+                  <p>需求追踪、架构决策（ADR）、发布说明与维护手册随代码一起版本化，让下一位维护者接得住。</p>
+                </div>
+              </li>
+            </ul>
+
+            <div class="engineering-actions">
+              <a class="btn btn--ghost" data-href="docs" href="https://github.com/zhaijinzhou/shiyin/tree/main/docs" target="_blank" rel="noopener noreferrer">
+                <svg class="icon" aria-hidden="true"><use href="#i-note"></use></svg>
+                浏览工程文档
+              </a>
+              <a class="btn btn--ghost" data-href="repo" href="https://github.com/zhaijinzhou/shiyin" target="_blank" rel="noopener noreferrer">
+                <svg class="icon icon-github" aria-hidden="true"><use href="#i-github"></use></svg>
+                阅读源码
+              </a>
+            </div>
+          </div>
+
+          <div class="terminal-wrap" data-reveal style="--delay: 100ms">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="terminal-title">shiyin / PowerShell</span>
+                <button class="copy-btn" type="button" data-copy-target="#dev-commands" aria-label="复制快速开始命令">
+                  <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                  <span data-copy-label>复制</span>
+                </button>
+              </div>
+              <pre><code id="dev-commands"><span class="term-prompt">PS&gt;</span> pnpm install
+<span class="term-prompt">PS&gt;</span> pnpm dev          <span class="term-comment"># 热更新开发模式</span>
+<span class="term-prompt">PS&gt;</span> pnpm run check    <span class="term-comment"># 类型检查 + <span data-content="stats.tests">429</span> 测试 + 构建</span>
+<span class="term-prompt">PS&gt;</span> pnpm run ci       <span class="term-comment"># 完整质量门禁</span>
+
+<span class="term-ok">✓</span> <span data-content="stats.tests">429</span> passed <span class="term-dim">·</span> 4 network smoke skipped
+<span class="term-ok">✓</span> main / preload / renderer built
+<span class="term-ok">✓</span> docs · a11y · E2E · migration</code></pre>
+            </div>
+            <div class="stack-row" aria-label="技术栈">
+              <span class="stack-pill">Electron 33</span>
+              <span class="stack-pill">React 18</span>
+              <span class="stack-pill">TypeScript 5</span>
+              <span class="stack-pill">Vite 5</span>
+              <span class="stack-pill">Vitest 2</span>
+              <span class="stack-pill">sherpa-onnx</span>
+              <span class="stack-pill">GitHub Actions</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           后续计划
+           ================================================================ -->
+      <section class="section" id="roadmap" aria-labelledby="roadmap-title">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <p class="kicker">STILL EVOLVING</p>
+            <h2 class="section-title" id="roadmap-title">已经走了很远，<br />也还有下一站。</h2>
+            <p class="section-desc">
+              当前版本 <strong>v<span data-content="version">0.5.23</span></strong> 是内测预览，而不是终点。它已经能承担日常收听；接下来会继续把发布体验、稳定性和知识工作流做深。
+            </p>
+          </div>
+
+          <div class="roadmap-grid">
+            <article class="road-card road-card--now" data-reveal>
+              <div class="road-head">
+                <span class="road-dot" aria-hidden="true"></span>
+                <h3 class="road-title">现在可用</h3>
+                <span class="road-en">Available</span>
+              </div>
+              <ul class="road-list">
+                <li>本地优先的订阅、播放、下载与备份闭环</li>
+                <li>逐字稿跟读、章节、全文搜索、笔记与统计</li>
+                <li>Windows 安装版 + 便携版内测包</li>
+                <li><span data-content="stats.tests">429</span> 项自动化测试与 Windows CI 门禁</li>
+              </ul>
+            </article>
+
+            <article class="road-card road-card--next" data-reveal style="--delay: 80ms">
+              <div class="road-head">
+                <span class="road-dot" aria-hidden="true"></span>
+                <h3 class="road-title">下一步计划</h3>
+                <span class="road-en">Next</span>
+              </div>
+              <ul class="road-list">
+                <li>代码签名与更正式的发布渠道</li>
+                <li>SMTC、多显示器、长音频等真机体验补验</li>
+                <li>本地语音转写实验能力的持续收敛</li>
+                <li>安装、升级与故障恢复路径的进一步完善</li>
+              </ul>
+            </article>
+
+            <article class="road-card road-card--later" data-reveal style="--delay: 160ms">
+              <div class="road-head">
+                <span class="road-dot" aria-hidden="true"></span>
+                <h3 class="road-title">暂不承诺</h3>
+                <span class="road-en">Later / Maybe</span>
+              </div>
+              <ul class="road-list">
+                <li>macOS / Linux 打包（目前仅验证 Windows）</li>
+                <li>自动更新机制（先等发布工程条件成熟）</li>
+                <li>Readwise / Notion 等第三方笔记同步</li>
+                <li>说话人分离（本阶段明确不做）</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="release-rail" aria-label="最近更新" data-reveal>
+            <div class="release-note">
+              <span class="release-tag">v0.5.23</span>
+              <p>逐字稿按段落展示，跟随高亮滚动位置修复；阅读更连贯。</p>
+            </div>
+            <div class="release-note">
+              <span class="release-tag">v0.5.22</span>
+              <p>修复重新下载 HTTP 416，并在启动时校验损坏的下载文件。</p>
+            </div>
+            <div class="release-note">
+              <span class="release-tag">v0.5.21</span>
+              <p>下载文件完整性校验与本地 MIME 嗅探，避免坏文件被标记完成。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           下载
+           ================================================================ -->
+      <section class="download-section" id="download" aria-labelledby="download-title">
+        <div class="container">
+          <div class="download-card" data-reveal>
+            <div class="download-copy">
+              <div class="download-brandline">
+                <img src="assets/logo.png" width="70" height="70" alt="" />
+                <span><b>拾音 ShiYin</b> · v<span data-content="version">0.5.23</span> · <span data-content="status">内测预览</span></span>
+              </div>
+              <h2 id="download-title">把下一段好声音，<br />留给自己的耳朵。</h2>
+              <p>
+                拾音支持 Windows 10/11 x64。安装版适合长期使用；便携版是单文件，随启随用。你的订阅、进度与笔记始终由你掌握。
+              </p>
+            </div>
+
+            <div class="download-panel">
+              <div class="download-actions">
+                <a class="btn btn--primary btn--download" data-href="downloads.setup.href" href="https://github.com/zhaijinzhou/shiyin/releases/download/v0.5.23/ShiYin-0.5.23-setup.exe">
+                  <span class="download-btn-main"><svg class="icon" aria-hidden="true"><use href="#i-windows"></use></svg>下载安装版</span>
+                  <span class="download-btn-sub" data-content="downloads.setup.size">94.2 MB</span>
+                </a>
+                <a class="btn btn--ghost btn--download" data-href="downloads.portable.href" href="https://github.com/zhaijinzhou/shiyin/releases/download/v0.5.23/ShiYin-0.5.23-portable.exe">
+                  <span class="download-btn-main"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>下载便携版</span>
+                  <span class="download-btn-sub" data-content="downloads.portable.size">82.2 MB</span>
+                </a>
+              </div>
+              <p class="download-meta">
+                <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+                <span>当前内测包暂未签名，Windows SmartScreen 可能提示「未知发布者」；可选择「更多信息 → 仍要运行」。完整校验值与历史版本见 <a data-href="releases" href="https://github.com/zhaijinzhou/shiyin/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>。</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="#top" aria-label="回到拾音首页">
+              <img src="assets/logo.png" width="64" height="64" alt="" />
+              <span class="brand-text"><span class="brand-cn">拾音</span><span class="brand-en">SHIYIN</span></span>
+            </a>
+            <span class="footer-tagline">安静地听，认真地记。<br />本地优先的 Windows 播客客户端。</span>
+          </div>
+          <nav class="footer-links" aria-label="页脚导航">
+            <a href="#features">产品特性</a>
+            <a href="#gallery">界面预览</a>
+            <a href="#roadmap">后续计划</a>
+            <a data-href="docs" href="https://github.com/zhaijinzhou/shiyin/tree/main/docs" target="_blank" rel="noopener noreferrer">工程文档</a>
+            <a data-href="releases" href="https://github.com/zhaijinzhou/shiyin/releases" target="_blank" rel="noopener noreferrer">版本发布</a>
+            <a data-href="repo" href="https://github.com/zhaijinzhou/shiyin" target="_blank" rel="noopener noreferrer">GitHub</a>
+          </nav>
+        </div>
+        <div class="footer-bottom">
+          <span>© <span data-year>2026</span> ShiYin Project · 以 MIT 许可证开源</span>
+          <span class="mono">LOCAL BY DESIGN · WINDOWS FIRST</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- 截图灯箱 -->
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" aria-describedby="lightbox-desc" hidden>
+      <button class="lb-btn lb-close" type="button" aria-label="关闭预览">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+      <button class="lb-btn lb-prev" type="button" aria-label="上一张截图">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+      </button>
+      <button class="lb-btn lb-next" type="button" aria-label="下一张截图">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+      </button>
+      <figure class="lightbox-figure">
+        <img id="lightbox-image" src="assets/screens/player.webp" alt="" />
+        <figcaption class="lightbox-caption">
+          <div>
+            <span class="lightbox-cat" id="lightbox-cat">播放与逐字稿</span>
+            <h3 id="lightbox-title"></h3>
+            <p id="lightbox-desc"></p>
+          </div>
+          <span class="lb-count" id="lightbox-count" aria-hidden="true"></span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <script src="assets/content.js"></script>
+    <script src="assets/app.js"></script>
+  </body>
+</html>
