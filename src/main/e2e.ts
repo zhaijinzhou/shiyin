@@ -110,7 +110,19 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
         const back = document.querySelector('.now-playing-back')
         const transcriptTab = document.querySelector('.now-playing-tab')
         const rect = page?.getBoundingClientRect()
-        const inViewport = Boolean(rect && rect.top >= 0 && rect.left >= 0 && rect.bottom <= window.innerHeight && rect.right <= window.innerWidth)
+        // 播放器页是内容区内的纵向滚动容器：小屏/CI runner 上整页高度可以超过视口，
+        // 不能要求 rect.bottom <= innerHeight。这里要求页面起点与横向范围都在视口内，
+        // 且至少有 160px 的实际可见高度（页面高度为 0、被顶出或横向溢出仍判失败）。
+        const visibleHeight = rect ? Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)) : 0
+        const inViewport = Boolean(
+          rect &&
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.top >= 0 &&
+            rect.left >= 0 &&
+            rect.right <= window.innerWidth &&
+            visibleHeight >= 160
+        )
         // 页面内“记笔记”应弹出可见弹层（不能被页面/播放条压到背面）
         const noteButtons = document.querySelectorAll('.now-playing-controls .ghost-button')
         if (noteButtons[0]) noteButtons[0].click()
@@ -125,12 +137,12 @@ export async function runPlaybackSelfTest(deps: E2EDeps): Promise<boolean> {
         if (back) back.click()
         await new Promise((resolve) => setTimeout(resolve, 250))
         const closed = !document.querySelector('.now-playing')
-        return { ok: Boolean(page && back && transcriptTab) && inViewport && noteOverlay && noteClosed && closed, inViewport, noteOverlay, noteClosed, closed }
+        return { ok: Boolean(page && back && transcriptTab) && inViewport && noteOverlay && noteClosed && closed, inViewport, visibleHeight: Math.round(visibleHeight), innerHeight: window.innerHeight, noteOverlay, noteClosed, closed }
       })()`,
       true
-    )) as { ok: boolean; reason?: string; inViewport?: boolean; noteOverlay?: boolean; noteClosed?: boolean; closed?: boolean }
-    if (!playerPage?.ok) return fail(`播放器页面异常：${playerPage?.reason ?? '未知'} inViewport=${String(playerPage?.inViewport)} noteOverlay=${String(playerPage?.noteOverlay)} noteClosed=${String(playerPage?.noteClosed)} closed=${String(playerPage?.closed)}`)
-    log(`player page ok inViewport=${String(playerPage.inViewport)} noteOverlay=${String(playerPage.noteOverlay)} noteClosed=${String(playerPage.noteClosed)} back=${String(playerPage.closed)}`)
+    )) as { ok: boolean; reason?: string; inViewport?: boolean; visibleHeight?: number; innerHeight?: number; noteOverlay?: boolean; noteClosed?: boolean; closed?: boolean }
+    if (!playerPage?.ok) return fail(`播放器页面异常：${playerPage?.reason ?? '未知'} inViewport=${String(playerPage?.inViewport)} visibleH=${String(playerPage?.visibleHeight)}/${String(playerPage?.innerHeight)} noteOverlay=${String(playerPage?.noteOverlay)} noteClosed=${String(playerPage?.noteClosed)} closed=${String(playerPage?.closed)}`)
+    log(`player page ok inViewport=${String(playerPage.inViewport)} visibleH=${String(playerPage.visibleHeight)}/${String(playerPage.innerHeight)} noteOverlay=${String(playerPage.noteOverlay)} noteClosed=${String(playerPage.noteClosed)} back=${String(playerPage.closed)}`)
   }
 
   // 4) seek 到 1.0 秒并在短间隔内校验（测试音频 3s，避免播完触发自动下一集）
