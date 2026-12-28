@@ -114,7 +114,8 @@ export function buildStorageReport(input: BuildStorageReportInput): StorageRepor
       ...group,
       entries: group.entries.sort((a, b) => b.lastUsedAt - a.lastUsedAt)
     }))
-    .sort((a, b) => b.bytes - a.bytes || a.title.localeCompare(b.title))
+    // 固定中文排序规则，避免同一组数据在 en-US runner 与 zh-CN 桌面上呈现不同顺序。
+    .sort((a, b) => b.bytes - a.bytes || a.title.localeCompare(b.title, 'zh-CN'))
 
   return {
     downloadDir: input.downloadDir,
