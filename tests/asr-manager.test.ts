@@ -39,7 +39,6 @@ function makeManager(options: { downloaded?: boolean; status?: AsrStatus; failOn
     getEpisode: (id) => (id === 'ep1' ? makeEpisode(options.downloaded ?? true) : null),
     status: () => options.status ?? availableStatus,
     createSession: () => {
-      let calls = 0
       return new TranscriptionSession({
         vad: {
           accept: () => [{ startSec: 0, samples: new Float32Array(1600) }],
@@ -47,7 +46,6 @@ function makeManager(options: { downloaded?: boolean; status?: AsrStatus; failOn
         },
         recognizer: {
           recognize: () => {
-            calls += 1
             if (options.failOnRecognize) throw new Error('recognize failed')
             return { tokens: ['你', '好', '。'], timestamps: [0.1, 0.4, 0.9], text: '你好。' }
           }

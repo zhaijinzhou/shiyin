@@ -5,6 +5,7 @@ import { formatDuration } from '@shared/media'
 import { usePlayer } from '../state/PlayerProvider'
 import { useI18n } from '../hooks/useI18n'
 import { api, errorText } from '../lib/api'
+import { VirtualList, type VirtualListHandle } from './VirtualList'
 
 /**
  * 播放器页面内嵌逐字稿：加载字幕、跟随播放高亮当前句并自动滚动，点击句子跳转。
@@ -23,7 +24,7 @@ export function TranscriptTrack({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [autoFollow, setAutoFollow] = useState(true)
-  const listRef = useRef<HTMLDivElement | null>(null)
+  const listRef = useRef<VirtualListHandle | null>(null)
 
   useEffect(() => {
     let canceled = false
@@ -58,15 +59,7 @@ export function TranscriptTrack({
 
   useEffect(() => {
     if (!autoFollow || activeIndex < 0) return
-    const container = listRef.current
-    if (!container) return
-    const target = container.querySelector<HTMLElement>(`[data-track-paragraph="${activeIndex}"]`)
-    if (!target) return
-    // 用 rect 计算相对容器的偏移，避免 offsetTop 相对页面导致高亮被埋在下方
-    const containerRect = container.getBoundingClientRect()
-    const targetRect = target.getBoundingClientRect()
-    const delta = targetRect.top - containerRect.top - container.clientHeight / 2 + targetRect.height / 2
-    container.scrollTo({ top: Math.max(0, container.scrollTop + delta), behavior: 'smooth' })
+    listRef.current?.scrollToIndex(activeIndex, 'smooth')
   }, [activeIndex, autoFollow])
 
   const jump = (start: number): void => {
@@ -116,15 +109,18 @@ export function TranscriptTrack({
         </div>
       ) : null}
       {!loading && result && result.cues.length > 0 ? (
-        <div
-          className="transcript-list now-playing-cues"
+        <VirtualList
           ref={listRef}
+          className="transcript-list now-playing-cues"
+          items={paragraphs}
+          estimatedItemHeight={78}
+          gap={2}
+          virtualizeThreshold={60}
           onWheel={() => setAutoFollow(false)}
           onTouchMove={() => setAutoFollow(false)}
-        >
-          {paragraphs.map((paragraph, index) => (
+          getKey={(paragraph, index) => `${paragraph.start}-${index}`}
+          renderItem={(paragraph, index) => (
             <button
-              key={`${paragraph.start}-${index}`}
               data-track-paragraph={index}
               className={`cue-row transcript-paragraph ${index === activeIndex ? 'is-active' : ''}`}
               onClick={() => jump(paragraph.start)}
@@ -132,8 +128,8 @@ export function TranscriptTrack({
               <span className="cue-time">{formatDuration(paragraph.start > 0 ? paragraph.start : 0.001, locale)}</span>
               <span className="cue-text">{paragraph.text}</span>
             </button>
-          ))}
-        </div>
+          )}
+        />
       ) : null}
     </section>
   )

@@ -75,7 +75,7 @@ export class MiniPlayerWindow {
         preload: this.deps.preloadPath,
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false,
+        sandbox: true,
         webviewTag: false,
         spellcheck: false
       }

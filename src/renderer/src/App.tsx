@@ -1,7 +1,6 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { AppProvider, useApp } from './state/AppProvider'
 import { PlayerProvider } from './state/PlayerProvider'
-import { TestBridge } from './state/TestBridge'
 import { useI18n } from './hooks/useI18n'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar } from './components/Sidebar'
@@ -9,6 +8,7 @@ import { PlayerBar } from './components/PlayerBar'
 import { ToastHost } from './components/ToastHost'
 import { TranscriptHost } from './components/TranscriptHost'
 import { NoteHost } from './components/NoteHost'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Icon } from './components/Icons'
 import { DiscoverView } from './views/DiscoverView'
 import { SearchView } from './views/SearchView'
@@ -25,12 +25,20 @@ import { HistoryView } from './views/HistoryView'
 import { DownloadsView } from './views/DownloadsView'
 import { SettingsView } from './views/SettingsView'
 
+const LazyTestBridge = lazy(() => import('./state/TestBridge').then((mod) => ({ default: mod.TestBridge })))
+const IS_TEST_BRIDGE_ENABLED =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('test') === '1'
+
 /** 渲染进程根组件：状态 Provider → 外壳布局 → 视图路由。 */
 export default function App(): JSX.Element {
   return (
     <AppProvider>
       <PlayerProvider>
-        <TestBridge />
+        {IS_TEST_BRIDGE_ENABLED ? (
+          <Suspense fallback={null}>
+            <LazyTestBridge />
+          </Suspense>
+        ) : null}
         <Shell />
       </PlayerProvider>
     </AppProvider>
@@ -70,18 +78,38 @@ function Shell(): JSX.Element {
     )
   }
 
+  const locale = app.settings.locale
+  const routeKey =
+    app.view.name === 'podcast'
+      ? `podcast:${app.view.podcastId}`
+      : app.view.name === 'player'
+        ? `player:${app.view.episodeId}`
+        : app.view.name === 'playlist'
+          ? `playlist:${app.view.playlistId}`
+          : app.view.name
+
   return (
     <div className="app-shell">
       <TitleBar />
       <div className="app-body">
         <Sidebar />
         <main className="app-content" id="main-content" tabIndex={0}>
-          <ViewRouter />
+          <ErrorBoundary
+            locale={locale}
+            resetKey={routeKey}
+            onResetHome={() => app.navigate({ name: 'library' })}
+          >
+            <ViewRouter />
+          </ErrorBoundary>
         </main>
       </div>
       <PlayerBar />
-      <TranscriptHost />
-      <NoteHost />
+      <ErrorBoundary locale={locale} resetKey={routeKey} silentFallback>
+        <TranscriptHost />
+      </ErrorBoundary>
+      <ErrorBoundary locale={locale} resetKey={routeKey} silentFallback>
+        <NoteHost />
+      </ErrorBoundary>
       <ToastHost />
     </div>
   )

@@ -35,7 +35,7 @@ export class ChapterService {
     let transcript
     try {
       transcript = await this.deps.transcripts.load(input.episodeId)
-    } catch (error) {
+    } catch {
       throw new AppError('validation', '没有可用字幕，无法生成章节')
     }
     const chapters = generateChapters(transcript.cues, input.options)

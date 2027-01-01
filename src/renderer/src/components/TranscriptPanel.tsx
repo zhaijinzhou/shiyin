@@ -10,6 +10,7 @@ import { api, errorText } from '../lib/api'
 import { transcribeEpisode } from '../lib/transcribe-audio'
 import { exportAudioClip } from '../lib/export-clip'
 import { Icon } from './Icons'
+import { VirtualList, type VirtualListHandle } from './VirtualList'
 
 /** 打开逐字稿面板的全局事件（单集行 / 测试钩子 / 深链均可触发）。 */
 export const OPEN_TRANSCRIPT_EVENT = 'shiyin:open-transcript'
@@ -54,7 +55,7 @@ export function TranscriptPanel({
     const value = Number(raw)
     return Number.isFinite(value) && value >= 0 ? value : null
   })()
-  const listRef = useRef<HTMLDivElement | null>(null)
+  const listRef = useRef<VirtualListHandle | null>(null)
   const jumpedRef = useRef(false)
 
   const load = async (): Promise<void> => {
@@ -197,12 +198,7 @@ export function TranscriptPanel({
   /** 自动滚动到当前句；用户手动滚动后暂停跟随，直到点击「回到当前」。 */
   useEffect(() => {
     if (!autoFollow || activeCueIndex < 0) return
-    const container = listRef.current
-    if (!container) return
-    const target = container.querySelector<HTMLElement>(`[data-cue-index="${activeCueIndex}"]`)
-    if (!target) return
-    const top = target.offsetTop - container.clientHeight / 2 + target.clientHeight / 2
-    container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    listRef.current?.scrollToIndex(activeCueIndex, 'smooth')
   }, [activeCueIndex, autoFollow])
 
   const backToCurrent = (): void => {
@@ -411,17 +407,20 @@ export function TranscriptPanel({
               {asrError ? <span className="muted small">{asrError}</span> : null}
             </div>
           ) : result && result.cues.length > 0 ? (
-            <div
-              className="transcript-list"
+            <VirtualList
               ref={listRef}
+              className="transcript-list"
+              items={result.cues}
+              estimatedItemHeight={42}
+              gap={2}
+              virtualizeThreshold={80}
               onWheel={() => setAutoFollow(false)}
               onTouchMove={() => setAutoFollow(false)}
-            >
-              {result.cues.map((cue, index) => {
+              getKey={(cue, index) => `${cue.start}-${index}`}
+              renderItem={(cue, index) => {
                 const active = selected.has(index)
                 return (
                   <button
-                    key={`${cue.start}-${index}`}
                     data-cue-index={index}
                     className={`cue-row ${selectMode && active ? 'is-selected' : ''} ${
                       !selectMode && index === activeCueIndex ? 'is-active' : ''
@@ -435,8 +434,8 @@ export function TranscriptPanel({
                     <span className="cue-text">{cue.text}</span>
                   </button>
                 )
-              })}
-            </div>
+              }}
+            />
           ) : (
             <div className="state-panel">
               <span>{t('transcript.empty')}</span>

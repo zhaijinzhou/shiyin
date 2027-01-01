@@ -18,7 +18,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/zhaijinzhou/shiyin/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI 状态" />
     <img src="https://img.shields.io/github/v/release/zhaijinzhou/shiyin?include_prereleases&label=release&color=8B9CFF" alt="最新版本" />
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-5B8DEF?logo=windows&logoColor=white" alt="支持平台" />
-    <img src="https://img.shields.io/badge/tests-429%20passed-2EA043?logo=vitest&logoColor=white" alt="自动化测试" />
+    <img src="https://img.shields.io/badge/tests-436%20passed-2EA043?logo=vitest&logoColor=white" alt="自动化测试" />
     <img src="https://img.shields.io/badge/local--first-no%20account%20%C2%B7%20no%20telemetry-65E0B1" alt="本地优先" />
   </p>
 </div>
@@ -125,7 +125,7 @@ cd shiyin
 pnpm install
 
 pnpm dev           # 开发模式（热更新）
-pnpm run check     # typecheck + 429 个自动化测试 + 构建
+pnpm run check     # typecheck + 436 个自动化测试 + 构建
 pnpm run ci        # 完整质量门禁：文档一致性 + a11y + E2E + 崩溃恢复 + 迁移
 pnpm run screenshot # 用隔离数据目录截取真实界面截图
 pnpm dist          # 打包 Windows 安装版与便携版到 release/
@@ -165,7 +165,7 @@ flowchart LR
 | 质量项 | 当前状态（v0.5.23） |
 |---|---|
 | 类型检查 | `tsc --noEmit`（主进程 + 渲染进程）通过 |
-| 自动化测试 | **429 通过**（62 个测试文件通过 + 1 个真实网络文件默认跳过 4 项） |
+| 自动化测试 | **436 通过**（63 个测试文件通过 + 1 个真实网络文件默认跳过 4 项） |
 | UI 可访问性 | axe-core 审计覆盖 12 个视图 |
 | 界面截图 | 43 张，其中 28 张为 v0.5.23 重新生成 |
 | 发布制品 | Windows NSIS 安装版 + 便携版，SHA-256 已核对 |

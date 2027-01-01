@@ -48,6 +48,8 @@ export class FeedService {
   private readonly onNewEpisodes?: (podcast: Podcast, episodeIds: string[]) => void
   private readonly onFeedFailure?: (podcast: Podcast, error: string) => void
   private readonly conditionalCache?: FeedConditionalCache
+  /** 同一节目的在途刷新单飞表（KI-034），避免定时刷新与手动刷新并发重复拉取。 */
+  private readonly inFlightRefreshes = new Map<string, Promise<{ newEpisodes: number }>>()
 
   constructor(deps: FeedServiceDeps) {
     this.store = deps.store
@@ -187,7 +189,17 @@ export class FeedService {
     }
   }
 
-  private async refreshOne(podcast: Podcast): Promise<{ newEpisodes: number }> {
+  private refreshOne(podcast: Podcast): Promise<{ newEpisodes: number }> {
+    const existing = this.inFlightRefreshes.get(podcast.id)
+    if (existing) return existing
+    const task = this.executeRefreshOne(podcast).finally(() => {
+      this.inFlightRefreshes.delete(podcast.id)
+    })
+    this.inFlightRefreshes.set(podcast.id, task)
+    return task
+  }
+
+  private async executeRefreshOne(podcast: Podcast): Promise<{ newEpisodes: number }> {
     const now = this.now()
     const validators = this.conditionalCache?.get(podcast.feedUrl) ?? null
     const loaded = await loadFeedConditional(podcast.feedUrl, {

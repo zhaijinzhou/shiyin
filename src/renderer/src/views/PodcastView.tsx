@@ -8,10 +8,10 @@ import { api } from '../lib/api'
 import { CoverImage } from '../components/CoverImage'
 import { EpisodeRow } from '../components/EpisodeRow'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { VirtualList } from '../components/VirtualList'
 import { Icon } from '../components/Icons'
 
 type Filter = 'all' | 'unplayed' | 'starred' | 'archived'
-const PAGE_SIZE = 120
 
 /** 节目详情（REQ-01-008 / 01-005 / 02-010 / 02-012）。 */
 export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
@@ -19,7 +19,6 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
   const { t, locale } = useI18n()
   const [filter, setFilter] = useState<Filter>('all')
   const [episodeQuery, setEpisodeQuery] = useState('')
-  const [visible, setVisible] = useState(PAGE_SIZE)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [keepFiles, setKeepFiles] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -44,6 +43,14 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
       })
       .sort((a, b) => (app.snapshot?.settings.episodeSortDesc === false ? a.pubDate - b.pubDate : b.pubDate - a.pubDate))
   }, [app.snapshot?.episodes, app.snapshot?.settings.episodeSortDesc, podcastId, filter, episodeQuery])
+
+  const completedUnarchived = useMemo(
+    () =>
+      (app.snapshot?.episodes ?? []).filter(
+        (episode) => episode.podcastId === podcastId && episode.progress?.completed && !episode.archived
+      ).length,
+    [app.snapshot?.episodes, podcastId]
+  )
 
   if (!podcast) {
     return (
@@ -122,14 +129,6 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
   const removeTag = (tag: string): void => {
     void saveTags(podcast.tags.filter((item) => item !== tag))
   }
-
-  const completedUnarchived = useMemo(
-    () =>
-      (app.snapshot?.episodes ?? []).filter(
-        (episode) => episode.podcastId === podcastId && episode.progress?.completed && !episode.archived
-      ).length,
-    [app.snapshot?.episodes, podcastId]
-  )
 
   const archivePlayed = async (): Promise<void> => {
     const result = await app.runTask(() => api.subscriptions.archivePlayed({ podcastId }), { silentError: true })
@@ -330,10 +329,7 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
                 role="tab"
                 aria-selected={filter === key}
                 className={`tab-button ${filter === key ? 'active' : ''}`}
-                onClick={() => {
-                  setFilter(key)
-                  setVisible(PAGE_SIZE)
-                }}
+                onClick={() => setFilter(key)}
               >
                 {label}
                 <span className="tab-count">{count}</span>
@@ -346,10 +342,7 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
               type="search"
               value={episodeQuery}
               placeholder={t('podcast.episodeSearch')}
-              onChange={(event) => {
-                setEpisodeQuery(event.target.value)
-                setVisible(PAGE_SIZE)
-              }}
+              onChange={(event) => setEpisodeQuery(event.target.value)}
               spellCheck={false}
             />
           </div>
@@ -370,16 +363,15 @@ export function PodcastView({ podcastId }: { podcastId: string }): JSX.Element {
             <span>{counts.all === 0 ? t('podcast.noEpisodes') : t('podcast.episodeEmpty')}</span>
           </div>
         ) : (
-          <div className="episode-list">
-            {episodes.slice(0, visible).map((episode) => (
-              <EpisodeRow key={episode.id} episode={episode} podcast={podcast} />
-            ))}
-            {episodes.length > visible ? (
-              <button className="ghost-button load-more" onClick={() => setVisible((value) => value + PAGE_SIZE)}>
-                {t('podcast.showMore', { n: episodes.length - visible })}
-              </button>
-            ) : null}
-          </div>
+          <VirtualList
+            className="episode-list"
+            items={episodes}
+            estimatedItemHeight={108}
+            gap={6}
+            virtualizeThreshold={60}
+            getKey={(episode) => episode.id}
+            renderItem={(episode) => <EpisodeRow episode={episode} podcast={podcast} />}
+          />
         )}
       </section>
 

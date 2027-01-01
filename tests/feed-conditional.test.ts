@@ -35,25 +35,30 @@ let baseUrl = ''
 let requestCount = 0
 let conditionalHits = 0
 let failing = false
+let delayMs = 0
 const ETAG = '"feed-v1"'
 
 beforeAll(async () => {
   server = createServer((req, res) => {
     requestCount += 1
-    if (failing) {
-      res.statusCode = 500
-      res.end('boom')
-      return
+    const respond = (): void => {
+      if (failing) {
+        res.statusCode = 500
+        res.end('boom')
+        return
+      }
+      if ((req.headers['if-none-match'] ?? '') === ETAG) {
+        conditionalHits += 1
+        res.statusCode = 304
+        res.end()
+        return
+      }
+      res.setHeader('Content-Type', 'application/rss+xml')
+      res.setHeader('ETag', ETAG)
+      res.end(FEED_XML)
     }
-    if ((req.headers['if-none-match'] ?? '') === ETAG) {
-      conditionalHits += 1
-      res.statusCode = 304
-      res.end()
-      return
-    }
-    res.setHeader('Content-Type', 'application/rss+xml')
-    res.setHeader('ETag', ETAG)
-    res.end(FEED_XML)
+    if (delayMs > 0) setTimeout(respond, delayMs)
+    else respond()
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
@@ -130,5 +135,26 @@ describe('Feed 条件请求与退避（REQ-02-007）', () => {
     now += 31 * 60 * 1000
     await service.refreshStale(1)
     expect(requestCount).toBeGreaterThan(before)
+  })
+
+  it('同一 feed 并发刷新时走单飞去重，只发出一次 HTTP 请求（KI-034）', async () => {
+    failing = false
+    const store = makeStore()
+    const service = new FeedService({
+      store,
+      catalog: new ItunesCatalog(),
+      now: () => 1_760_000_000_000
+    })
+    const { podcast } = await service.subscribe({ feedUrl: `${baseUrl}/singleflight.xml` })
+    delayMs = 80
+    const before = requestCount
+    try {
+      const [first, second] = await Promise.all([service.refresh(podcast.id), service.refresh(podcast.id)])
+      expect(first.updated).toBe(1)
+      expect(second.updated).toBe(1)
+      expect(requestCount - before).toBe(1)
+    } finally {
+      delayMs = 0
+    }
   })
 })

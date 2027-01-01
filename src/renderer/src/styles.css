@@ -2912,6 +2912,26 @@ input[type='range'].range-input:hover::-webkit-slider-thumb {
   box-shadow: 0 0 0 1px var(--accent) inset;
 }
 
+.queue-row.is-unavailable {
+  border-style: dashed;
+  border-color: var(--border);
+  opacity: 0.78;
+}
+
+.queue-unavailable-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
 .queue-index {
   width: 22px;
   text-align: center;

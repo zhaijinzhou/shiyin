@@ -685,7 +685,16 @@ const zhCN: Dict = {
   'episode.detail.noDescription': '这一集没有提供简介。',
   'settings.notificationSound': '通知提示音',
   'settings.notificationSoundHint': '默认关闭；开启后系统通知会播放提示音（订阅刷新/下载等）',
-  'starred.orphan': '来源节目已取消订阅'
+  'starred.orphan': '来源节目已取消订阅',
+  'errorBoundary.title': '页面加载遇到异常',
+  'errorBoundary.hint': '底部播放器仍可继续使用，你可以重试或返回订阅库。',
+  'errorBoundary.retry': '重试',
+  'errorBoundary.backHome': '返回订阅库',
+  'queue.unavailableBanner': '队列中有 {n} 项对应单集已不可用（可能已取消订阅或被移除）',
+  'queue.unavailableTitle': '不可用的单集',
+  'queue.unavailableHint': '原节目已取消订阅或该单集已不存在',
+  'queue.cleanUnavailable': '清理不可用项',
+  'queue.skippedUnavailable': '已跳过 {n} 个不可用的队列单集'
 }
 
 const enUS: Dict = {
@@ -1367,7 +1376,16 @@ const enUS: Dict = {
   'episode.detail.noDescription': 'No description provided for this episode.',
   'settings.notificationSound': 'Notification sound',
   'settings.notificationSoundHint': 'Off by default; when enabled, system notifications play a sound',
-  'starred.orphan': 'Show unsubscribed'
+  'starred.orphan': 'Show unsubscribed',
+  'errorBoundary.title': 'Something went wrong in this view',
+  'errorBoundary.hint': 'Playback continues uninterrupted. You can retry or return to Library.',
+  'errorBoundary.retry': 'Try again',
+  'errorBoundary.backHome': 'Back to Library',
+  'queue.unavailableBanner': '{n} queued item(s) are no longer available (unsubscribed or removed)',
+  'queue.unavailableTitle': 'Unavailable episode',
+  'queue.unavailableHint': 'Show was unsubscribed or episode no longer exists',
+  'queue.cleanUnavailable': 'Remove unavailable',
+  'queue.skippedUnavailable': 'Skipped {n} unavailable queued item(s)'
 }
 
 export const DICTS: Record<Locale, Dict> = { 'zh-CN': zhCN, 'en-US': enUS }
